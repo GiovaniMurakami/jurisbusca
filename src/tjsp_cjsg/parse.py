@@ -13,9 +13,10 @@ _TOTAL = re.compile(
     re.I,
 )
 _PROCESSO = re.compile(
-    r'class="esajLinkLogin downloadEmenta"[^>]*\bcdAcordao="(\d+)"[^>]*>\s*([^<]+)',
+    r'<a class="esajLinkLogin downloadEmenta"([^>]*)>\s*([^<]+)',
     re.I,
 )
+_ATTR = re.compile(r'\b(cdAcordao|cdForo)="(\d+)"', re.I)
 _EMENTA = re.compile(
     r'class="mensagemSemFormatacao"\s*>(.*?)</div>',
     re.I | re.S,
@@ -72,7 +73,9 @@ def parse_page(page_html: str) -> Pagina:
 
 def parse_decision(block: str) -> Decisao:
     processo_match = _PROCESSO.search(block)
-    cd_acordao = processo_match.group(1) if processo_match else ""
+    attrs = dict(_ATTR.findall(processo_match.group(1))) if processo_match else {}
+    cd_acordao = attrs.get("cdAcordao", "")
+    cd_foro = attrs.get("cdForo") or "0"
     processo = _collapse(processo_match.group(2)) if processo_match else ""
     classe_assunto = _label_value(block, "Classe/Assunto:")
     classe, _, assunto = classe_assunto.partition(" / ")
@@ -89,16 +92,18 @@ def parse_decision(block: str) -> Decisao:
         data_publicacao=_label_value(block, "Data de publicação:"),
         ementa=ementa,
         ementa_truncada=truncated,
-        link=_link(cd_acordao),
+        link=_link(cd_acordao, cd_foro),
     )
 
 
-def _link(cd_acordao: str) -> str:
+def _link(cd_acordao: str, cd_foro: str = "0") -> str:
     if not cd_acordao:
         return "https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do"
+    # Sem cdForo o e-SAJ responde que não exibiu a decisão. casChecked abre o PDF
+    # sem passar pela checagem de login, que depende de JavaScript.
     return (
         "https://esaj.tjsp.jus.br/cjsg/getArquivo.do"
-        f"?cdAcordao={cd_acordao}&cdForo=0"
+        f"?cdAcordao={cd_acordao}&cdForo={cd_foro or '0'}&casChecked=true"
     )
 
 

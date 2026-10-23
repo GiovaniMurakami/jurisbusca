@@ -31,7 +31,7 @@ def test_parse_real_page_keeps_each_decision():
     assert first.data_publicacao == "04/04/2024"
     assert first.ementa.startswith("APELAÇÃO. ERRO MÉDICO.")
     assert "nexo causal" in first.ementa
-    assert first.link.endswith("cdAcordao=17751757&cdForo=0")
+    assert first.link.endswith("cdAcordao=17751757&cdForo=0&casChecked=true")
     assert page.decisoes[1].processo != first.processo
 
 

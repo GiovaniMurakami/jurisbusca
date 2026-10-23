@@ -1,7 +1,24 @@
 import { Fragment, ReactNode } from "react";
 
 const INLINE =
-  /\*\*(.+?)\*\*|\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|\*(.+?)\*/g;
+  /\*\*(.+?)\*\*|\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|(https:\/\/esaj\.tjsp\.jus\.br\/cjsg\/getArquivo\.do\?[^\s)>\]]+)|\*(.+?)\*/g;
+
+export function openDecision(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const arquivo = parsed.hostname === "esaj.tjsp.jus.br" && parsed.pathname.endsWith("/getArquivo.do");
+    if (!arquivo || !parsed.searchParams.get("cdAcordao")) {
+      return url;
+    }
+    if (!parsed.searchParams.get("cdForo")) {
+      parsed.searchParams.set("cdForo", "0");
+    }
+    parsed.searchParams.set("casChecked", "true");
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
 
 export function Answer({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
@@ -71,13 +88,22 @@ function inline(text: string): ReactNode[] {
     if (match[1]) {
       nodes.push(<strong key={start}>{match[1]}</strong>);
     } else if (match[2] && match[3]) {
+      const href = openDecision(match[3]);
+      const label = match[2].includes("getArquivo.do") ? openDecision(match[2]) : match[2];
       nodes.push(
-        <a key={start} href={match[3]} target="_blank" rel="noreferrer">
-          {match[2]}
+        <a key={start} href={href} target="_blank" rel="noreferrer">
+          {label}
         </a>,
       );
     } else if (match[4]) {
-      nodes.push(<em key={start}>{match[4]}</em>);
+      const href = openDecision(match[4]);
+      nodes.push(
+        <a key={start} href={href} target="_blank" rel="noreferrer">
+          {href}
+        </a>,
+      );
+    } else if (match[5]) {
+      nodes.push(<em key={start}>{match[5]}</em>);
     }
     cursor = start + match[0].length;
   }

@@ -24,4 +24,4 @@ A mesma conversa reutiliza a sessão. Se a resposta disser que a consulta ficou 
 
 ## O que citar
 
-Para cada decisão devolvida, traga o número do processo, a classe, o órgão julgador, a data do julgamento, a ementa e o link `https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=...`. Se a resposta disser que a busca é ampla, mostre o recorte e peça período, classe ou uma expressão menor.
+Para cada decisão devolvida, traga o número do processo, a classe, o órgão julgador, a data do julgamento, a ementa e o campo `link` inteiro. Ele inclui `cdForo` e `casChecked`. Sem esses parâmetros o e-SAJ diz que não conseguiu exibir a decisão. Se a resposta disser que a busca é ampla, mostre o recorte e peça período, classe ou uma expressão menor.

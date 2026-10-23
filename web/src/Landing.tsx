@@ -107,12 +107,12 @@ function Example() {
         <p>Apelação Cível · 2ª Câmara de Direito Privado · São Paulo</p>
         <p>Julgamento 23/01/2024 · Hertha Helena de Oliveira</p>
         <p>APELAÇÃO. ERRO MÉDICO.</p>
-        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17751757&cdForo=0">Abrir no e-SAJ</a>
+        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17751757&cdForo=0&casChecked=true">Abrir no e-SAJ</a>
       </div>
       <p className="eu">E os embargos desse processo?</p>
       <div className="ficha">
         <p>Embargos de declaração no mesmo processo, julgamento 09/05/2024.</p>
-        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17878323&cdForo=0">Abrir no e-SAJ</a>
+        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17878323&cdForo=0&casChecked=true">Abrir no e-SAJ</a>
       </div>
     </article>
   );
