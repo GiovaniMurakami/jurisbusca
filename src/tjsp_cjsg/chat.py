@@ -22,7 +22,7 @@ def handler(event, context):
     except ValueError as exc:
         return _http(400, {"erro": str(exc)})
     except Exception as exc:
-        return _http(502, {"erro": str(exc)})
+        return _http(502, {"erro": erro_publico(exc)})
     return _http(200, {"resposta": resposta, "sessao": sessao})
 
 
@@ -82,6 +82,16 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
         if error:
             raise RuntimeError(str(error))
     return "".join(parts).strip()
+
+
+def erro_publico(exc: Exception) -> str:
+    text = str(exc).lower()
+    if "maximum token" in text or "maxtokens" in text:
+        return (
+            "A consulta ficou longa demais para esta página. "
+            "Envie de novo ou peça um recorte, como um período ou uma classe."
+        )
+    return "A consulta não foi concluída. Tente de novo em instantes."
 
 
 def _client():

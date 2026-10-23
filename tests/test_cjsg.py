@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from tjsp_cjsg.chat import handler as chat_handler
-from tjsp_cjsg.chat import mensagem, parse_body
+from tjsp_cjsg.chat import erro_publico, mensagem, parse_body
 from tjsp_cjsg.handler import handler
 from tjsp_cjsg.parse import parse_page
 from tjsp_cjsg.search import SearchError, SearchParams, build_response, search, validate
@@ -200,6 +200,13 @@ def test_mensagem_asks_for_terms_from_the_file():
     assert "termos jurídicos" in text
     assert "nexo causal e falha hospitalar" in text
     assert mensagem("só a pergunta", "") == "só a pergunta"
+
+
+def test_erro_publico_hides_the_token_limit():
+    message = erro_publico(RuntimeError("maximum token limit reached"))
+
+    assert "longa demais" in message
+    assert "http" not in message
 
 
 def test_parse_body_rejects_a_short_session():
