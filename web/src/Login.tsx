@@ -1,7 +1,14 @@
 import { FormEvent, useState } from "react";
 import { api } from "./api";
+import { Wordmark } from "./brand";
 
-export function Login({ onEnter }: { onEnter: (email: string) => void }) {
+export function Login({
+  onEnter,
+  onHome,
+}: {
+  onEnter: (email: string) => void;
+  onHome: () => void;
+}) {
   const [criar, setCriar] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,9 +35,9 @@ export function Login({ onEnter }: { onEnter: (email: string) => void }) {
   return (
     <main className="entrada">
       <form className="cartao" onSubmit={onSubmit}>
-        <p className="marca">Tribunal de Justiça de São Paulo</p>
+        <Wordmark />
         <h1>{criar ? "Criar conta" : "Entrar"}</h1>
-        <p className="linha">Pesquisa de jurisprudência de segundo grau. A conversa fica na sua conta.</p>
+        <p className="linha">O assessor de jurisprudência do TJSP. A conversa fica na sua conta.</p>
         <label htmlFor="email">E-mail</label>
         <input
           id="email"
@@ -63,6 +70,9 @@ export function Login({ onEnter }: { onEnter: (email: string) => void }) {
           }}
         >
           {criar ? "Já tenho conta" : "Criar conta"}
+        </button>
+        <button type="button" className="texto" onClick={onHome}>
+          Página inicial
         </button>
       </form>
     </main>

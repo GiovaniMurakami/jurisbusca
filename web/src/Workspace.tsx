@@ -1,6 +1,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Answer } from "./Answer";
 import { ApiError, Conversa, ConversaAberta, api } from "./api";
+import { Wordmark } from "./brand";
 import { extractFile } from "./extract";
 
 export function Workspace({
@@ -146,7 +147,7 @@ export function Workspace({
     <div className="aplicacao">
       <aside className={menu ? "aberta" : ""}>
         <div className="lado-topo">
-          <p className="marca">TJSP</p>
+          <Wordmark />
           <button type="button" onClick={nova}>
             Nova conversa
           </button>
@@ -177,7 +178,7 @@ export function Workspace({
           <button type="button" className="texto menu" onClick={() => setMenu((value) => !value)}>
             Conversas
           </button>
-          <h1>{aberta?.titulo || "Jurisprudência"}</h1>
+          <h1>{aberta?.titulo || "Assessor"}</h1>
           {aberta ? (
             <button type="button" className="texto perigo" onClick={apagar}>
               {confirmar ? "Confirmar" : "Apagar"}
@@ -202,7 +203,7 @@ export function Workspace({
             )
           ) : (
             <div className="vazio">
-              <h2>O que o tribunal já julgou?</h2>
+              <h2>O que o tribunal já decidiu?</h2>
               <p>Escreva o tema ou anexe uma petição. As próximas mensagens continuam nesta conversa.</p>
             </div>
           )}
