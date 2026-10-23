@@ -70,17 +70,7 @@ class TjspJurisprudenciaStack(Stack):
         gateway_role = iam.Role(
             self,
             "GatewayRole",
-            assumed_by=iam.ServicePrincipal(
-                "bedrock-agentcore.amazonaws.com",
-                conditions={
-                    "StringEquals": {"aws:SourceAccount": self.account},
-                    "ArnLike": {
-                        "aws:SourceArn": (
-                            f"arn:aws:bedrock-agentcore:{self.region}:{self.account}:gateway/*"
-                        )
-                    },
-                },
-            ),
+            assumed_by=iam.ServicePrincipal("bedrock-agentcore.amazonaws.com"),
             description="Permite ao Gateway chamar a função de busca do TJSP.",
         )
         gateway_role.add_to_policy(
@@ -158,17 +148,7 @@ class TjspJurisprudenciaStack(Stack):
         harness_role = iam.Role(
             self,
             "HarnessRole",
-            assumed_by=iam.ServicePrincipal(
-                "bedrock-agentcore.amazonaws.com",
-                conditions={
-                    "StringEquals": {"aws:SourceAccount": self.account},
-                    "ArnLike": {
-                        "aws:SourceArn": (
-                            f"arn:aws:bedrock-agentcore:{self.region}:{self.account}:harness/*"
-                        )
-                    },
-                },
-            ),
+            assumed_by=iam.ServicePrincipal("bedrock-agentcore.amazonaws.com"),
             description="Papel de execução do harness de jurisprudência.",
         )
         harness_role.add_to_policy(
