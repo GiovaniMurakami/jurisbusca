@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+infra/cdk.out/
+infra/.venv/
+*.egg-info/
+.DS_Store
+web/node_modules/
+web/dist/
+.env
+.env.*
+amplify_outputs.json
+.amplify/

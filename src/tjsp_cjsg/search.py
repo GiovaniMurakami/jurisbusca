@@ -1,0 +1,236 @@
+"""Consulta de uma página de jurisprudência no e-SAJ."""
+
+from __future__ import annotations
+
+import http.cookiejar
+import os
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from datetime import date, datetime
+
+from tjsp_cjsg.parse import parse_page
+
+SEARCH_URL = "https://esaj.tjsp.jus.br/cjsg/resultadoCompleta.do"
+PAGE_URL = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do"
+CONSULTA_URL = "https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do"
+_DATE = "%d/%m/%Y"
+_MAX_PAGE = 3
+_BROAD_TOTAL = 40
+_TIMEOUT_SECONDS = 20
+
+
+class SearchError(Exception):
+    """A consulta não pôde ser feita com os filtros recebidos ou o e-SAJ falhou."""
+
+
+@dataclass(frozen=True)
+class SearchParams:
+    livre: str = ""
+    ementa: str = ""
+    processo: str = ""
+    aspas: bool = False
+    classe: str = ""
+    assunto: str = ""
+    orgao_julgador: str = ""
+    comarca: str = ""
+    inicio: str = ""
+    fim: str = ""
+    tipo: str = "A"
+    pagina: int = 1
+
+    @classmethod
+    def from_mapping(cls, payload: dict) -> SearchParams:
+        source = payload.get("arguments") if isinstance(payload.get("arguments"), dict) else payload
+        return cls(
+            livre=_text(source.get("livre")),
+            ementa=_text(source.get("ementa")),
+            processo=_text(source.get("processo")),
+            aspas=_bool(source.get("aspas")),
+            classe=_text(source.get("classe")),
+            assunto=_text(source.get("assunto")),
+            orgao_julgador=_text(source.get("orgao_julgador")),
+            comarca=_text(source.get("comarca")),
+            inicio=_text(source.get("inicio")),
+            fim=_text(source.get("fim")),
+            tipo=_text(source.get("tipo")) or "A",
+            pagina=_page(source.get("pagina")),
+        )
+
+
+class EsajClient:
+    """Cliente HTTP com o cookie da sessão de busca."""
+
+    def __init__(self, user_agent: str | None = None) -> None:
+        contact = os.environ.get("TJSP_CONTACT", "consulta-pontual")
+        self.user_agent = user_agent or os.environ.get(
+            "TJSP_USER_AGENT",
+            f"tjsp-jurisprudencia/0.1 ({contact})",
+        )
+        cookies = http.cookiejar.CookieJar()
+        self._opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookies))
+
+    def post_form(self, url: str, fields: list[tuple[str, str]]) -> str:
+        data = urllib.parse.urlencode(fields).encode()
+        request = urllib.request.Request(
+            url,
+            data=data,
+            headers=self._headers(),
+            method="POST",
+        )
+        return self._read(request)
+
+    def get(self, url: str) -> str:
+        request = urllib.request.Request(url, headers=self._headers(), method="GET")
+        return self._read(request)
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "User-Agent": self.user_agent,
+            "Accept": "text/html; charset=utf-8",
+            "Accept-Language": "pt-BR,pt;q=0.9",
+        }
+
+    def _read(self, request: urllib.request.Request) -> str:
+        try:
+            with self._opener.open(request, timeout=_TIMEOUT_SECONDS) as response:
+                raw = response.read()
+                charset = response.headers.get_content_charset() or "utf-8"
+        except urllib.error.HTTPError as exc:
+            raise SearchError(f"O e-SAJ respondeu com HTTP {exc.code}.") from exc
+        except urllib.error.URLError as exc:
+            raise SearchError("O e-SAJ não respondeu.") from exc
+        return raw.decode(charset, errors="replace")
+
+
+def search(
+    params: SearchParams,
+    *,
+    client: EsajClient | None = None,
+    today: date | None = None,
+    sleeper=time.sleep,
+) -> dict:
+    validate(params, today=today or date.today())
+    http = client or EsajClient()
+    posted = http.post_form(SEARCH_URL, _form(params))
+    sleeper(1)
+    warmup = http.get(_page_url(params.tipo, 2))
+    if params.pagina == 2:
+        page_html = warmup
+    else:
+        sleeper(1)
+        page_html = http.get(_page_url(params.tipo, params.pagina))
+    if _looks_blocked(page_html) and not _looks_blocked(posted):
+        page_html = posted
+    elif "fundocinza1" not in page_html and "fundocinza1" in posted:
+        page_html = posted
+    if _looks_blocked(page_html):
+        raise SearchError("O e-SAJ pediu captcha nesta consulta. Tente de novo daqui a pouco.")
+    return build_response(params, page_html)
+
+
+def build_response(params: SearchParams, page_html: str) -> dict:
+    page = parse_page(page_html)
+    broad = page.total is not None and page.total > _BROAD_TOTAL
+    payload = {
+        "fonte": CONSULTA_URL,
+        "pagina": params.pagina,
+        "resultados_por_pagina": 20,
+        "total": page.total,
+        "busca_ampla": broad,
+        "decisoes": [item.as_dict() for item in page.decisoes],
+    }
+    if broad:
+        payload["aviso"] = (
+            "A consulta encontrou mais de 40 julgados. Esta resposta traz só "
+            f"a página {params.pagina}. Peça um período, uma classe ou uma expressão menor."
+        )
+    return payload
+
+
+def validate(params: SearchParams, *, today: date) -> None:
+    if not any((params.livre, params.ementa, params.processo)):
+        raise SearchError("Informe um texto em livre ou ementa, ou o número do processo.")
+    if params.tipo not in {"A", "D"}:
+        raise SearchError("tipo deve ser A para acórdão ou D para decisão monocrática.")
+    if params.pagina < 1 or params.pagina > _MAX_PAGE:
+        raise SearchError("pagina deve estar entre 1 e 3.")
+    if bool(params.inicio) != bool(params.fim):
+        raise SearchError("Informe inicio e fim juntos, no formato DD/MM/AAAA.")
+    if params.inicio:
+        start = _parse_date(params.inicio, "inicio")
+        end = _parse_date(params.fim, "fim")
+        if start > end:
+            raise SearchError("inicio não pode ser posterior a fim.")
+        if end > today or start > today:
+            raise SearchError("A data do julgamento não pode ser futura.")
+
+
+def _form(params: SearchParams) -> list[tuple[str, str]]:
+    livre = params.livre
+    if params.aspas and livre and not (livre.startswith('"') and livre.endswith('"')):
+        livre = f'"{livre}"'
+    return [
+        ("dados.buscaInteiroTeor", livre),
+        ("dados.pesquisarComSinonimos", "S"),
+        ("dados.buscaEmenta", params.ementa),
+        ("dados.nuProcOrigem", params.processo),
+        ("dados.nuRegistro", ""),
+        ("classesTreeSelection.values", params.classe),
+        ("classesTreeSelection.text", ""),
+        ("assuntosTreeSelection.values", params.assunto),
+        ("assuntosTreeSelection.text", ""),
+        ("secoesTreeSelection.values", params.orgao_julgador),
+        ("secoesTreeSelection.text", ""),
+        ("cdComarca", params.comarca),
+        ("dados.dtJulgamentoInicio", params.inicio),
+        ("dados.dtJulgamentoFim", params.fim),
+        ("dados.dtRegistroInicio", ""),
+        ("dados.dtRegistroFim", ""),
+        ("dados.origensSelecionadas", "T"),
+        ("tipoDecisaoSelecionados", params.tipo),
+        ("dados.ordenacao", "dtPublicacao"),
+    ]
+
+
+def _page_url(tipo: str, pagina: int) -> str:
+    query = urllib.parse.urlencode({"tipoDeDecisao": tipo, "pagina": pagina})
+    return f"{PAGE_URL}?{query}"
+
+
+def _parse_date(value: str, field: str) -> date:
+    try:
+        parsed = datetime.strptime(value, _DATE).date()
+    except ValueError as exc:
+        raise SearchError(f"{field} deve estar no formato DD/MM/AAAA.") from exc
+    return parsed
+
+
+def _looks_blocked(page_html: str) -> bool:
+    lowered = page_html.lower()
+    return "captcha" in lowered or "recaptcha" in lowered
+
+
+def _text(value: object) -> str:
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _bool(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "sim", "s"}
+    return bool(value) if value is not None else False
+
+
+def _page(value: object) -> int:
+    if value is None or value == "":
+        return 1
+    try:
+        return int(value)
+    except (TypeError, ValueError) as exc:
+        raise SearchError("pagina deve ser um número inteiro.") from exc

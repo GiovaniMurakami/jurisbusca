@@ -1,0 +1,14 @@
+[project]
+name = "tjsp-jurisprudencia"
+version = "0.1.0"
+description = "Agente que consulta jurisprudência de segundo grau do TJSP."
+requires-python = ">=3.11"
+readme = "README.md"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+aws = ["boto3>=1.35"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

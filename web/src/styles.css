@@ -1,0 +1,108 @@
+:root {
+  color: #1c1915;
+  background: #f4f0e6;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  line-height: 1.45;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.25rem 4rem;
+}
+
+.marca {
+  margin: 0;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  font-size: 0.75rem;
+  color: #6d5b45;
+}
+
+h1 {
+  margin: 0.35rem 0 0.5rem;
+  font-size: 2.6rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.linha,
+footer {
+  color: #4e463c;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  font-size: 0.85rem;
+}
+
+textarea {
+  width: 100%;
+  padding: 0.9rem 1rem;
+  border: 1px solid #c9bfae;
+  border-radius: 0.4rem;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+textarea:focus {
+  outline: 2px solid #8c5a2b;
+  border-color: transparent;
+}
+
+.acoes {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.7rem 1.15rem;
+  background: #1f3d32;
+  color: #f7f3ea;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.secundario {
+  background: transparent;
+  color: #1f3d32;
+  border: 1px solid #1f3d32;
+}
+
+.erro {
+  color: #8a2b1f;
+}
+
+article {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #d9d0c2;
+  white-space: pre-wrap;
+}
+
+footer {
+  margin-top: 2.5rem;
+  font-size: 0.9rem;
+}

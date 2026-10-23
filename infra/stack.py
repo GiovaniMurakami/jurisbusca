@@ -1,0 +1,397 @@
+"""Stack do agente de jurisprudência do TJSP.
+
+Sobe a função de busca, o Gateway que a publica como ferramenta e o Harness
+que conversa com o usuário. A região precisa ter Amazon Bedrock e AgentCore;
+us-east-1 é o padrão deste projeto.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import jsii
+from aws_cdk import BundlingOptions, CfnOutput, CfnResource, Duration, ILocalBundling, RemovalPolicy, Stack
+from aws_cdk import aws_iam as iam
+from aws_cdk import aws_lambda as lambda_
+from aws_cdk import aws_logs as logs
+from constructs import Construct
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from tjsp_cjsg.schema import (  # noqa: E402
+    GATEWAY_TOOL_NAME,
+    INPUT_SCHEMA,
+    TARGET_NAME,
+    TOOL_DESCRIPTION,
+    TOOL_NAME,
+)
+
+PROMPT_PATH = ROOT / "agent" / "system_prompt.txt"
+DEFAULT_MODEL_ID = "us.anthropic.claude-sonnet-4-6"
+
+
+class TjspJurisprudenciaStack(Stack):
+    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+        super().__init__(scope, construct_id, **kwargs)
+        model_id = self.node.try_get_context("modelId") or DEFAULT_MODEL_ID
+        foundation_id = _foundation_model_id(model_id)
+
+        search_logs = logs.LogGroup(
+            self,
+            "SearchLogs",
+            retention=logs.RetentionDays.ONE_WEEK,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+        search_fn = lambda_.Function(
+            self,
+            "Search",
+            function_name="tjsp-jurisprudencia-search",
+            runtime=lambda_.Runtime.PYTHON_3_13,
+            architecture=lambda_.Architecture.ARM_64,
+            handler="tjsp_cjsg.handler.handler",
+            code=lambda_.Code.from_asset(
+                str(ROOT / "src"),
+                exclude=["**/__pycache__", "**/*.pyc"],
+            ),
+            timeout=Duration.seconds(30),
+            memory_size=256,
+            reserved_concurrent_executions=2,
+            log_group=search_logs,
+            environment={
+                "TJSP_CONTACT": self.node.try_get_context("contact") or "consulta-pontual",
+            },
+            description="Consulta uma página de jurisprudência no e-SAJ do TJSP.",
+        )
+
+        gateway_role = iam.Role(
+            self,
+            "GatewayRole",
+            assumed_by=iam.ServicePrincipal(
+                "bedrock-agentcore.amazonaws.com",
+                conditions={
+                    "StringEquals": {"aws:SourceAccount": self.account},
+                    "ArnLike": {
+                        "aws:SourceArn": (
+                            f"arn:aws:bedrock-agentcore:{self.region}:{self.account}:gateway/*"
+                        )
+                    },
+                },
+            ),
+            description="Permite ao Gateway chamar a função de busca do TJSP.",
+        )
+        gateway_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="InvokeSearch",
+                actions=["lambda:InvokeFunction"],
+                resources=[search_fn.function_arn],
+            )
+        )
+
+        gateway = CfnResource(
+            self,
+            "Gateway",
+            type="AWS::BedrockAgentCore::Gateway",
+            properties={
+                "Name": "tjsp-jurisprudencia",
+                "Description": "Ferramenta de consulta de jurisprudência do TJSP.",
+                "RoleArn": gateway_role.role_arn,
+                "AuthorizerType": "AWS_IAM",
+                "ProtocolType": "MCP",
+                "ProtocolConfiguration": {
+                    "Mcp": {
+                        "Instructions": (
+                            "Chame buscar_jurisprudencia com o tema, o processo ou o "
+                            "período. Cada chamada devolve uma página de até 20 julgados."
+                        )
+                    }
+                },
+            },
+        )
+        gateway_arn = gateway.get_att("GatewayArn").to_string()
+
+        permission = lambda_.CfnPermission(
+            self,
+            "GatewayInvoke",
+            action="lambda:InvokeFunction",
+            function_name=search_fn.function_arn,
+            principal="bedrock-agentcore.amazonaws.com",
+            source_account=self.account,
+            source_arn=gateway_arn,
+        )
+
+        target = CfnResource(
+            self,
+            "SearchTarget",
+            type="AWS::BedrockAgentCore::GatewayTarget",
+            properties={
+                "GatewayIdentifier": gateway.ref,
+                "Name": TARGET_NAME,
+                "Description": "Busca de julgados de segundo grau no e-SAJ.",
+                "CredentialProviderConfigurations": [
+                    {"CredentialProviderType": "GATEWAY_IAM_ROLE"}
+                ],
+                "TargetConfiguration": {
+                    "Mcp": {
+                        "Lambda": {
+                            "LambdaArn": search_fn.function_arn,
+                            "ToolSchema": {
+                                "InlinePayload": [
+                                    {
+                                        "Name": TOOL_NAME,
+                                        "Description": TOOL_DESCRIPTION,
+                                        "InputSchema": _cfn_schema(INPUT_SCHEMA),
+                                    }
+                                ]
+                            },
+                        }
+                    }
+                },
+            },
+        )
+        target.node.add_dependency(gateway)
+        target.node.add_dependency(permission)
+
+        harness_role = iam.Role(
+            self,
+            "HarnessRole",
+            assumed_by=iam.ServicePrincipal(
+                "bedrock-agentcore.amazonaws.com",
+                conditions={
+                    "StringEquals": {"aws:SourceAccount": self.account},
+                    "ArnLike": {
+                        "aws:SourceArn": (
+                            f"arn:aws:bedrock-agentcore:{self.region}:{self.account}:harness/*"
+                        )
+                    },
+                },
+            ),
+            description="Papel de execução do harness de jurisprudência.",
+        )
+        harness_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="BedrockModelInvocation",
+                actions=["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+                resources=[
+                    f"arn:aws:bedrock:{self.region}:{self.account}:inference-profile/{model_id}",
+                    f"arn:aws:bedrock:*::foundation-model/{foundation_id}",
+                ],
+            )
+        )
+        harness_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="AgentCoreGatewayAccess",
+                actions=["bedrock-agentcore:InvokeGateway"],
+                resources=[gateway_arn],
+            )
+        )
+        harness_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="AgentCoreWorkloadIdentity",
+                actions=[
+                    "bedrock-agentcore:GetWorkloadAccessToken",
+                    "bedrock-agentcore:GetWorkloadAccessTokenForJWT",
+                ],
+                resources=[
+                    f"arn:aws:bedrock-agentcore:{self.region}:{self.account}:workload-identity-directory/default",
+                    (
+                        f"arn:aws:bedrock-agentcore:{self.region}:{self.account}:"
+                        "workload-identity-directory/default/workload-identity/harness_*"
+                    ),
+                ],
+            )
+        )
+        # Estas ações não aceitam recurso específico. São as exigidas pelo
+        # harness para puxar a imagem pública e emitir telemetria.
+        harness_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="HarnessRuntimeServices",
+                actions=[
+                    "ecr-public:GetAuthorizationToken",
+                    "sts:GetServiceBearerToken",
+                    "xray:PutTraceSegments",
+                    "xray:PutTelemetryRecords",
+                    "xray:GetSamplingRules",
+                    "xray:GetSamplingTargets",
+                    "logs:PutResourcePolicy",
+                ],
+                resources=["*"],
+            )
+        )
+        harness_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="CloudWatchLogs",
+                actions=["logs:CreateLogGroup", "logs:DescribeLogStreams"],
+                resources=[
+                    f"arn:aws:logs:{self.region}:{self.account}:log-group:/aws/bedrock-agentcore/runtimes/*"
+                ],
+            )
+        )
+        harness_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="CloudWatchLogsDescribeGroups",
+                actions=["logs:DescribeLogGroups"],
+                resources=[f"arn:aws:logs:{self.region}:{self.account}:log-group:*"],
+            )
+        )
+        harness_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="CloudWatchLogsStream",
+                actions=["logs:CreateLogStream", "logs:PutLogEvents"],
+                resources=[
+                    (
+                        f"arn:aws:logs:{self.region}:{self.account}:log-group:"
+                        "/aws/bedrock-agentcore/runtimes/*:log-stream:*"
+                    )
+                ],
+            )
+        )
+        harness_role.add_to_policy(
+            iam.PolicyStatement(
+                sid="CloudWatchMetricsPublish",
+                actions=["cloudwatch:PutMetricData"],
+                resources=["*"],
+                conditions={"StringEquals": {"cloudwatch:namespace": "bedrock-agentcore"}},
+            )
+        )
+
+        harness = CfnResource(
+            self,
+            "Harness",
+            type="AWS::BedrockAgentCore::Harness",
+            properties={
+                "HarnessName": "TjspJurisprudencia",
+                "ExecutionRoleArn": harness_role.role_arn,
+                "Model": {
+                    "BedrockModelConfig": {
+                        "ModelId": model_id,
+                        "MaxTokens": 2048,
+                        "Temperature": 0.2,
+                        "ApiFormat": "converse_stream",
+                    }
+                },
+                "SystemPrompt": [{"Text": PROMPT_PATH.read_text(encoding="utf-8").strip()}],
+                "Tools": [
+                    {
+                        "Type": "agentcore_gateway",
+                        "Name": "tjsp",
+                        "Config": {"AgentCoreGateway": {"GatewayArn": gateway_arn}},
+                    }
+                ],
+                "AllowedTools": [GATEWAY_TOOL_NAME],
+                "Memory": {"Disabled": {}},
+                "MaxIterations": 8,
+                "MaxTokens": 4096,
+                "TimeoutSeconds": 120,
+            },
+        )
+        harness.node.add_dependency(target)
+        harness.node.add_dependency(harness_role)
+        harness_arn = harness.get_att("Arn").to_string()
+
+        chat_logs = logs.LogGroup(
+            self,
+            "ChatLogs",
+            retention=logs.RetentionDays.ONE_WEEK,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+        chat_fn = lambda_.Function(
+            self,
+            "Chat",
+            function_name="tjsp-jurisprudencia-chat",
+            runtime=lambda_.Runtime.PYTHON_3_13,
+            architecture=lambda_.Architecture.ARM_64,
+            handler="tjsp_cjsg.chat.handler",
+            code=lambda_.Code.from_asset(
+                str(ROOT / "src"),
+                exclude=["**/__pycache__", "**/*.pyc"],
+                bundling=BundlingOptions(
+                    image=lambda_.Runtime.PYTHON_3_13.bundling_image,
+                    command=[
+                        "bash",
+                        "-c",
+                        "pip install 'boto3>=1.40' -t /asset-output && cp -au /asset-input/. /asset-output",
+                    ],
+                    local=_ChatBundle(),
+                ),
+            ),
+            timeout=Duration.seconds(150),
+            memory_size=256,
+            reserved_concurrent_executions=2,
+            log_group=chat_logs,
+            environment={"HARNESS_ARN": harness_arn},
+            description="Recebe a pergunta da página e chama o harness.",
+        )
+        chat_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                sid="InvokeHarness",
+                actions=[
+                    "bedrock-agentcore:InvokeHarness",
+                    "bedrock-agentcore:InvokeAgentRuntime",
+                ],
+                resources=[harness_arn],
+            )
+        )
+        chat_url = chat_fn.add_function_url(
+            auth_type=lambda_.FunctionUrlAuthType.NONE,
+            cors=lambda_.FunctionUrlCorsOptions(
+                allowed_origins=["*"],
+                allowed_methods=[lambda_.HttpMethod.POST],
+                allowed_headers=["content-type"],
+            ),
+        )
+
+        CfnOutput(self, "HarnessArn", value=harness_arn)
+        CfnOutput(self, "GatewayUrl", value=gateway.get_att("GatewayUrl").to_string())
+        CfnOutput(self, "SearchFunctionName", value=search_fn.function_name)
+        CfnOutput(self, "ChatUrl", value=chat_url.url)
+
+
+@jsii.implements(ILocalBundling)
+class _ChatBundle:
+    """Instala o boto3 recente junto com o código da conversa, sem Docker."""
+
+    def try_bundle(self, output_dir: str, *, image, **_kwargs) -> bool:
+        del image
+        subprocess.check_call(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "boto3>=1.40",
+                "-t",
+                output_dir,
+                "--quiet",
+            ]
+        )
+        destination = Path(output_dir) / "tjsp_cjsg"
+        destination.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / "src" / "tjsp_cjsg" / "chat.py", destination / "chat.py")
+        (destination / "__init__.py").write_text("", encoding="utf-8")
+        return True
+
+
+def _foundation_model_id(model_id: str) -> str:
+    for prefix in ("us.", "eu.", "apac.", "global."):
+        if model_id.startswith(prefix):
+            return model_id[len(prefix) :]
+    return model_id
+
+
+def _cfn_schema(schema: dict) -> dict:
+    converted = {"Type": schema["type"]}
+    if "description" in schema:
+        converted["Description"] = schema["description"]
+    if "properties" in schema:
+        converted["Properties"] = {
+            name: _cfn_schema(value) for name, value in schema["properties"].items()
+        }
+    if "required" in schema:
+        converted["Required"] = schema["required"]
+    if "items" in schema:
+        converted["Items"] = _cfn_schema(schema["items"])
+    return converted

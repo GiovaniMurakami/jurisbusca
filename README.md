@@ -1,0 +1,61 @@
+# Jurisprudência do TJSP
+
+Um agente consulta os julgados de segundo grau publicados no e-SAJ e responde com o que a busca devolveu: número, órgão, data e ementa. A conversa fica no AgentCore Harness. A busca fica numa função Lambda, publicada por um AgentCore Gateway.
+
+A consulta pede uma página por vez, no máximo três, com até vinte decisões. Ela não baixa autos nem pasta digital.
+
+## Busca local
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+python -m tjsp_cjsg --processo "1015366-43.2020.8.26.0008"
+```
+
+`TJSP_CONTACT` entra no User-Agent enviado ao tribunal. Use um identificador seu.
+
+```bash
+pytest
+```
+
+## Página
+
+O front em `web/` é uma página em React. Ela envia a pergunta para a função `Chat`, que chama o harness. Em desenvolvimento:
+
+```bash
+cd web
+npm ci
+VITE_API_URL=https://url-da-funcao.lambda-url.us-east-1.on.aws/ npm run dev
+```
+
+O Amplify publica essa pasta. O endereço da função entra na variável `VITE_API_URL` antes do build.
+
+## Deploy
+
+A conta precisa de modelo habilitado no Bedrock e de AgentCore na região. O padrão da stack é `us-east-1` e o perfil `us.anthropic.claude-sonnet-4-6`. Outro modelo:
+
+```bash
+cd infra
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+npx aws-cdk bootstrap aws://$CDK_DEFAULT_ACCOUNT/us-east-1
+npx aws-cdk synth
+npx aws-cdk diff
+npx aws-cdk deploy --context contact=seu-contato
+```
+
+A função de busca tem concorrência reservada em 2, para não disparar várias consultas ao mesmo tempo contra o tribunal.
+
+Depois do deploy, o output `HarnessArn` entra na pergunta:
+
+```bash
+pip install -e ".[aws]"
+python scripts/invoke_harness.py --region us-east-1 --harness-arn "$HARNESS_ARN" \
+  "Quais acórdãos de janeiro de 2024 tratam de erro médico no processo 1015366-43.2020.8.26.0008?"
+```
+
+Quem chama o harness precisa de `bedrock-agentcore:InvokeHarness` e `bedrock-agentcore:InvokeAgentRuntime` no ARN do harness. A entrada é SigV4. O mesmo `session-id`, com pelo menos 33 caracteres, continua a conversa.
+
+Isto devolve pesquisa dos julgados publicados. Não é parecer jurídico.
