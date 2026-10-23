@@ -134,18 +134,23 @@ def search(
 def build_response(params: SearchParams, page_html: str) -> dict:
     page = parse_page(page_html)
     broad = page.total is not None and page.total > _BROAD_TOTAL
+    # Uma página ampla tem vinte ementas. Cinco bastam para a pessoa recortar a busca
+    # e cabem na resposta do modelo.
+    shown = page.decisoes[:5] if broad else page.decisoes
     payload = {
         "fonte": CONSULTA_URL,
         "pagina": params.pagina,
         "resultados_por_pagina": 20,
         "total": page.total,
         "busca_ampla": broad,
-        "decisoes": [item.as_dict() for item in page.decisoes],
+        "decisoes": [item.as_dict() for item in shown],
     }
     if broad:
         payload["aviso"] = (
-            "A consulta encontrou mais de 40 julgados. Esta resposta traz só "
-            f"a página {params.pagina}. Peça um período, uma classe ou uma expressão menor."
+            "A consulta encontrou mais de 40 julgados. Cite no máximo estas "
+            f"{len(shown)} decisões, com o começo da ementa e o link. "
+            "Depois peça um período, uma classe ou uma expressão menor. "
+            "Não transcreva mais decisões do que estas."
         )
     return payload
 

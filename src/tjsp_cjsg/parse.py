@@ -6,7 +6,7 @@ import html
 import re
 from dataclasses import dataclass
 
-_EMENTA_LIMIT = 2000
+_EMENTA_LIMIT = 800
 _DECISION_SPLIT = re.compile(r'<tr class="fundocinza1">', re.I)
 _TOTAL = re.compile(
     r'id="totalResultadoAbaRetornoFiltro-[AD]"[^>]*value="(\d+)"',

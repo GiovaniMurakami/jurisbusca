@@ -250,7 +250,7 @@ class TjspJurisprudenciaStack(Stack):
                 "Model": {
                     "BedrockModelConfig": {
                         "ModelId": model_id,
-                        "MaxTokens": 4096,
+                        "MaxTokens": 8192,
                         "Temperature": 0.2,
                         "ApiFormat": "converse_stream",
                     }

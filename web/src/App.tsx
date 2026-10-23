@@ -76,6 +76,7 @@ export function App() {
       });
       const payload = (await response.json()) as { resposta?: string; erro?: string };
       if (!response.ok || payload.erro) {
+        sessionStorage.removeItem(SESSION_KEY);
         setErro(payload.erro || "A consulta não foi concluída.");
         return;
       }
