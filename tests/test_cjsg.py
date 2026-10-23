@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from tjsp_cjsg.chat import handler as chat_handler
-from tjsp_cjsg.chat import parse_body
+from tjsp_cjsg.chat import mensagem, parse_body
 from tjsp_cjsg.handler import handler
 from tjsp_cjsg.parse import parse_page
 from tjsp_cjsg.search import SearchError, SearchParams, build_response, search, validate
@@ -157,7 +157,10 @@ def test_chat_rejects_an_empty_question():
 
 
 def test_chat_keeps_a_long_enough_session(monkeypatch):
-    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda pergunta, sessao: f"ok:{pergunta}")
+    monkeypatch.setattr(
+        "tjsp_cjsg.chat.perguntar",
+        lambda pergunta, sessao, documento="": f"ok:{pergunta}",
+    )
     sessao = "a" * 36
 
     response = chat_handler(
@@ -168,6 +171,35 @@ def test_chat_keeps_a_long_enough_session(monkeypatch):
     body = json.loads(response["body"])
     assert response["statusCode"] == 200
     assert body == {"resposta": "ok:erro médico", "sessao": sessao}
+
+
+def test_chat_accepts_a_document_without_a_question(monkeypatch):
+    monkeypatch.setattr(
+        "tjsp_cjsg.chat.perguntar",
+        lambda pergunta, sessao, documento="": documento[:12],
+    )
+    sessao = "b" * 36
+
+    response = chat_handler(
+        {"body": json.dumps({"documento": "erro médico hospitalar", "sessao": sessao})},
+        None,
+    )
+
+    assert response["statusCode"] == 200
+    assert json.loads(response["body"])["resposta"] == "erro médico "
+
+
+def test_parse_body_rejects_a_long_document():
+    with pytest.raises(ValueError, match="12000"):
+        parse_body({"body": json.dumps({"documento": "a" * 12001})})
+
+
+def test_mensagem_asks_for_terms_from_the_file():
+    text = mensagem("", "nexo causal e falha hospitalar")
+
+    assert "termos jurídicos" in text
+    assert "nexo causal e falha hospitalar" in text
+    assert mensagem("só a pergunta", "") == "só a pergunta"
 
 
 def test_parse_body_rejects_a_short_session():

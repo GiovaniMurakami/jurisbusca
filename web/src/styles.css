@@ -63,6 +63,38 @@ textarea:focus {
   border-color: transparent;
 }
 
+.arquivo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.arquivo input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.anexo {
+  margin: 0;
+  border: 1px solid #1f3d32;
+  border-radius: 999px;
+  padding: 0.55rem 1rem;
+  color: #1f3d32;
+  cursor: pointer;
+}
+
+.nota {
+  margin: 0;
+  color: #4e463c;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  font-size: 0.85rem;
+}
+
 .acoes {
   display: flex;
   gap: 0.75rem;

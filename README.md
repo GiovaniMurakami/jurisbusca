@@ -21,7 +21,7 @@ pytest
 
 ## Página
 
-O front em `web/` é uma página em React. Ela envia a pergunta para a função `Chat`, que chama o harness. Em desenvolvimento:
+O front em `web/` é uma página em React. Ela envia a pergunta, ou o texto extraído de um PDF ou de um `.txt`, para a função `Chat`, que chama o harness. O arquivo não é armazenado. Em desenvolvimento:
 
 ```bash
 cd web
