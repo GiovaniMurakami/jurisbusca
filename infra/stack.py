@@ -23,7 +23,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from tjsp_cjsg.schema import (  # noqa: E402
+    ALLOWED_TOOLS,
     GATEWAY_TOOL_NAME,
+    HARNESS_TOOL_NAME,
     INPUT_SCHEMA,
     TARGET_NAME,
     TOOL_DESCRIPTION,
@@ -31,7 +33,7 @@ from tjsp_cjsg.schema import (  # noqa: E402
 )
 
 PROMPT_PATH = ROOT / "agent" / "system_prompt.txt"
-DEFAULT_MODEL_ID = "us.anthropic.claude-sonnet-4-6"
+DEFAULT_MODEL_ID = "us.amazon.nova-2-lite-v1:0"
 
 
 class TjspJurisprudenciaStack(Stack):
@@ -257,11 +259,11 @@ class TjspJurisprudenciaStack(Stack):
                 "Tools": [
                     {
                         "Type": "agentcore_gateway",
-                        "Name": "tjsp",
+                        "Name": HARNESS_TOOL_NAME,
                         "Config": {"AgentCoreGateway": {"GatewayArn": gateway_arn}},
                     }
                 ],
-                "AllowedTools": [GATEWAY_TOOL_NAME],
+                "AllowedTools": ALLOWED_TOOLS,
                 "Memory": {"Disabled": {}},
                 "MaxIterations": 8,
                 "MaxTokens": 4096,

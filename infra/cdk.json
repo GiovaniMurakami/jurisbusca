@@ -6,6 +6,6 @@
   },
   "context": {
     "@aws-cdk/core:checkSecretUsage": true,
-    "modelId": "us.anthropic.claude-sonnet-4-6"
+    "modelId": "us.amazon.nova-2-lite-v1:0"
   }
 }

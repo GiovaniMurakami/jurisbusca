@@ -33,7 +33,7 @@ O Amplify publica essa pasta. O endereço da função entra na variável `VITE_A
 
 ## Deploy
 
-A conta precisa de modelo habilitado no Bedrock e de AgentCore na região. O padrão da stack é `us-east-1` e o perfil `us.anthropic.claude-sonnet-4-6`. Outro modelo:
+A conta precisa de um modelo habilitado no Bedrock e de AgentCore na região. O padrão da stack é `us-east-1` e o modelo `us.amazon.nova-2-lite-v1:0`, que aceita o nome da ferramenta do gateway. O Nova Pro desta conta quebra nesse nome. A Anthropic exige um formulário de caso de uso; depois que ele for aceito, dá para trocar com `--context modelId=us.anthropic.claude-sonnet-4-6`.
 
 ```bash
 cd infra

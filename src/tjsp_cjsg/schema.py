@@ -3,6 +3,12 @@
 TOOL_NAME = "buscar_jurisprudencia"
 TARGET_NAME = "tjsp-cjsg"
 GATEWAY_TOOL_NAME = f"{TARGET_NAME}___{TOOL_NAME}"
+HARNESS_TOOL_NAME = "tjsp"
+ALLOWED_TOOLS = [
+    f"@{HARNESS_TOOL_NAME}/{GATEWAY_TOOL_NAME}",
+    f"{HARNESS_TOOL_NAME}/{GATEWAY_TOOL_NAME}",
+    GATEWAY_TOOL_NAME,
+]
 
 TOOL_DESCRIPTION = (
     "Busca uma página de julgados de segundo grau no e-SAJ do TJSP "
