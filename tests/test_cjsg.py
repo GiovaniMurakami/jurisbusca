@@ -36,12 +36,31 @@ def test_parse_real_page_keeps_each_decision():
 
 
 def test_build_response_flags_a_broad_search():
-    payload = build_response(SearchParams(livre="dano moral"), FIXTURE)
+    payload = build_response(SearchParams(livre="erro médico"), FIXTURE)
 
     assert payload["busca_ampla"] is True
     assert payload["total"] == 12108
     assert "aviso" in payload
-    assert len(payload["decisoes"]) == 2
+    assert len(payload["decisoes"]) == 1
+    assert payload["decisoes"][0]["processo"] == "1015366-43.2020.8.26.0008"
+
+
+def test_build_response_drops_ementas_outside_the_query():
+    payload = build_response(SearchParams(livre="tráfico de entorpecentes"), FIXTURE)
+
+    assert payload["decisoes"] == []
+    assert "Não cite" in payload["aviso"]
+
+
+def test_build_response_keeps_an_ementa_that_repeats_the_terms():
+    payload = build_response(
+        SearchParams(livre="erro médico olho operado errado olho bom"),
+        FIXTURE,
+    )
+
+    assert payload["decisoes"]
+    assert "médico" in payload["decisoes"][0]["ementa"].lower()
+    assert "tráfico" not in payload["decisoes"][0]["ementa"].lower()
 
 
 def test_validate_requires_a_search_term():

@@ -28,11 +28,17 @@ INPUT_SCHEMA = {
     "properties": {
         "livre": {
             "type": "string",
-            "description": "Texto livre buscado na ementa e no acórdão.",
+            "description": (
+                "Texto buscado no acórdão inteiro. Só use para uma expressão literal. "
+                "Para o tema do caso, use ementa."
+            ),
         },
         "ementa": {
             "type": "string",
-            "description": "Texto buscado apenas na ementa.",
+            "description": (
+                "Tema jurídico buscado na ementa, com duas a quatro palavras. "
+                "Exemplo: erro médico oftalmológico. Não repita a frase inteira da pergunta."
+            ),
         },
         "processo": {
             "type": "string",

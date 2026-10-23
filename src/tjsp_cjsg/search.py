@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import http.cookiejar
 import os
+import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,6 +22,13 @@ _DATE = "%d/%m/%Y"
 _MAX_PAGE = 3
 _BROAD_TOTAL = 40
 _TIMEOUT_SECONDS = 20
+_STOPWORDS = {
+    "aos", "as", "ate", "após", "caso", "casos", "com", "como", "das", "de",
+    "do", "dos", "em", "entre", "essa", "esse", "esta", "este", "foi", "forma",
+    "mais", "menos", "nas", "no", "nos", "ou", "para", "pela", "pelas", "pelo",
+    "pelos", "por", "qual", "quais", "que", "sem", "ser", "seu", "sobre", "sua",
+    "são", "ter", "uma",
+}
 
 
 class SearchError(Exception):
@@ -134,9 +143,10 @@ def search(
 def build_response(params: SearchParams, page_html: str) -> dict:
     page = parse_page(page_html)
     broad = page.total is not None and page.total > _BROAD_TOTAL
+    relevant, omitted = _relevant(page.decisoes, f"{params.ementa} {params.livre}")
     # Uma página ampla tem vinte ementas. Cinco bastam para a pessoa recortar a busca
     # e cabem na resposta do modelo.
-    shown = page.decisoes[:5] if broad else page.decisoes
+    shown = relevant[:5] if broad else relevant
     payload = {
         "fonte": CONSULTA_URL,
         "pagina": params.pagina,
@@ -145,7 +155,18 @@ def build_response(params: SearchParams, page_html: str) -> dict:
         "busca_ampla": broad,
         "decisoes": [item.as_dict() for item in shown],
     }
-    if broad:
+    if not relevant and page.decisoes:
+        payload["aviso"] = (
+            "Nenhuma ementa desta página contém os termos da busca. "
+            "Não cite estas decisões. Busque de novo na ementa, com duas ou "
+            "três palavras do tema, sem a frase inteira."
+        )
+    elif omitted:
+        payload["aviso"] = (
+            f"A página tinha {len(page.decisoes)} decisões. {omitted} não repetem "
+            "os termos da busca na ementa e foram omitidas. Cite somente as que ficaram."
+        )
+    elif broad:
         payload["aviso"] = (
             "A consulta encontrou mais de 40 julgados. Cite no máximo estas "
             f"{len(shown)} decisões, com o começo da ementa e o link. "
@@ -153,6 +174,36 @@ def build_response(params: SearchParams, page_html: str) -> dict:
             "Não transcreva mais decisões do que estas."
         )
     return payload
+
+
+def _relevant(decisoes: list, query: str) -> tuple[list, int]:
+    terms = _content_terms(query)
+    if not terms:
+        return decisoes, 0
+    kept = [item for item in decisoes if _ementa_has_terms(item.ementa, terms)]
+    return kept, len(decisoes) - len(kept)
+
+
+def _content_terms(query: str) -> list[str]:
+    terms: list[str] = []
+    for word in re.findall(r"[a-z0-9]+", _fold(query)):
+        if len(word) < 4 or word in _STOPWORDS or word in terms:
+            continue
+        terms.append(word)
+    return terms
+
+
+def _ementa_has_terms(ementa: str, terms: list[str]) -> bool:
+    text = _fold(ementa)
+    hits = sum(1 for term in terms if term in text)
+    needed = 1 if len(terms) == 1 else 2
+    return hits >= needed
+
+
+def _fold(text: str) -> str:
+    normalized = unicodedata.normalize("NFKD", text)
+    without_marks = "".join(char for char in normalized if not unicodedata.combining(char))
+    return without_marks.lower()
 
 
 def validate(params: SearchParams, *, today: date) -> None:
@@ -179,7 +230,7 @@ def _form(params: SearchParams) -> list[tuple[str, str]]:
         livre = f'"{livre}"'
     return [
         ("dados.buscaInteiroTeor", livre),
-        ("dados.pesquisarComSinonimos", "S"),
+        ("dados.pesquisarComSinonimos", "N"),
         ("dados.buscaEmenta", params.ementa),
         ("dados.nuProcOrigem", params.processo),
         ("dados.nuRegistro", ""),
