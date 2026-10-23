@@ -3,10 +3,12 @@ frontend:
   phases:
     preBuild:
       commands:
-        - cd "${CODEBUILD_SRC_DIR}/web" && npm ci
+        - if [ -f web/package.json ]; then cd web; fi
+        - npm ci
     build:
       commands:
-        - cd "${CODEBUILD_SRC_DIR}/web" && npm run build
+        - if [ -f web/package.json ]; then cd web; fi
+        - npm run build
   artifacts:
     baseDirectory: web/dist
     files:
