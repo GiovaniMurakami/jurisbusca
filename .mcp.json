@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tjsp-jurisprudencia": {
+      "command": "sh",
+      "args": ["scripts/mcp.sh"]
+    }
+  }
+}

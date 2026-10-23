@@ -21,7 +21,7 @@ pytest
 
 ## Página
 
-O front em `web/` é uma página em React. Ela envia a pergunta, ou o texto extraído de um PDF ou de um `.txt`, para a função `Chat`, que chama o harness. O arquivo não é armazenado. Em desenvolvimento:
+O front em `web/` é a aplicação: entrada com cookie `HttpOnly`, histórico e conversa que continua. Em desenvolvimento o Vite encaminha `/api` para a função `Chat`. No Amplify, a regra `/api/*` faz o mesmo, para o cookie ficar no domínio da página.
 
 ```bash
 cd web
@@ -30,6 +30,17 @@ VITE_API_URL=https://url-da-funcao.lambda-url.us-east-1.on.aws/ npm run dev
 ```
 
 O Amplify publica essa pasta. O endereço da função entra na variável `VITE_API_URL` antes do build.
+
+## Claude Code
+
+O Claude Code não chama a API direto. O projeto sobe um servidor MCP em stdio, e a skill diz quando usar a ferramenta `consultar_jurisprudencia`. O servidor reenvia `pergunta` e, se houver, o texto de uma petição para a função `Chat`.
+
+```bash
+chmod +x scripts/mcp.sh
+claude mcp add tjsp-jurisprudencia -- sh scripts/mcp.sh
+```
+
+Na pasta do repositório, o `.mcp.json` já registra esse comando. A skill fica em `.claude/skills/tjsp-jurisprudencia/`.
 
 ## Deploy
 

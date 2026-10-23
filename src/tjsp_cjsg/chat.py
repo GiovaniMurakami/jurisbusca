@@ -1,4 +1,4 @@
-"""Entrada HTTP da página. Encaminha a pergunta ao harness."""
+"""Entrada HTTP da página. Encaminha a pergunta ao harness e guarda a conta."""
 
 from __future__ import annotations
 
@@ -7,6 +7,25 @@ import json
 import os
 import uuid
 
+from tjsp_cjsg.accounts import (
+    AuthError,
+    add_exchange,
+    clear_cookie,
+    cookie_header,
+    create_conversation,
+    delete_conversation,
+    email_from_token,
+    get_conversation,
+    harness_session_id,
+    list_conversations,
+    login,
+    logout,
+    read_cookie,
+    rotate_harness_session,
+    signup,
+)
+from tjsp_cjsg.store import get_store
+
 _MAX_PERGUNTA = 2000
 _MAX_DOCUMENTO = 12000
 _MIN_SESSAO = 33
@@ -14,8 +33,22 @@ _MIN_SESSAO = 33
 
 def handler(event, context):
     method = event.get("requestContext", {}).get("http", {}).get("method", "POST")
+    path = _path(event)
     if method == "OPTIONS":
         return _http(204, "")
+    if path in {"", "/"} and method == "POST":
+        return _legacy(event)
+    try:
+        return _route(event, method, path)
+    except AuthError as exc:
+        return _http(exc.status, {"erro": str(exc)})
+    except ValueError as exc:
+        return _http(400, {"erro": str(exc)})
+    except Exception as exc:
+        return _http(502, {"erro": erro_publico(exc)})
+
+
+def _legacy(event) -> dict:
     try:
         pergunta, documento, sessao = parse_body(event)
         resposta = perguntar(pergunta, sessao, documento)
@@ -24,6 +57,66 @@ def handler(event, context):
     except Exception as exc:
         return _http(502, {"erro": erro_publico(exc)})
     return _http(200, {"resposta": resposta, "sessao": sessao})
+
+
+def _route(event: dict, method: str, path: str) -> dict:
+    body = _json(event)
+    secure = os.environ.get("COOKIE_SECURE", "true") != "false"
+    if path == "/signup" and method == "POST":
+        token = signup(str(body.get("email") or ""), str(body.get("password") or ""))
+        return _http(201, {"email": str(body.get("email") or "").strip().lower()}, [cookie_header(token, secure=secure)])
+    if path == "/login" and method == "POST":
+        token = login(str(body.get("email") or ""), str(body.get("password") or ""))
+        return _http(200, {"email": str(body.get("email") or "").strip().lower()}, [cookie_header(token, secure=secure)])
+    if path == "/logout" and method == "POST":
+        logout(read_cookie(event))
+        return _http(204, "", [clear_cookie(secure=secure)])
+    email = email_from_token(read_cookie(event))
+    if email is None:
+        raise AuthError("Entre para continuar.", 401)
+    if path == "/me" and method == "GET":
+        return _http(200, {"email": email})
+    if path == "/conversations" and method == "GET":
+        return _http(200, {"conversas": list_conversations(email)})
+    if path == "/conversations" and method == "POST":
+        return _http(201, create_conversation(email))
+    conversation_id, action = _conversation_path(path)
+    if conversation_id and action == "" and method == "GET":
+        return _http(200, get_conversation(email, conversation_id))
+    if conversation_id and action == "" and method == "DELETE":
+        delete_conversation(email, conversation_id)
+        return _http(204, "")
+    if conversation_id and action == "messages" and method == "POST":
+        return _send(email, conversation_id, body)
+    raise AuthError("Caminho não encontrado.", 404)
+
+
+def _send(email: str, conversation_id: str, body: dict) -> dict:
+    pergunta = str(body.get("pergunta") or "").strip()
+    documento = str(body.get("documento") or "").strip()
+    if len(pergunta) > _MAX_PERGUNTA:
+        raise ValueError("A pergunta passou de 2000 caracteres.")
+    if len(documento) > _MAX_DOCUMENTO:
+        raise ValueError("O texto do arquivo passou de 12000 caracteres.")
+    if not pergunta and not documento:
+        raise ValueError("Escreva a pergunta ou envie um arquivo com texto.")
+    sessao = harness_session_id(email, conversation_id)
+    try:
+        resposta = perguntar(pergunta, sessao, documento)
+    except Exception as exc:
+        message = erro_publico(exc)
+        if "longa demais" in message:
+            rotate_harness_session(email, conversation_id)
+        raise
+    saved = add_exchange(
+        email,
+        conversation_id,
+        pergunta,
+        resposta,
+        anexo=bool(documento),
+        store=get_store(),
+    )
+    return _http(200, saved)
 
 
 def parse_body(event: dict) -> tuple[str, str, str]:
@@ -109,10 +202,42 @@ def _client():
     )
 
 
-def _http(status: int, body) -> dict:
+def _http(status: int, body, cookies: list[str] | None = None) -> dict:
     payload = "" if body == "" else json.dumps(body, ensure_ascii=False)
-    return {
+    response = {
         "statusCode": status,
         "headers": {"content-type": "application/json; charset=utf-8"},
         "body": payload,
     }
+    if cookies:
+        response["cookies"] = cookies
+    return response
+
+
+def _path(event: dict) -> str:
+    raw = event.get("requestContext", {}).get("http", {}).get("path", "/")
+    path = "/" + str(raw).strip("/")
+    return "/" if path == "/" else path.rstrip("/")
+
+
+def _json(event: dict) -> dict:
+    raw = event.get("body") or ""
+    if event.get("isBase64Encoded") and raw:
+        raw = base64.b64decode(raw).decode("utf-8")
+    if not raw:
+        return {}
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("O pedido não é um JSON válido.") from exc
+    if not isinstance(payload, dict):
+        raise ValueError("O pedido precisa ser um objeto.")
+    return payload
+
+
+def _conversation_path(path: str) -> tuple[str, str]:
+    parts = [piece for piece in path.split("/") if piece]
+    if len(parts) >= 2 and parts[0] == "conversations":
+        action = parts[2] if len(parts) > 2 else ""
+        return parts[1], action
+    return "", ""

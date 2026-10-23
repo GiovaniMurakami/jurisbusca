@@ -14,6 +14,7 @@ from pathlib import Path
 
 import jsii
 from aws_cdk import BundlingOptions, CfnOutput, CfnResource, Duration, ILocalBundling, RemovalPolicy, Stack
+from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
@@ -280,6 +281,16 @@ class TjspJurisprudenciaStack(Stack):
             retention=logs.RetentionDays.ONE_WEEK,
             removal_policy=RemovalPolicy.DESTROY,
         )
+        table = dynamodb.Table(
+            self,
+            "App",
+            table_name="tjsp-jurisprudencia",
+            partition_key=dynamodb.Attribute(name="pk", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            time_to_live_attribute="ttl",
+            removal_policy=RemovalPolicy.DESTROY,
+        )
         chat_fn = lambda_.Function(
             self,
             "Chat",
@@ -302,10 +313,14 @@ class TjspJurisprudenciaStack(Stack):
             ),
             timeout=Duration.seconds(150),
             memory_size=256,
-            reserved_concurrent_executions=2,
+            reserved_concurrent_executions=10,
             log_group=chat_logs,
-            environment={"HARNESS_ARN": harness_arn},
-            description="Recebe a pergunta da página e chama o harness.",
+            environment={
+                "HARNESS_ARN": harness_arn,
+                "TABLE_NAME": table.table_name,
+                "COOKIE_SECURE": "true",
+            },
+            description="Recebe a conversa da página e chama o harness.",
         )
         chat_fn.add_to_role_policy(
             iam.PolicyStatement(
@@ -317,11 +332,16 @@ class TjspJurisprudenciaStack(Stack):
                 resources=[harness_arn],
             )
         )
+        table.grant_read_write_data(chat_fn)
         chat_url = chat_fn.add_function_url(
             auth_type=lambda_.FunctionUrlAuthType.NONE,
             cors=lambda_.FunctionUrlCorsOptions(
                 allowed_origins=["*"],
-                allowed_methods=[lambda_.HttpMethod.POST],
+                allowed_methods=[
+                    lambda_.HttpMethod.GET,
+                    lambda_.HttpMethod.POST,
+                    lambda_.HttpMethod.DELETE,
+                ],
                 allowed_headers=["content-type"],
             ),
         )
@@ -352,7 +372,9 @@ class _ChatBundle:
         )
         destination = Path(output_dir) / "tjsp_cjsg"
         destination.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / "src" / "tjsp_cjsg" / "chat.py", destination / "chat.py")
+        source = ROOT / "src" / "tjsp_cjsg"
+        for name in ("chat.py", "accounts.py", "store.py"):
+            shutil.copy(source / name, destination / name)
         (destination / "__init__.py").write_text("", encoding="utf-8")
         return True
 

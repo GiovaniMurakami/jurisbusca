@@ -1,0 +1,70 @@
+import { FormEvent, useState } from "react";
+import { api } from "./api";
+
+export function Login({ onEnter }: { onEnter: (email: string) => void }) {
+  const [criar, setCriar] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setEnviando(true);
+    setErro("");
+    try {
+      const account = await api<{ email: string }>(criar ? "/signup" : "/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      onEnter(account.email);
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível entrar.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <main className="entrada">
+      <form className="cartao" onSubmit={onSubmit}>
+        <p className="marca">Tribunal de Justiça de São Paulo</p>
+        <h1>{criar ? "Criar conta" : "Entrar"}</h1>
+        <p className="linha">Pesquisa de jurisprudência de segundo grau. A conversa fica na sua conta.</p>
+        <label htmlFor="email">E-mail</label>
+        <input
+          id="email"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+        />
+        <label htmlFor="senha">Senha</label>
+        <input
+          id="senha"
+          type="password"
+          autoComplete={criar ? "new-password" : "current-password"}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          minLength={8}
+          required
+        />
+        {erro ? <p className="erro">{erro}</p> : null}
+        <button type="submit" disabled={enviando}>
+          {enviando ? "Aguarde…" : criar ? "Criar conta" : "Entrar"}
+        </button>
+        <button
+          type="button"
+          className="texto"
+          onClick={() => {
+            setCriar((value) => !value);
+            setErro("");
+          }}
+        >
+          {criar ? "Já tenho conta" : "Criar conta"}
+        </button>
+      </form>
+    </main>
+  );
+}
