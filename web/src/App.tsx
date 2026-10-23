@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { Answer } from "./Answer";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
 const SESSION_KEY = "tjsp-sessao";
@@ -87,7 +88,7 @@ export function App() {
         </div>
       </form>
       {erro ? <p className="erro">{erro}</p> : null}
-      {resposta ? <article>{resposta}</article> : null}
+      {resposta ? <Answer text={resposta} /> : null}
       <footer>
         Pesquisa de julgados publicados. Não é parecer jurídico.
       </footer>

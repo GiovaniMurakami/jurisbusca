@@ -84,11 +84,6 @@ def _http(status: int, body) -> dict:
     payload = "" if body == "" else json.dumps(body, ensure_ascii=False)
     return {
         "statusCode": status,
-        "headers": {
-            "content-type": "application/json; charset=utf-8",
-            "access-control-allow-origin": "*",
-            "access-control-allow-headers": "content-type",
-            "access-control-allow-methods": "POST,OPTIONS",
-        },
+        "headers": {"content-type": "application/json; charset=utf-8"},
         "body": payload,
     }
