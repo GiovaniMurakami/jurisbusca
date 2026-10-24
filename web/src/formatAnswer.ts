@@ -87,7 +87,7 @@ export function prepararResposta(texto: string): string {
   const escolhidas = new Set(melhor.values());
   const colocada = new Set<string>();
   const saida: string[] = [];
-  linhas.forEach((linha, indice) => {
+  for (const linha of linhas) {
     const numero = numeroDeProcesso(linha);
     if (numero) {
       saida.push(linha);
@@ -96,18 +96,18 @@ export function prepararResposta(texto: string): string {
         saida.push(`Ementa: ${ementa}`);
         colocada.add(numero);
       }
-      return;
+      continue;
     }
     const corpo = corpoEmenta(linha);
     if (corpo !== null) {
       if (escolhidas.has(corpo) || [...escolhidas].some((inteira) => trecho(corpo, inteira))) {
-        return;
+        continue;
       }
       saida.push(`Ementa: ${corpo}`);
-      return;
+      continue;
     }
     saida.push(linha);
-  });
+  }
   return limpar(numerarProcessos(recolherSoltos(saida)));
 }
 
