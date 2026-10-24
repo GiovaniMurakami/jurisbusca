@@ -38,10 +38,14 @@ DEFAULT_MODEL_ID = "us.amazon.nova-2-lite-v1:0"
 
 
 class TjspJurisprudenciaStack(Stack):
-    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+    def __init__(self, scope: Construct, construct_id: str, *, stage: str = "production", **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
         model_id = self.node.try_get_context("modelId") or DEFAULT_MODEL_ID
         foundation_id = _foundation_model_id(model_id)
+        # Produção conserva os nomes já publicados. Outro estágio ganha sufixo
+        # para não substituir função, tabela, gateway ou harness.
+        service = "tjsp-jurisprudencia" if stage == "production" else f"tjsp-jurisprudencia-{stage}"
+        harness_name = "TjspJurisprudencia" if stage == "production" else f"TjspJurisprudencia{stage.capitalize()}"
 
         search_logs = logs.LogGroup(
             self,
@@ -52,7 +56,7 @@ class TjspJurisprudenciaStack(Stack):
         search_fn = lambda_.Function(
             self,
             "Search",
-            function_name="tjsp-jurisprudencia-search",
+            function_name=f"{service}-search",
             runtime=lambda_.Runtime.PYTHON_3_13,
             architecture=lambda_.Architecture.ARM_64,
             handler="tjsp_cjsg.handler.handler",
@@ -89,7 +93,7 @@ class TjspJurisprudenciaStack(Stack):
             "Gateway",
             type="AWS::BedrockAgentCore::Gateway",
             properties={
-                "Name": "tjsp-jurisprudencia",
+                "Name": service,
                 "Description": "Ferramenta de consulta de jurisprudência do TJSP.",
                 "RoleArn": gateway_role.role_arn,
                 "AuthorizerType": "AWS_IAM",
@@ -246,7 +250,7 @@ class TjspJurisprudenciaStack(Stack):
             "Harness",
             type="AWS::BedrockAgentCore::Harness",
             properties={
-                "HarnessName": "TjspJurisprudencia",
+                "HarnessName": harness_name,
                 "ExecutionRoleArn": harness_role.role_arn,
                 "Model": {
                     "BedrockModelConfig": {
@@ -277,7 +281,8 @@ class TjspJurisprudenciaStack(Stack):
         harness.node.add_dependency(target)
         harness.node.add_dependency(harness_role)
         harness_arn = harness.get_att("Arn").to_string()
-        self._add_evaluation(harness, model_id, foundation_id)
+        if stage == "production":
+            self._add_evaluation(harness, model_id, foundation_id)
 
         chat_logs = logs.LogGroup(
             self,
@@ -288,7 +293,7 @@ class TjspJurisprudenciaStack(Stack):
         table = dynamodb.Table(
             self,
             "App",
-            table_name="tjsp-jurisprudencia",
+            table_name=service,
             partition_key=dynamodb.Attribute(name="pk", type=dynamodb.AttributeType.STRING),
             sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -298,7 +303,7 @@ class TjspJurisprudenciaStack(Stack):
         chat_fn = lambda_.Function(
             self,
             "Chat",
-            function_name="tjsp-jurisprudencia-chat",
+            function_name=f"{service}-chat",
             runtime=lambda_.Runtime.PYTHON_3_13,
             architecture=lambda_.Architecture.ARM_64,
             handler="tjsp_cjsg.chat.handler",
