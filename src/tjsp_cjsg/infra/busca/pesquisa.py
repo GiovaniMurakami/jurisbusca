@@ -217,7 +217,8 @@ def build_response(
     elif broad:
         payload["aviso"] = (
             "A consulta encontrou mais de 40 julgados. Cite no máximo estas "
-            f"{len(shown)} decisões, com a ementa inteira e o link. "
+            f"{len(shown)} decisões, com processo, classe, órgão, data e o link. "
+            "Não transcreva a ementa: a função cola o texto inteiro. "
             "Depois peça um período, uma classe ou uma expressão menor. "
             "Se a pessoa responder com um desses recortes, repita a ementa "
             "e os demais campos de filtros e acrescente só o recorte. "
