@@ -19,6 +19,7 @@ export type Mensagem = {
   texto: string;
   quando: string;
   anexo?: boolean;
+  tribunal?: string;
 };
 
 export type ConversaAberta = Conversa & { mensagens: Mensagem[] };

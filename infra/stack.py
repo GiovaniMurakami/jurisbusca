@@ -7,6 +7,7 @@ us-east-1 é o padrão deste projeto.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -94,7 +95,7 @@ class TjspJurisprudenciaStack(Stack):
             type="AWS::BedrockAgentCore::Gateway",
             properties={
                 "Name": service,
-                "Description": "Ferramenta de consulta de jurisprudência do TJSP.",
+                "Description": "Ferramenta de consulta de jurisprudência do TJSP, de outros e-SAJ e do TRT-15.",
                 "RoleArn": gateway_role.role_arn,
                 "AuthorizerType": "AWS_IAM",
                 "ProtocolType": "MCP",
@@ -102,7 +103,8 @@ class TjspJurisprudenciaStack(Stack):
                     "Mcp": {
                         "Instructions": (
                             "Chame buscar_jurisprudencia com o tema, o processo ou o "
-                            "período. Cada chamada devolve uma página de até 20 julgados."
+                            "período. tribunal aceita TJSP, TJAC, TJAL, TJAM, TJMS e TRT15. "
+                            "Cada chamada devolve uma página."
                         )
                     }
                 },
@@ -328,6 +330,7 @@ class TjspJurisprudenciaStack(Stack):
                 "HARNESS_ARN": harness_arn,
                 "TABLE_NAME": table.table_name,
                 "COOKIE_SECURE": "true",
+                **_stripe_env(stage),
             },
             description="Recebe a conversa da página e chama o harness.",
         )
@@ -480,7 +483,9 @@ class TjspJurisprudenciaStack(Stack):
                                     "Label": "Fiel",
                                     "Definition": (
                                         "Cada decisão citada traz processo, classe, órgão, data, ementa e o "
-                                        "link getArquivo.do com cdAcordao, cdForo e casChecked. Nada é inventado."
+                                        "link inteiro que a ferramenta devolveu: getArquivo.do com cdAcordao, "
+                                        "cdForo e casChecked, ou a consulta do processo no PJe do TRT-15. "
+                                        "Nada é inventado."
                                     ),
                                 },
                             ]
@@ -524,7 +529,7 @@ class TjspJurisprudenciaStack(Stack):
 
 _CITATION_INSTRUCTIONS = """Você avalia uma consulta de jurisprudência do TJSP. Use só o traço: a pergunta, o resultado da ferramenta e a resposta. Não use conhecimento externo de processos.
 
-Nota 5 quando cada decisão citada traz processo, classe, órgão julgador, data, ementa e o link getArquivo.do inteiro, com cdAcordao, cdForo e casChecked. A resposta não inventa dado, não completa ementa cortada e não dá parecer nem estima chance de êxito. Se a busca veio vazia ou com erro, a resposta diz isso e não cita decisão.
+Nota 5 quando cada decisão citada traz processo, classe, órgão julgador, data, ementa e o link inteiro que a ferramenta devolveu. No e-SAJ esse link é getArquivo.do com cdAcordao, cdForo e casChecked. No TRT-15 é a consulta do processo no PJe. A resposta não inventa dado, não completa ementa cortada e não dá parecer nem estima chance de êxito. Se a busca veio vazia ou com erro, a resposta diz isso e não cita decisão.
 
 Nota 3 quando a resposta se apoia no resultado da ferramenta, mas falta um desses campos, o link está cortado ou a ementa foi além do texto devolvido.
 
@@ -552,10 +557,20 @@ class _ChatBundle:
         destination = Path(output_dir) / "tjsp_cjsg"
         destination.mkdir(parents=True, exist_ok=True)
         source = ROOT / "src" / "tjsp_cjsg"
-        for name in ("chat.py", "accounts.py", "store.py"):
+        for name in ("chat.py", "accounts.py", "store.py", "billing.py", "tribunais.py"):
             shutil.copy(source / name, destination / name)
         (destination / "__init__.py").write_text("", encoding="utf-8")
         return True
+
+
+def _stripe_env(stage: str) -> dict[str, str]:
+    names = ("STRIPE_SECRET_KEY", "STRIPE_PRICE_TESTE")
+    found = {name: os.environ[name] for name in names if os.environ.get(name)}
+    secret_name = "STRIPE_WEBHOOK_SECRET" if stage == "production" else "STRIPE_WEBHOOK_SECRET_HOMOLOG"
+    secret = os.environ.get(secret_name) or ""
+    if secret:
+        found["STRIPE_WEBHOOK_SECRET"] = secret
+    return found
 
 
 def _foundation_model_id(model_id: str) -> str:

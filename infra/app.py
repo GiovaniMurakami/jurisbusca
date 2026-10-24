@@ -1,9 +1,24 @@
 #!/usr/bin/env python3
 import os
+from pathlib import Path
 
 import aws_cdk as cdk
 
 from stack import TjspJurisprudenciaStack
+
+
+def _carregar_env(path: Path) -> None:
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        text = line.strip()
+        if not text or text.startswith("#") or "=" not in text:
+            continue
+        name, value = text.split("=", 1)
+        os.environ.setdefault(name.strip(), value.strip().strip("'\""))
+
+
+_carregar_env(Path(__file__).resolve().parent.parent / ".env")
 
 def _env() -> cdk.Environment:
     return cdk.Environment(

@@ -8,7 +8,8 @@ info:
     caminhos abaixo no mesmo domínio, em `/api`, e a sessão viaja no cookie
     `tjsp_sessao`. O MCP usa `POST /` com o mesmo cookie.
 
-    A resposta cita o que o e-SAJ devolveu. Não é parecer jurídico.
+    A resposta cita o que o tribunal devolveu: o e-SAJ do TJSP, TJAC, TJAL,
+    TJAM e TJMS, ou o TRT-15. Não é parecer jurídico.
 servers:
   - url: https://main.d34vbamn1fgnay.amplifyapp.com/api
     description: Mesmo domínio da página. O cookie fica first-party.
@@ -111,6 +112,84 @@ paths:
                 $ref: "#/components/schemas/Conta"
         "401":
           $ref: "#/components/responses/SemSessao"
+  /planos:
+    get:
+      tags: [conta]
+      summary: Lista os planos por quantidade de mensagens
+      operationId: listarPlanos
+      security: []
+      responses:
+        "200":
+          description: Planos publicados. Mensagens nulas significam franquia ilimitada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [planos]
+                properties:
+                  planos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Plano"
+  /assinatura/checkout:
+    post:
+      tags: [conta]
+      summary: Abre o checkout do Stripe na conta do Assessor
+      operationId: assinar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plano, retorno]
+              properties:
+                plano:
+                  type: string
+                  description: Id do plano. O publicado é `teste`.
+                retorno:
+                  type: string
+                  format: uri
+                  description: Origem da página, sem caminho. O Stripe devolve a pessoa para `/app`.
+      responses:
+        "200":
+          description: Endereço do checkout.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+  /stripe/webhook:
+    post:
+      tags: [conta]
+      summary: Recebe o evento do Stripe e ativa a assinatura
+      operationId: webhookStripe
+      security: []
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Evento aplicado, ou já aplicado antes.
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
   /conversations:
     get:
       tags: [conversas]
@@ -201,6 +280,12 @@ paths:
           $ref: "#/components/responses/PedidoInvalido"
         "401":
           $ref: "#/components/responses/SemSessao"
+        "402":
+          description: A conta não tem assinatura vigente, ou a franquia do período acabou.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
         "404":
           $ref: "#/components/responses/NaoEncontrada"
         "502":
@@ -322,6 +407,47 @@ components:
         email:
           type: string
           format: email
+        assinatura:
+          oneOf:
+            - $ref: "#/components/schemas/Assinatura"
+            - type: "null"
+    Plano:
+      type: object
+      required: [id, nome, centavos, moeda, preco, intervalo, ilimitado]
+      properties:
+        id:
+          type: string
+        nome:
+          type: string
+        centavos:
+          type: integer
+        moeda:
+          type: string
+        preco:
+          type: string
+        intervalo:
+          type: string
+        mensagens:
+          type: [integer, "null"]
+        ilimitado:
+          type: boolean
+    Assinatura:
+      type: object
+      required: [id, nome, ilimitado, usadas, ate]
+      properties:
+        id:
+          type: string
+        nome:
+          type: string
+        ilimitado:
+          type: boolean
+        mensagens:
+          type: [integer, "null"]
+        usadas:
+          type: integer
+        ate:
+          type: string
+          format: date-time
     Erro:
       type: object
       required: [erro]
@@ -359,6 +485,9 @@ components:
         anexo:
           type: boolean
           description: Verdadeiro quando a pergunta levou texto de arquivo. O arquivo em si não é gravado.
+        tribunal:
+          type: string
+          description: Corte escolhida na pergunta. TJSP, TJAC, TJAL, TJAM, TJMS ou TRT15.
     ConversaAberta:
       allOf:
         - $ref: "#/components/schemas/Conversa"
@@ -379,6 +508,9 @@ components:
           type: string
           maxLength: 12000
           description: Texto já extraído de um PDF ou de um .txt. Não envie o arquivo binário.
+        tribunal:
+          type: string
+          description: Corte da consulta. TJSP, TJAC, TJAL, TJAM, TJMS ou TRT15. Vazio continua no TJSP.
       description: É preciso haver pergunta ou documento.
     ConsultaAvulsa:
       type: object
@@ -393,4 +525,7 @@ components:
           type: string
           minLength: 33
           description: Identificador da memória do agente. Repita para continuar a consulta.
+        tribunal:
+          type: string
+          description: Corte da consulta. TJSP, TJAC, TJAL, TJAM, TJMS ou TRT15. Vazio continua no TJSP.
       description: É preciso haver pergunta ou documento.

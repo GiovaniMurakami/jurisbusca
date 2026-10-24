@@ -19,7 +19,8 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 
 | Item | pk | sk | Conteúdo |
 | --- | --- | --- | --- |
-| Conta | `USER#email` | `PROFILE` | sal e hash scrypt da senha |
+| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim` e os ids do Stripe |
+| Evento Stripe | `STRIPE#id` | `EVENT` | marca do webhook já aplicado, com `ttl` |
 | Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |
 | Conversa | `USER#email` | `CONV#uuid` | título, prévia e `harnessSessionId` |
 | Mensagem | `CONV#uuid` | `MSG#` + nanossegundos | papel, texto e a marca de anexo |
@@ -30,27 +31,27 @@ Há duas memórias. O DynamoDB é o histórico que a pessoa relê. O `harnessSes
 
 ## A busca
 
-`SearchParams` aceita `livre`, `ementa`, `processo`, `aspas`, `classe`, `assunto`, `orgao_julgador`, `comarca`, `inicio`, `fim`, `tipo` e `pagina`. Datas são `DD/MM/AAAA`, as duas juntas. `tipo` é `A` para acórdão ou `D` para decisão monocrática. `comarca` e `orgao_julgador` só recebem código interno do e-SAJ. `classe` aceita o nome ou o código; a busca envia o código. A resposta traz `filtros` com o que foi consultado, para o recorte seguinte repetir a ementa.
+`SearchParams` aceita `livre`, `ementa`, `processo`, `aspas`, `classe`, `assunto`, `orgao_julgador`, `comarca`, `inicio`, `fim`, `tipo`, `pagina` e `tribunal`. Sem `tribunal`, a busca é o TJSP. `TJAC`, `TJAL`, `TJAM` e `TJMS` usam o mesmo formulário do e-SAJ, cada um no próprio host. `TRT15` usa a consulta pública em `jurisprudencia.jt.jus.br`, filtrada para o TRT-15. Datas são `DD/MM/AAAA`, as duas juntas. No TRT-15 elas filtram a data de juntada. `tipo` é `A` para acórdão ou `D` para decisão monocrática. `comarca`, `orgao_julgador`, `assunto` e `classe` por código valem no TJSP. A resposta traz `filtros` com o que foi consultado, para o recorte seguinte repetir a ementa e o tribunal.
 
 A resposta da ferramenta traz `total`, `busca_ampla`, `pagina` e `decisoes`. Cada decisão tem processo, classe, assunto, relator, comarca, órgão, datas, a ementa inteira e o link. Se a ementa não repete os termos, ela sai da lista e o campo `aviso` diz para não citá-la.
 
-O link de uma decisão:
+O link de uma decisão do e-SAJ fica no host daquele tribunal:
 
 ```text
 https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=ID&cdForo=FORO&casChecked=true
 ```
 
-`casChecked=true` abre o PDF sem a página intermediária de login. O foro vem do HTML. Quando o tribunal não informa, fica `0`.
+`casChecked=true` abre o PDF sem a página intermediária de login no TJSP. O foro vem do HTML. Quando o tribunal não informa, fica `0`. Alguns e-SAJ pedem um código na página do arquivo; a ementa já veio na busca. No TRT-15 o link é `https://pje.trt15.jus.br/consultaprocessual/detalhe-processo/` seguido do número do processo.
 
 ## A página
 
-`/` é a apresentação do Assessor. `/entrar` cria a conta ou entra. `/app` é o chat. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
+`/` é a apresentação do Assessor. `/entrar` cria a conta ou entra. `/app` é o chat. O compositor tem a lista de tribunais. A escolha fica no `localStorage`, na chave `assessor-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
 
 A bolha da pessoa aparece no envio. A resposta substitui a espera quando a função devolve a conversa inteira. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `assessor-som`.
 
 ## Limites
 
-Uma página, no máximo três. Até vinte decisões lidas, cinco quando a busca passa de 40. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos.
+Uma página, no máximo três. Até vinte decisões lidas no e-SAJ e dez no TRT-15, cinco quando a busca passa de 40. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos.
 
 ## Avaliação e otimização
 

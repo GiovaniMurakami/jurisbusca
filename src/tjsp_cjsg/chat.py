@@ -5,8 +5,18 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import uuid
 
+from tjsp_cjsg.billing import (
+    abrir_checkout,
+    exigir_mensagem,
+    listar_planos,
+    receber_evento,
+    registrar_mensagem,
+    resumo,
+)
+from tjsp_cjsg.tribunais import codigo_tribunal, nome_tribunal, tribunais_aceitos
 from tjsp_cjsg.accounts import (
     AuthError,
     add_exchange,
@@ -36,6 +46,8 @@ def handler(event, context):
     path = _path(event)
     if method == "OPTIONS":
         return _http(204, "")
+    if path == "/stripe/webhook" and method == "POST":
+        return _webhook(event)
     if path in {"", "/"} and method == "POST":
         return _legacy(event)
     try:
@@ -49,11 +61,16 @@ def handler(event, context):
 
 
 def _legacy(event) -> dict:
-    if email_from_token(read_cookie(event)) is None:
+    email = email_from_token(read_cookie(event))
+    if email is None:
         return _http(401, {"erro": "Entre para continuar."})
     try:
-        pergunta, documento, sessao = parse_body(event)
-        resposta = perguntar(pergunta, sessao, documento)
+        exigir_mensagem(email)
+        pergunta, documento, sessao, tribunal = parse_body(event)
+        resposta = perguntar(com_tribunal(pergunta, tribunal), sessao, documento)
+        registrar_mensagem(email)
+    except AuthError as exc:
+        return _http(exc.status, {"erro": str(exc)})
     except ValueError as exc:
         return _http(400, {"erro": str(exc)})
     except Exception as exc:
@@ -73,11 +90,16 @@ def _route(event: dict, method: str, path: str) -> dict:
     if path == "/logout" and method == "POST":
         logout(read_cookie(event))
         return _http(204, "", [clear_cookie(secure=secure)])
+    if path == "/planos" and method == "GET":
+        return _http(200, {"planos": listar_planos()})
     email = email_from_token(read_cookie(event))
     if email is None:
         raise AuthError("Entre para continuar.", 401)
     if path == "/me" and method == "GET":
-        return _http(200, {"email": email})
+        return _http(200, {"email": email, "assinatura": resumo(email)})
+    if path == "/assinatura/checkout" and method == "POST":
+        url = abrir_checkout(email, str(body.get("plano") or ""), str(body.get("retorno") or ""))
+        return _http(200, {"url": url})
     if path == "/conversations" and method == "GET":
         return _http(200, {"conversas": list_conversations(email)})
     if path == "/conversations" and method == "POST":
@@ -96,15 +118,17 @@ def _route(event: dict, method: str, path: str) -> dict:
 def _send(email: str, conversation_id: str, body: dict) -> dict:
     pergunta = str(body.get("pergunta") or "").strip()
     documento = str(body.get("documento") or "").strip()
+    tribunal = tribunal_informado(body.get("tribunal"))
     if len(pergunta) > _MAX_PERGUNTA:
         raise ValueError("A pergunta passou de 2000 caracteres.")
     if len(documento) > _MAX_DOCUMENTO:
         raise ValueError("O texto do arquivo passou de 12000 caracteres.")
     if not pergunta and not documento:
         raise ValueError("Escreva a pergunta ou envie um arquivo com texto.")
+    exigir_mensagem(email)
     sessao = harness_session_id(email, conversation_id)
     try:
-        resposta = perguntar(pergunta, sessao, documento)
+        resposta = perguntar(com_tribunal(pergunta, tribunal), sessao, documento)
     except Exception as exc:
         message = erro_publico(exc)
         if "longa demais" in message:
@@ -116,12 +140,26 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
         pergunta,
         resposta,
         anexo=bool(documento),
+        tribunal=tribunal,
         store=get_store(),
     )
+    registrar_mensagem(email)
     return _http(200, saved)
 
 
-def parse_body(event: dict) -> tuple[str, str, str]:
+def _webhook(event: dict) -> dict:
+    try:
+        receber_evento(_corpo(event), _header(event, "stripe-signature"))
+    except ValueError as exc:
+        return _http(400, {"erro": str(exc)})
+    except AuthError as exc:
+        return _http(exc.status, {"erro": str(exc)})
+    except Exception as exc:
+        return _http(502, {"erro": erro_publico(exc)})
+    return _http(200, {"recebido": True})
+
+
+def parse_body(event: dict) -> tuple[str, str, str, str]:
     raw = event.get("body") or ""
     if event.get("isBase64Encoded") and raw:
         raw = base64.b64decode(raw).decode("utf-8")
@@ -142,7 +180,29 @@ def parse_body(event: dict) -> tuple[str, str, str]:
     sessao = str(payload.get("sessao") or "").strip() or str(uuid.uuid4())
     if len(sessao) < _MIN_SESSAO:
         raise ValueError("A sessão precisa ter pelo menos 33 caracteres.")
-    return pergunta, documento, sessao
+    return pergunta, documento, sessao, tribunal_informado(payload.get("tribunal"))
+
+
+def tribunal_informado(value: object) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        return codigo_tribunal(text)
+    except KeyError as exc:
+        raise ValueError(f"tribunal aceita {tribunais_aceitos()}.") from exc
+
+
+def com_tribunal(pergunta: str, tribunal: str) -> str:
+    if not tribunal:
+        return pergunta
+    linha = (
+        f"Busque no tribunal {tribunal} ({nome_tribunal(tribunal)}). "
+        f"Use o campo tribunal com o código {tribunal}."
+    )
+    if not pergunta:
+        return linha
+    return f"{linha}\n\n{pergunta}"
 
 
 def mensagem(pergunta: str, documento: str) -> str:
@@ -192,34 +252,61 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
 
 
 def incluir_ementas(texto: str, decisoes: list[dict]) -> str:
-    """Coloca a ementa inteira de cada processo citado no texto da resposta."""
+    """Coloca a ementa inteira de cada processo citado, uma vez só."""
     linhas = texto.split("\n")
     for item in decisoes:
         ementa = str(item.get("ementa") or "").strip()
         processo = str(item.get("processo") or "").strip()
-        if not ementa or _ja_tem(texto, ementa):
+        if not ementa:
             continue
-        bloco = f"Ementa: {ementa}"
-        if processo and any(processo in linha for linha in linhas):
-            novas: list[str] = []
-            colocado = False
-            for linha in linhas:
-                novas.append(linha)
-                if not colocado and processo in linha:
-                    novas.append(bloco)
-                    colocado = True
-            linhas = novas
-        else:
-            if linhas and linhas[-1] != "":
-                linhas.append("")
-            if processo:
-                linhas.append(f"Processo: {processo}")
-            linhas.append(bloco)
-            link = str(item.get("link") or "").strip()
-            if link and link not in texto:
-                linhas.append(f"Link: {link}")
-        texto = "\n".join(linhas)
-    return texto.strip()
+        if not _ja_tem("\n".join(linhas), ementa):
+            bloco = f"Ementa: {ementa}"
+            if processo and any(processo in linha for linha in linhas):
+                novas: list[str] = []
+                colocado = False
+                for linha in linhas:
+                    novas.append(linha)
+                    if not colocado and processo in linha:
+                        novas.append(bloco)
+                        colocado = True
+                linhas = novas
+            else:
+                if linhas and linhas[-1] != "":
+                    linhas.append("")
+                if processo:
+                    linhas.append(f"Processo: {processo}")
+                linhas.append(bloco)
+                link = str(item.get("link") or "").strip()
+                if link and link not in "\n".join(linhas):
+                    linhas.append(link)
+        linhas = _sem_copia(linhas, ementa)
+    return "\n".join(linhas).strip()
+
+
+def _sem_copia(linhas: list[str], ementa: str) -> list[str]:
+    """Mantém uma linha Ementa e tira o mesmo texto do restante da resposta."""
+    chave = " ".join(ementa.split())
+    palavras = ementa.split()
+    padrao = re.compile(r"\s+".join(re.escape(palavra) for palavra in palavras))
+    viu = False
+    novas: list[str] = []
+    for linha in linhas:
+        limpa = linha.strip()
+        if limpa.startswith("Ementa:"):
+            corpo = " ".join(limpa.removeprefix("Ementa:").split())
+            if corpo == chave:
+                if viu:
+                    continue
+                viu = True
+                novas.append(f"Ementa: {ementa}")
+                continue
+        if len(palavras) >= 3 and not limpa.startswith("Ementa:") and padrao.search(linha):
+            resto = re.sub(r"\s+", " ", padrao.sub(" ", linha)).strip(" ,;.:-–—")
+            if resto:
+                novas.append(resto)
+            continue
+        novas.append(linha)
+    return novas
 
 
 def _ja_tem(texto: str, ementa: str) -> bool:
@@ -298,6 +385,23 @@ def _http(status: int, body, cookies: list[str] | None = None) -> dict:
     if cookies:
         response["cookies"] = cookies
     return response
+
+
+def _corpo(event: dict) -> bytes:
+    raw = event.get("body") or ""
+    if event.get("isBase64Encoded") and raw:
+        return base64.b64decode(raw)
+    if isinstance(raw, bytes):
+        return raw
+    return str(raw).encode("utf-8")
+
+
+def _header(event: dict, name: str) -> str:
+    headers = event.get("headers") or {}
+    for key, value in headers.items():
+        if str(key).lower() == name:
+            return str(value)
+    return ""
 
 
 def _path(event: dict) -> str:

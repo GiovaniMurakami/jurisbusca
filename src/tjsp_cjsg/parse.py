@@ -8,9 +8,10 @@ from dataclasses import dataclass
 
 _DECISION_SPLIT = re.compile(r'<tr class="fundocinza1">', re.I)
 _TOTAL = re.compile(
-    r'id="totalResultadoAbaRetornoFiltro-[AD]"[^>]*value="(\d+)"',
+    r'id="totalResultadoAba(?:RetornoFiltro)?-[AD]"[^>]*value="(\d+)"',
     re.I,
 )
+_TJSP = "https://esaj.tjsp.jus.br/cjsg"
 _PROCESSO = re.compile(
     r'<a class="esajLinkLogin downloadEmenta"([^>]*)>\s*([^<]+)',
     re.I,
@@ -63,14 +64,17 @@ class Pagina:
     decisoes: tuple[Decisao, ...]
 
 
-def parse_page(page_html: str) -> Pagina:
+def parse_page(page_html: str, *, base: str = _TJSP) -> Pagina:
     total_match = _TOTAL.search(page_html)
     total = int(total_match.group(1)) if total_match else None
     blocks = _DECISION_SPLIT.split(page_html)[1:]
-    return Pagina(total=total, decisoes=tuple(parse_decision(block) for block in blocks))
+    return Pagina(
+        total=total,
+        decisoes=tuple(parse_decision(block, base=base) for block in blocks),
+    )
 
 
-def parse_decision(block: str) -> Decisao:
+def parse_decision(block: str, *, base: str = _TJSP) -> Decisao:
     processo_match = _PROCESSO.search(block)
     attrs = dict(_ATTR.findall(processo_match.group(1))) if processo_match else {}
     cd_acordao = attrs.get("cdAcordao", "")
@@ -91,17 +95,18 @@ def parse_decision(block: str) -> Decisao:
         data_publicacao=_label_value(block, "Data de publicação:"),
         ementa=ementa,
         ementa_truncada=truncated,
-        link=_link(cd_acordao, cd_foro),
+        link=_link(cd_acordao, cd_foro, base),
     )
 
 
-def _link(cd_acordao: str, cd_foro: str = "0") -> str:
+def _link(cd_acordao: str, cd_foro: str = "0", base: str = _TJSP) -> str:
+    root = base.rstrip("/")
     if not cd_acordao:
-        return "https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do"
+        return f"{root}/consultaCompleta.do"
     # Sem cdForo o e-SAJ responde que não exibiu a decisão. casChecked abre o PDF
     # sem passar pela checagem de login, que depende de JavaScript.
     return (
-        "https://esaj.tjsp.jus.br/cjsg/getArquivo.do"
+        f"{root}/getArquivo.do"
         f"?cdAcordao={cd_acordao}&cdForo={cd_foro or '0'}&casChecked=true"
     )
 
@@ -117,16 +122,19 @@ def _label_value(block: str, label: str) -> str:
     return _collapse(match.group(1))
 
 
+def html_text(fragment: str) -> str:
+    fragment = re.sub(r"<br\s*/?>", "\n", fragment, flags=re.I)
+    text = html.unescape(_TAG.sub(" ", fragment))
+    text = text.replace("\xa0", " ")
+    text = _SPACE.sub(" ", text)
+    return _BLANK_LINES.sub("\n", text).strip()
+
+
 def _ementa(block: str) -> tuple[str, bool]:
     match = _EMENTA.search(block)
     if match is None:
         return "", False
-    fragment = re.sub(r"<br\s*/?>", "\n", match.group(1), flags=re.I)
-    text = html.unescape(_TAG.sub(" ", fragment))
-    text = text.replace("\xa0", " ")
-    text = _SPACE.sub(" ", text)
-    text = _BLANK_LINES.sub("\n", text).strip()
-    return text, False
+    return html_text(match.group(1)), False
 
 
 def _collapse(value: str) -> str:

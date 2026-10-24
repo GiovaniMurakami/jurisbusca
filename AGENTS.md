@@ -1,35 +1,38 @@
 # Contexto para assistentes
 
-O Assessor pesquisa jurisprudência publicada de segundo grau do TJSP. A pessoa descreve o caso, o agente consulta o e-SAJ e a conversa continua. Isto é pesquisa do que o tribunal publicou. Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado.
+O Assessor pesquisa jurisprudência publicada de segundo grau. Sem tribunal na pergunta, a busca é o TJSP. O mesmo cliente lê o e-SAJ do TJAC, do TJAL, do TJAM e do TJMS. O TRT-15 entra pela consulta pública da jurisprudência nacional da Justiça do Trabalho, filtrada para esse tribunal; a página do TRT-15 exige captcha e não recebe a consulta automática. Isto é pesquisa do que o tribunal publicou. Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado.
 
-O pacote R `tjsp` não entra em execução. A busca fala direto com o e-SAJ.
+O pacote R `tjsp` não entra em execução. A busca fala direto com o tribunal.
 
 ## Onde está cada coisa
 
-- `src/tjsp_cjsg/search.py` e `parse.py` leem uma página do e-SAJ.
+- `src/tjsp_cjsg/search.py` e `parse.py` leem uma página do e-SAJ. `trt.py` lê o TRT-15. `tribunais.py` lista as cortes.
 - `src/tjsp_cjsg/handler.py` é a Lambda que o Gateway chama.
 - `src/tjsp_cjsg/schema.py` é o contrato dessa ferramenta.
 - `agent/system_prompt.txt` é a instrução do harness.
 - A avaliação online fica na stack: avaliador `CitacaoFiel` e configuração `TjspQualidade`, amostra de 10%. `scripts/recommend.py` pede a otimização e não aplica o texto.
 - `src/tjsp_cjsg/chat.py` é a API HTTP da página e do MCP.
 - `src/tjsp_cjsg/accounts.py` e `store.py` guardam conta, cookie e histórico.
+- `src/tjsp_cjsg/billing.py` é o catálogo de planos e a conversa com o Stripe. `scripts/criar_plano_stripe.py` cria o preço na conta.
 - `web/` é o site. A página pública fica em `/`. A aplicação fica em `/entrar` e `/app`.
 - `src/tjsp_cjsg/mcp_server.py` é o servidor MCP local. A skill está em `.claude/skills/tjsp-jurisprudencia/`.
 - `openapi.yaml` descreve a API HTTP. `docs/arquitetura.md` descreve o caminho de uma consulta.
 
 ## Regras que o código já cumpre
 
-A busca pede uma página por vez, no máximo três, vinte decisões por página. Se o total passa de 40, a resposta leva no máximo cinco e pede um recorte. O tema vai no campo `ementa`, com duas a quatro palavras. O campo `livre` é para uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca. Um recorte na mesma conversa mantém a ementa já usada e acrescenta o filtro novo. O campo `classe` aceita o nome da classe; a busca troca pelo código do e-SAJ.
+A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página; no TRT-15, dez. Se o total passa de 40, a resposta leva no máximo cinco e pede um recorte. O tema vai no campo `ementa`, com duas a quatro palavras. O campo `livre` é para uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca. Um recorte na mesma conversa mantém a ementa já usada e acrescenta o filtro novo. O campo `classe` aceita o nome da classe no TJSP; a busca troca pelo código do e-SAJ. Nos outros tribunais o código de classe, assunto, órgão e comarca fica vazio.
 
-Cada decisão citada leva processo, classe, órgão, data, ementa e o campo `link` inteiro. O link é `getArquivo.do` com `cdAcordao`, `cdForo` e `casChecked=true`. Sem `cdForo`, o e-SAJ diz que não conseguiu exibir a decisão.
+Cada decisão citada leva processo, classe, órgão, data, ementa e o campo `link` inteiro. No e-SAJ o link é `getArquivo.do` do host daquele tribunal, com `cdAcordao`, `cdForo` e `casChecked=true`. Sem `cdForo`, o e-SAJ diz que não conseguiu exibir a decisão. No TRT-15 o link é a consulta do processo no PJe.
 
-A sessão da pessoa é o cookie `tjsp_sessao`, HttpOnly. O token não vai no JSON nem no `localStorage`. A preferência de som pode ficar no `localStorage`. O texto de uma petição segue uma vez para a consulta e não é gravado; o histórico guarda só a marca de anexo.
+A sessão da pessoa é o cookie `tjsp_sessao`, HttpOnly. O token não vai no JSON nem no `localStorage`. A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `assessor-tribunal`. O texto de uma petição segue uma vez para a consulta e não é gravado; o histórico guarda só a marca de anexo.
 
 `POST /` exige o cookie `tjsp_sessao`, o mesmo da página. É o caminho do MCP. Sem sessão a função responde 401 e não chama o agente.
 
+A mensagem só segue para o agente se a conta tem assinatura vigente. O plano publicado é o Teste: R$ 1 por mês, mensagens ilimitadas, lookup `assessor_teste` na conta Stripe do Assessor. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` e `STRIPE_PRICE_TESTE` ficam no ambiente da função e não entram no repositório.
+
 A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Se a consulta ficar longa demais, esse id troca e a troca falha não entra no histórico.
 
-Entre uma página e outra do e-SAJ há uma pausa de um segundo. O User-Agent leva `TJSP_CONTACT`.
+Entre uma página e outra do e-SAJ há uma pausa de um segundo. A consulta do TRT-15 também espera um segundo. O User-Agent leva `TJSP_CONTACT`. No TRT-15 ele segue o formato de um navegador, porque o portal recusa os outros.
 
 ## Modelo e deploy
 

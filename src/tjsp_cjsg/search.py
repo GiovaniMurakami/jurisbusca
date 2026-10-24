@@ -14,10 +14,9 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from tjsp_cjsg.classes import resolve_classe
-from tjsp_cjsg.parse import parse_page
+from tjsp_cjsg.parse import Pagina, parse_page
+from tjsp_cjsg.tribunais import ESAJ, TRT15, codigo_tribunal, tribunais_aceitos
 
-SEARCH_URL = "https://esaj.tjsp.jus.br/cjsg/resultadoCompleta.do"
-PAGE_URL = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do"
 CONSULTA_URL = "https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do"
 _DATE = "%d/%m/%Y"
 _MAX_PAGE = 3
@@ -50,6 +49,7 @@ class SearchParams:
     fim: str = ""
     tipo: str = "A"
     pagina: int = 1
+    tribunal: str = ""
 
     @classmethod
     def from_mapping(cls, payload: dict) -> SearchParams:
@@ -67,6 +67,7 @@ class SearchParams:
             fim=_text(source.get("fim")),
             tipo=_text(source.get("tipo")) or "A",
             pagina=_page(source.get("pagina")),
+            tribunal=_text(source.get("tribunal")),
         )
 
 
@@ -122,17 +123,36 @@ def search(
     today: date | None = None,
     sleeper=time.sleep,
 ) -> dict:
-    validate(params, today=today or date.today())
-    classe_codigo, classe_nome = resolve_classe(params.classe)
+    try:
+        codigo = codigo_tribunal(params.tribunal)
+    except KeyError as exc:
+        raise SearchError(f"tribunal aceita {tribunais_aceitos()}.") from exc
+    if codigo == TRT15:
+        from tjsp_cjsg.trt import search_trt
+
+        http_trt = client if client is not None and hasattr(client, "get_json") else None
+        return search_trt(
+            params,
+            client=http_trt,
+            today=today or date.today(),
+            sleeper=sleeper,
+        )
+    tribunal = ESAJ[codigo]
+    validate(params, today=today or date.today(), tribunal=codigo)
+    if codigo == "TJSP":
+        classe_codigo, classe_nome = resolve_classe(params.classe)
+    else:
+        classe_codigo, classe_nome = "", ""
     http = client or EsajClient()
-    posted = http.post_form(SEARCH_URL, _form(params, classe_codigo))
+    base = tribunal.base
+    posted = http.post_form(f"{base}/resultadoCompleta.do", _form(params, classe_codigo))
     sleeper(1)
-    warmup = http.get(_page_url(params.tipo, 2))
+    warmup = http.get(_page_url(base, params.tipo, 2))
     if params.pagina == 2:
         page_html = warmup
     else:
         sleeper(1)
-        page_html = http.get(_page_url(params.tipo, params.pagina))
+        page_html = http.get(_page_url(base, params.tipo, params.pagina))
     if _looks_blocked(page_html) and not _looks_blocked(posted):
         page_html = posted
     elif "fundocinza1" not in page_html and "fundocinza1" in posted:
@@ -144,6 +164,9 @@ def search(
         page_html,
         classe_codigo=classe_codigo,
         classe_nome=classe_nome,
+        fonte=f"{base}/consultaCompleta.do",
+        tribunal=codigo,
+        parsed=parse_page(page_html, base=base),
     )
 
 
@@ -153,20 +176,24 @@ def build_response(
     *,
     classe_codigo: str = "",
     classe_nome: str = "",
+    fonte: str = CONSULTA_URL,
+    resultados_por_pagina: int = 20,
+    tribunal: str = "TJSP",
+    parsed: Pagina | None = None,
 ) -> dict:
-    page = parse_page(page_html)
+    page = parsed if parsed is not None else parse_page(page_html)
     broad = page.total is not None and page.total > _BROAD_TOTAL
     relevant, omitted = _relevant(page.decisoes, f"{params.ementa} {params.livre}")
     # Uma página ampla tem vinte ementas. Cinco bastam para a pessoa recortar a busca
     # e cabem na resposta do modelo.
     shown = relevant[:5] if broad else relevant
     payload = {
-        "fonte": CONSULTA_URL,
+        "fonte": fonte,
         "pagina": params.pagina,
-        "resultados_por_pagina": 20,
+        "resultados_por_pagina": resultados_por_pagina,
         "total": page.total,
         "busca_ampla": broad,
-        "filtros": _filtros(params, classe_codigo, classe_nome),
+        "filtros": _filtros(params, classe_codigo, classe_nome, tribunal),
         "decisoes": [item.as_dict() for item in shown],
     }
     if not relevant and page.decisoes:
@@ -222,7 +249,7 @@ def _fold(text: str) -> str:
     return without_marks.lower()
 
 
-def validate(params: SearchParams, *, today: date) -> None:
+def validate(params: SearchParams, *, today: date, tribunal: str = "TJSP") -> None:
     if not any((params.livre, params.ementa, params.processo)):
         raise SearchError("Informe um texto em livre ou ementa, ou o número do processo.")
     if params.tipo not in {"A", "D"}:
@@ -238,10 +265,21 @@ def validate(params: SearchParams, *, today: date) -> None:
             raise SearchError("inicio não pode ser posterior a fim.")
         if end > today or start > today:
             raise SearchError("A data do julgamento não pode ser futura.")
-    resolve_classe(params.classe)
+    if tribunal == "TJSP":
+        resolve_classe(params.classe)
+    elif any((params.classe, params.assunto, params.orgao_julgador, params.comarca)):
+        raise SearchError(
+            "Classe, assunto, órgão e comarca por código valem no TJSP. "
+            "Nos outros tribunais deixe esses campos vazios e ponha o nome na ementa."
+        )
 
 
-def _filtros(params: SearchParams, classe_codigo: str, classe_nome: str) -> dict:
+def _filtros(
+    params: SearchParams,
+    classe_codigo: str,
+    classe_nome: str,
+    tribunal: str = "TJSP",
+) -> dict:
     filtros: dict[str, str | int] = {}
     if params.livre:
         filtros["livre"] = params.livre
@@ -266,6 +304,8 @@ def _filtros(params: SearchParams, classe_codigo: str, classe_nome: str) -> dict
         filtros["tipo"] = params.tipo
     if params.pagina != 1:
         filtros["pagina"] = params.pagina
+    if tribunal != "TJSP":
+        filtros["tribunal"] = tribunal
     return filtros
 
 
@@ -296,9 +336,9 @@ def _form(params: SearchParams, classe_codigo: str = "") -> list[tuple[str, str]
     ]
 
 
-def _page_url(tipo: str, pagina: int) -> str:
+def _page_url(base: str, tipo: str, pagina: int) -> str:
     query = urllib.parse.urlencode({"tipoDeDecisao": tipo, "pagina": pagina})
-    return f"{PAGE_URL}?{query}"
+    return f"{base}/trocaDePagina.do?{query}"
 
 
 def _parse_date(value: str, field: str) -> date:

@@ -11,23 +11,34 @@ ALLOWED_TOOLS = [
 ]
 
 TOOL_DESCRIPTION = (
-    "Busca uma página de julgados de segundo grau no e-SAJ do TJSP "
-    "(https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do). "
-    "Devolve no máximo 20 decisões, com número, relator, órgão, datas e ementa. "
+    "Busca uma página de julgados de segundo grau. "
+    "Sem tribunal, a busca é o e-SAJ do TJSP. "
+    "tribunal também aceita TJAC, TJAL, TJAM, TJMS e TRT15. "
+    "TJAC, TJAL, TJAM e TJMS usam o e-SAJ do respectivo estado. "
+    "TRT15 é o Tribunal Regional do Trabalho da 15ª Região, pela consulta pública "
+    "da jurisprudência nacional da Justiça do Trabalho. "
+    "No e-SAJ a página tem até 20 decisões; no TRT15, até 10. "
     "Informe ao menos um entre livre, ementa e processo. "
-    "Datas no formato DD/MM/AAAA, as duas juntas. "
+    "Datas no formato DD/MM/AAAA, as duas juntas. No TRT15 elas filtram a juntada. "
+    "classe, assunto, orgao_julgador e comarca por código valem só no TJSP. "
     "classe aceita o nome, como Apelação Criminal. "
-    "Num recorte da mesma conversa, repita a ementa anterior inteira. "
-    "comarca e orgao_julgador são códigos internos do e-SAJ: se só houver o nome, "
-    "deixe o código vazio e ponha o nome em livre. "
+    "Num recorte da mesma conversa, repita a ementa anterior inteira e o tribunal. "
+    "Se só houver o nome da câmara ou da comarca, deixe o código vazio e ponha o nome na ementa. "
     "tipo A é acórdão e tipo D é decisão monocrática. "
     "pagina vai de 1 a 3."
 )
 
 INPUT_SCHEMA = {
     "type": "object",
-    "description": "Filtros da consulta de jurisprudência do TJSP.",
+    "description": "Filtros da consulta de jurisprudência.",
     "properties": {
+        "tribunal": {
+            "type": "string",
+            "description": (
+                "Corte da consulta: TJSP, TJAC, TJAL, TJAM, TJMS ou TRT15. "
+                "Vazio é o TJSP. Não invente outro código."
+            ),
+        },
         "livre": {
             "type": "string",
             "description": (

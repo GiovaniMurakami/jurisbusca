@@ -1,6 +1,6 @@
 # Jurisprudência do TJSP
 
-Um agente consulta os julgados de segundo grau publicados no e-SAJ e responde com o que a busca devolveu: número, órgão, data e ementa. A conversa fica no AgentCore Harness. A busca fica numa função Lambda, publicada por um AgentCore Gateway.
+Um agente consulta os julgados de segundo grau publicados no e-SAJ do TJSP, do TJAC, do TJAL, do TJAM e do TJMS, e no TRT-15, e responde com o que a busca devolveu: número, órgão, data e ementa. A conversa fica no AgentCore Harness. A busca fica numa função Lambda, publicada por um AgentCore Gateway.
 
 O contrato HTTP está em `openapi.yaml`. O caminho de uma consulta está em `docs/arquitetura.md`. `AGENTS.md` é o contexto para quem altera o código com um assistente.
 

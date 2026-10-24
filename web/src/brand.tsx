@@ -1,3 +1,9 @@
+import retrato from "./assessor.jpg";
+
+export function Retrato({ grande = false, nome = false }: { grande?: boolean; nome?: boolean }) {
+  return <img className={grande ? "perfil grande" : "perfil"} src={retrato} alt={nome ? "Assessor" : ""} />;
+}
+
 export function Mark() {
   return (
     <svg className="selo" viewBox="0 0 32 32" aria-hidden="true">

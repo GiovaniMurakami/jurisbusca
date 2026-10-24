@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { abrirCheckout, Plano } from "./billing";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
 import { Workspace } from "./Workspace";
@@ -35,7 +36,21 @@ export function App() {
   const { path, go } = usePath();
   const [email, setEmail] = useState("");
   const [estado, setEstado] = useState<"carregando" | "fora" | "dentro">("carregando");
+  const [aviso, setAviso] = useState("");
+  const [planos, setPlanos] = useState<Plano[]>([
+    { id: "teste", nome: "Teste", preco: "R$ 1,00", intervalo: "mês", ilimitado: true, mensagens: null },
+  ]);
   const aplicativo = path === "/entrar" || path === "/app";
+
+  useEffect(() => {
+    api<{ planos: Plano[] }>("/planos")
+      .then((payload) => {
+        if (payload.planos.length) {
+          setPlanos(payload.planos);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     api<{ email: string }>("/me")
@@ -58,8 +73,27 @@ export function App() {
     go("/app");
   }, [go]);
 
+  const assinar = useCallback((plano: string) => {
+    if (estado !== "dentro") {
+      go("/entrar");
+      return;
+    }
+    setAviso("");
+    abrirCheckout(plano).catch((error) => {
+      setAviso(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
+    });
+  }, [estado, go]);
+
   if (!aplicativo) {
-    return <Landing dentro={estado === "dentro"} onEntrar={() => go(estado === "dentro" ? "/app" : "/entrar")} />;
+    return (
+      <Landing
+        dentro={estado === "dentro"}
+        aviso={aviso}
+        planos={planos}
+        onEntrar={() => go(estado === "dentro" ? "/app" : "/entrar")}
+        onAssinar={assinar}
+      />
+    );
   }
   if (estado === "carregando") {
     return <main className="entrada"><p className="linha">Carregando</p></main>;

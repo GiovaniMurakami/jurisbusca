@@ -1,12 +1,19 @@
-import { Wordmark } from "./brand";
+import { Plano } from "./billing";
+import { Retrato, Wordmark } from "./brand";
 import { Icon } from "./icons";
 
 export function Landing({
   dentro,
+  aviso,
+  planos,
   onEntrar,
+  onAssinar,
 }: {
   dentro: boolean;
+  aviso: string;
+  planos: Plano[];
   onEntrar: () => void;
+  onAssinar: (plano: string) => void;
 }) {
   const entrar = dentro ? "Abrir conversas" : "Começar";
 
@@ -15,6 +22,7 @@ export function Landing({
       <header className="topo">
         <Wordmark />
         <nav>
+          <a href="#planos">Planos</a>
           <button type="button" className="texto" onClick={onEntrar}>
             <Icon nome={dentro ? "mensagem" : "entrada"} />
             {dentro ? "Abrir conversas" : "Entrar"}
@@ -32,11 +40,11 @@ export function Landing({
         <section className="hero">
           <div>
             <p className="olho">Assistente para o advogado</p>
-            <h1>Um assessor que consulta o TJSP e permanece na conversa.</h1>
+            <h1>Um assessor que consulta os tribunais e permanece na conversa.</h1>
             <p className="lead">
               Descreva o caso, dite ou anexe a petição. O agente busca os julgados de segundo grau
-              publicados no e-SAJ, cita processo, classe, órgão, data e ementa com o link do
-              acórdão, e a mensagem seguinte continua no mesmo fio.
+              do TJSP, do TJAC, do TJAL, do TJAM, do TJMS e do TRT-15, cita processo, classe,
+              órgão, data e ementa com o link da decisão, e a mensagem seguinte continua no mesmo fio.
             </p>
             <div className="chamadas">
               <button type="button" className="acao" onClick={onEntrar}>
@@ -60,7 +68,7 @@ export function Landing({
             <li>
               <Icon nome="busca" />
               <strong>A consulta</strong>
-              <span>O agente formula os termos, pesquisa o e-SAJ e separa as ementas que respondem ao tema.</span>
+              <span>O agente formula os termos, pesquisa o tribunal e separa as ementas que respondem ao tema.</span>
             </li>
             <li>
               <Icon nome="mensagem" />
@@ -74,7 +82,7 @@ export function Landing({
           <article>
             <Icon nome="externo" />
             <h2>Citação verificável</h2>
-            <p>Cada julgado volta com processo, classe, órgão julgador, data, ementa e o link direto do e-SAJ.</p>
+            <p>Cada julgado volta com processo, classe, órgão julgador, data, ementa e o link da decisão.</p>
           </article>
           <article>
             <Icon nome="mensagem" />
@@ -88,9 +96,32 @@ export function Landing({
           </article>
         </section>
 
+        <section id="planos" className="faixa">
+          <h2>Planos por quantidade de mensagens.</h2>
+          <div className="planos-lista">
+            {planos.map((plano) => (
+              <article className="plano" key={plano.id}>
+                <p className="olho">{plano.nome}</p>
+                <p className="preco">{plano.preco}<span>/{plano.intervalo}</span></p>
+                <p>
+                  {plano.ilimitado
+                    ? "Mensagens ilimitadas."
+                    : `${plano.mensagens} mensagens por mês.`}
+                  {" "}O pagamento é feito no Stripe.
+                </p>
+                {aviso ? <p className="erro">{aviso}</p> : null}
+                <button type="button" className="acao" onClick={() => onAssinar(plano.id)}>
+                  Assinar
+                  <Icon nome="seta" />
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+
         <section className="faixa limite">
           <p>
-            Pesquisa dos julgados de segundo grau publicados pelo Tribunal de Justiça de São Paulo.
+            Pesquisa dos julgados de segundo grau do TJSP, do TJAC, do TJAL, do TJAM, do TJMS e do TRT-15.
             A leitura é da ementa, uma página por vez. O texto acompanha a fonte e não substitui o acórdão nem um parecer.
           </p>
           <button type="button" className="acao" onClick={onEntrar}>
@@ -102,7 +133,7 @@ export function Landing({
 
       <footer className="rodape">
         <Wordmark />
-        <p>Jurisprudência de segundo grau do TJSP</p>
+        <p>Jurisprudência de segundo grau</p>
       </footer>
     </div>
   );
@@ -113,23 +144,29 @@ function Example() {
     <article className="amostra" aria-label="Exemplo de conversa">
       <p className="olho">Exemplo</p>
       <p className="eu">Erro médico oftalmológico em apelação cível.</p>
-      <div className="ficha">
-        <p><strong>1015366-43.2020.8.26.0008</strong></p>
-        <p>Apelação Cível · 2ª Câmara de Direito Privado · São Paulo</p>
-        <p>Julgamento 23/01/2024 · Hertha Helena de Oliveira</p>
-        <p>APELAÇÃO. ERRO MÉDICO.</p>
-        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17751757&cdForo=0&casChecked=true">
-          Abrir no e-SAJ
-          <Icon nome="externo" />
-        </a>
+      <div className="fala">
+        <Retrato nome />
+        <div className="ficha">
+          <p><strong>1015366-43.2020.8.26.0008</strong></p>
+          <p>Apelação Cível · 2ª Câmara de Direito Privado · São Paulo</p>
+          <p>Julgamento 23/01/2024 · Hertha Helena de Oliveira</p>
+          <p>APELAÇÃO. ERRO MÉDICO.</p>
+          <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17751757&cdForo=0&casChecked=true">
+            Abrir no e-SAJ
+            <Icon nome="externo" />
+          </a>
+        </div>
       </div>
       <p className="eu">E os embargos desse processo?</p>
-      <div className="ficha">
-        <p>Embargos de declaração no mesmo processo, julgamento 09/05/2024.</p>
-        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17878323&cdForo=0&casChecked=true">
-          Abrir no e-SAJ
-          <Icon nome="externo" />
-        </a>
+      <div className="fala">
+        <Retrato nome />
+        <div className="ficha">
+          <p>Embargos de declaração no mesmo processo, julgamento 09/05/2024.</p>
+          <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17878323&cdForo=0&casChecked=true">
+            Abrir no e-SAJ
+            <Icon nome="externo" />
+          </a>
+        </div>
       </div>
     </article>
   );

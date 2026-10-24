@@ -38,7 +38,7 @@ export function Login({
       <form className="cartao" onSubmit={onSubmit}>
         <Wordmark />
         <h1>{criar ? "Criar conta" : "Entrar"}</h1>
-        <p className="linha">O assessor de jurisprudência do TJSP. A conversa fica na sua conta.</p>
+        <p className="linha">O assessor de jurisprudência. A conversa fica na sua conta.</p>
         <label htmlFor="email">E-mail</label>
         <input
           id="email"

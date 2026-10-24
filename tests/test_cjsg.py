@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from tjsp_cjsg.billing import conceder_plano
 from tjsp_cjsg.chat import handler as chat_handler
 from tjsp_cjsg.chat import erro_publico, incluir_ementas, mensagem, parse_body
 from tjsp_cjsg.handler import handler
@@ -298,6 +299,17 @@ def test_incluir_ementas_keeps_a_summary_already_present():
     assert texto.count("Roubo tentado.") == 1
 
 
+def test_incluir_ementas_drops_the_copy_written_in_the_paragraph():
+    ementa = "APELAÇÃO CRIMINAL. Roubo tentado. Condenação mantida."
+    texto = incluir_ementas(
+        f"Processo: 1. {ementa}\nEmenta: {ementa}\nEmenta: {ementa}",
+        [{"processo": "1", "ementa": ementa}],
+    )
+
+    assert texto.count(ementa) == 1
+    assert texto.split("\n")[0] == "Processo: 1"
+
+
 def test_ultimas_decisoes_read_the_tool_result():
     from tjsp_cjsg.chat import _ultimas_decisoes
 
@@ -345,6 +357,13 @@ def _conta() -> str:
             "body": json.dumps({"email": "ana@example.com", "password": "senha-forte"}),
         },
         None,
+    )
+    conceder_plano(
+        "ana@example.com",
+        "teste",
+        customer_id="cus",
+        subscription_id="sub",
+        periodo_fim="2099-01-01T00:00:00+00:00",
     )
     return created["cookies"][0].split(";", 1)[0].split("=", 1)[1]
 

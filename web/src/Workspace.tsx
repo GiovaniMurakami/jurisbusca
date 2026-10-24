@@ -1,11 +1,13 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Answer } from "./Answer";
 import { ApiError, Conversa, ConversaAberta, Mensagem, api } from "./api";
-import { Wordmark } from "./brand";
+import { abrirCheckout, type Assinatura } from "./billing";
+import { Retrato, Wordmark } from "./brand";
 import { extractFile } from "./extract";
 import { Icon } from "./icons";
 import { definirSom, somAtivo, tocar } from "./sounds";
 import { useDitado } from "./speech";
+import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTribunal } from "./tribunais";
 
 export function Workspace({
   email,
@@ -30,9 +32,47 @@ export function Workspace({
   const [pendente, setPendente] = useState<Mensagem | null>(null);
   const [destaque, setDestaque] = useState("");
   const [som, setSom] = useState(somAtivo);
+  const [assinatura, setAssinatura] = useState<Assinatura | null | undefined>(undefined);
+  const [tribunal, setTribunal] = useState<CodigoTribunal>(tribunalSalvo);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const fimRef = useRef<HTMLDivElement>(null);
   const { ouvindo, comecar, parar } = useDitado(setPergunta, setErro);
+
+  useEffect(() => {
+    api<{ assinatura: Assinatura | null }>("/me")
+      .then((me) => setAssinatura(me.assinatura))
+      .catch(() => setAssinatura(null));
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("assinatura") === "cancelada") {
+      setErro("O pagamento foi cancelado.");
+      window.history.replaceState({}, "", "/app");
+      return;
+    }
+    if (params.get("assinatura") !== "ok") {
+      return;
+    }
+    let tentativas = 0;
+    const timer = window.setInterval(() => {
+      tentativas += 1;
+      api<{ assinatura: Assinatura | null }>("/me")
+        .then((me) => {
+          if (me.assinatura || tentativas >= 5) {
+            window.clearInterval(timer);
+            setAssinatura(me.assinatura);
+            window.history.replaceState({}, "", "/app");
+          }
+        })
+        .catch(() => {
+          if (tentativas >= 5) {
+            window.clearInterval(timer);
+          }
+        });
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     api<{ conversas: Conversa[] }>("/conversations")
@@ -113,6 +153,7 @@ export function Workspace({
       texto: texto || "Arquivo anexado",
       quando: "agora",
       anexo: Boolean(documento),
+      tribunal,
     });
     setDestaque("pendente");
     tocar("sai");
@@ -125,7 +166,7 @@ export function Workspace({
       }
       const saved = await api<ConversaAberta>(`/conversations/${id}/messages`, {
         method: "POST",
-        body: JSON.stringify({ pergunta: texto, documento }),
+        body: JSON.stringify({ pergunta: texto, documento, tribunal }),
       });
       setAberta(saved);
       setPendente(null);
@@ -141,6 +182,9 @@ export function Workspace({
       setPendente(null);
       setDestaque("");
       setPergunta(texto);
+      if (error instanceof ApiError && error.status === 402) {
+        setAssinatura(null);
+      }
       fail(error, onUnauthorized, setErro);
     } finally {
       setEnviando(false);
@@ -194,12 +238,11 @@ export function Workspace({
               <li key={conversa.id} className={aberta?.id === conversa.id ? "item ativo" : "item"}>
                 <button
                   type="button"
-                  className="apagar"
+                  className={confirmar === conversa.id ? "apagar confirmar" : "apagar"}
                   aria-label={confirmar === conversa.id ? `Confirmar exclusão de ${conversa.titulo}` : `Apagar ${conversa.titulo}`}
                   onClick={() => apagar(conversa.id)}
                 >
                   <Icon nome="lixeira" />
-                  {confirmar === conversa.id ? "Confirmar" : "Apagar"}
                 </button>
                 <button type="button" className="item-abrir" onClick={() => abrir(conversa.id)}>
                   <Icon nome="mensagem" />
@@ -235,6 +278,7 @@ export function Workspace({
               type="button"
               className="texto"
               aria-pressed={som}
+              aria-label={som ? "Desligar o som" : "Ligar o som"}
               onClick={() => {
                 const proximo = !som;
                 definirSom(proximo);
@@ -245,7 +289,6 @@ export function Workspace({
               }}
             >
               <Icon nome={som ? "som" : "mudo"} />
-              {som ? "Som" : "Mudo"}
             </button>
           </div>
         </header>
@@ -257,32 +300,47 @@ export function Workspace({
               return mensagem.papel === "user" ? (
                 <p className={`eu${chega}`} key={id}>
                   <span className="sr">Você</span>
+                  {mensagem.tribunal ? <small>{nomeTribunal(mensagem.tribunal)}</small> : null}
                   {mensagem.texto}
                   {mensagem.anexo ? <small>Arquivo anexado</small> : null}
                 </p>
               ) : (
-                <div className={`resposta${chega}`} key={id}>
-                  <span className="sr">Assessor</span>
-                  <Answer text={mensagem.texto} />
+                <div className={`fala${chega}`} key={id}>
+                  <Retrato />
+                  <div className="resposta">
+                    <span className="sr">Assessor</span>
+                    <Answer text={mensagem.texto} />
+                  </div>
                 </div>
               );
             })
           ) : (
             <div className="vazio">
-              <Icon nome="busca" />
+              <Retrato grande nome />
               <h2>O que o tribunal já decidiu?</h2>
-              <p>Escreva, dite ou anexe uma petição. A sua mensagem fica à direita e a resposta chega à esquerda.</p>
+              <p>Escolha o tribunal e escreva, dite ou anexe uma petição. A sua mensagem fica à direita e a resposta chega à esquerda.</p>
             </div>
           )}
           {enviando ? (
-            <p className="espera" role="status">
-              <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
-              Consultando o tribunal
-            </p>
+            <div className="fala">
+              <Retrato />
+              <p className="espera" role="status">
+                <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
+                Consultando o tribunal
+              </p>
+            </div>
           ) : null}
           <div ref={fimRef} />
         </div>
         <form className="compositor" onSubmit={enviar}>
+          {assinatura === null ? (
+            <div className="aviso-plano">
+              <p>O plano Teste custa R$ 1 por mês e libera mensagens ilimitadas.</p>
+              <button type="button" className="acao" onClick={() => assinar(setErro)}>
+                Assinar
+              </button>
+            </div>
+          ) : null}
           {erro ? <p className="erro">{erro}</p> : null}
           <textarea
             value={pergunta}
@@ -301,6 +359,25 @@ export function Workspace({
           {ouvindo ? <p className="ouvindo" role="status">Ouvindo… fale a pergunta</p> : null}
           <div className="acoes">
             <div className="ferramentas">
+              <label className="tribunal">
+                <span className="sr">Tribunal</span>
+                <select
+                  aria-label="Tribunal"
+                  value={tribunal}
+                  disabled={enviando}
+                  onChange={(event) => {
+                    const codigo = event.target.value as CodigoTribunal;
+                    setTribunal(codigo);
+                    definirTribunal(codigo);
+                  }}
+                >
+                  {TRIBUNAIS.map((item) => (
+                    <option key={item.codigo} value={item.codigo}>
+                      {item.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 className={ouvindo ? "microfone ativo" : "microfone"}
@@ -339,6 +416,13 @@ export function Workspace({
       </section>
     </div>
   );
+}
+
+function assinar(setErro: (value: string) => void) {
+  setErro("");
+  abrirCheckout().catch((error) => {
+    setErro(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
+  });
 }
 
 function chave(index: number) {

@@ -119,6 +119,7 @@ def add_exchange(
     resposta: str,
     *,
     anexo: bool,
+    tribunal: str = "",
     store: Store | None = None,
 ) -> dict:
     table = store or get_store()
@@ -133,6 +134,7 @@ def add_exchange(
             "role": "user",
             "text": user_text,
             "anexo": anexo,
+            "tribunal": tribunal,
             "createdAt": moment,
         }
     )
@@ -204,15 +206,18 @@ def _owned(table: Store, email: str, conversation_id: str) -> dict:
 def _messages(table: Store, conversation_id: str) -> list[dict]:
     rows = table.query_pk(f"CONV#{conversation_id}", "MSG#")
     rows.sort(key=lambda item: item["sk"])
-    return [
-        {
+    messages = []
+    for row in rows:
+        message = {
             "papel": row["role"],
             "texto": row["text"],
             "quando": row.get("createdAt", ""),
             "anexo": bool(row.get("anexo")),
         }
-        for row in rows
-    ]
+        if row.get("tribunal"):
+            message["tribunal"] = row["tribunal"]
+        messages.append(message)
+    return messages
 
 
 def _conversation_view(item: dict) -> dict:

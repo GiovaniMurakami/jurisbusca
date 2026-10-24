@@ -1,0 +1,197 @@
+import hashlib
+import hmac
+import json
+import time
+
+from tjsp_cjsg.accounts import signup
+from tjsp_cjsg.billing import (
+    PLANOS,
+    conceder_plano,
+    listar_planos,
+    set_pagamento,
+    verificar_assinatura,
+)
+from tjsp_cjsg.chat import handler
+from tjsp_cjsg.store import MemoryStore, set_store
+
+
+class _Stripe:
+    def __init__(self) -> None:
+        self.checkout_email = ""
+
+    def checkout(self, *, email: str, plano, retorno: str, customer_id: str) -> str:
+        self.checkout_email = email
+        assert plano.id == "teste"
+        assert retorno.startswith("https://")
+        assert customer_id == ""
+        return "https://checkout.stripe.com/c/pay/cs_teste"
+
+    def evento(self, payload: bytes, signature: str) -> dict:
+        assert signature == "assinatura-de-teste"
+        return json.loads(payload)
+
+    def assinatura(self, subscription_id: str) -> dict:
+        return {
+            "id": subscription_id,
+            "status": "active",
+            "current_period_end": 4102444800,
+            "customer": "cus_teste",
+        }
+
+
+def setup_function():
+    set_store(MemoryStore())
+    set_pagamento(_Stripe())
+
+
+def test_the_only_published_plan_is_one_real_and_unlimited():
+    planos = listar_planos()
+
+    assert [item["id"] for item in planos] == ["teste"]
+    assert planos[0]["centavos"] == 100
+    assert planos[0]["preco"] == "R$ 1,00"
+    assert planos[0]["ilimitado"] is True
+    assert PLANOS["teste"].mensagens is None
+
+
+def test_a_message_without_a_plan_asks_for_the_subscription():
+    token = _conta()
+    created = _request("POST", "/conversations", cookie=token)
+    conversation_id = json.loads(created["body"])["id"]
+
+    response = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "erro médico"},
+        cookie=token,
+    )
+
+    assert response["statusCode"] == 402
+    assert "R$ 1" in json.loads(response["body"])["erro"]
+
+
+def test_checkout_uses_the_account_and_known_origin():
+    token = _conta()
+
+    response = _request(
+        "POST",
+        "/assinatura/checkout",
+        {"plano": "teste", "retorno": "https://main.d34vbamn1fgnay.amplifyapp.com"},
+        cookie=token,
+    )
+
+    assert response["statusCode"] == 200
+    assert json.loads(response["body"])["url"].startswith("https://checkout.stripe.com/")
+
+
+def test_checkout_rejects_an_unknown_return_address():
+    token = _conta()
+
+    response = _request(
+        "POST",
+        "/assinatura/checkout",
+        {"plano": "teste", "retorno": "https://exemplo.invalid"},
+        cookie=token,
+    )
+
+    assert response["statusCode"] == 400
+
+
+def test_webhook_activates_the_unlimited_plan():
+    _conta()
+    event = {
+        "id": "evt_1",
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "mode": "subscription",
+                "payment_status": "paid",
+                "client_reference_id": "ana@example.com",
+                "customer": "cus_teste",
+                "subscription": "sub_teste",
+                "metadata": {"plano": "teste", "email": "ana@example.com"},
+            }
+        },
+    }
+
+    first = _request("POST", "/stripe/webhook", event, signature="assinatura-de-teste")
+    second = _request("POST", "/stripe/webhook", event, signature="assinatura-de-teste")
+    me = _request("GET", "/me", cookie=_token_of("ana@example.com"))
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 200
+    assinatura = json.loads(me["body"])["assinatura"]
+    assert assinatura["id"] == "teste"
+    assert assinatura["ilimitado"] is True
+    assert assinatura["usadas"] == 0
+
+
+def test_a_finite_allowance_stops_the_next_message(monkeypatch):
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda pergunta, sessao, documento="": "resposta")
+    token = _conta()
+    conceder_plano(
+        "ana@example.com",
+        "teste",
+        customer_id="cus_teste",
+        subscription_id="sub_teste",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+        franquia=1,
+    )
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    first = _request("POST", f"/conversations/{conversation_id}/messages", {"pergunta": "uma"}, cookie=token)
+    second = _request("POST", f"/conversations/{conversation_id}/messages", {"pergunta": "duas"}, cookie=token)
+
+    assert first["statusCode"] == 200
+    assert second["statusCode"] == 402
+    assert "acabaram" in json.loads(second["body"])["erro"]
+
+
+def test_signature_accepts_the_stripe_header():
+    payload = b'{"id":"evt_1"}'
+    secret = "whsec_teste"
+    stamp = str(int(time.time()))
+    digest = hmac.new(secret.encode(), f"{stamp}.".encode() + payload, hashlib.sha256).hexdigest()
+
+    event = verificar_assinatura(payload, f"t={stamp},v1={digest}", secret)
+
+    assert event["id"] == "evt_1"
+
+
+def test_signature_rejects_a_stale_stamp():
+    payload = b"{}"
+    try:
+        verificar_assinatura(payload, "t=1,v1=abc", "whsec_teste", agora=10_000)
+    except ValueError as exc:
+        assert "expirou" in str(exc)
+    else:
+        raise AssertionError("expected an expired signature")
+
+
+def _conta() -> str:
+    signup("ana@example.com", "senha-forte")
+    return _token_of("ana@example.com")
+
+
+def _token_of(email: str) -> str:
+    created = handler(
+        {
+            "requestContext": {"http": {"method": "POST", "path": "/login"}},
+            "body": json.dumps({"email": email, "password": "senha-forte"}),
+        },
+        None,
+    )
+    return created["cookies"][0].split(";", 1)[0].split("=", 1)[1]
+
+
+def _request(method: str, path: str, body: dict | None = None, cookie: str = "", signature: str = "") -> dict:
+    headers = {}
+    if cookie:
+        headers["cookie"] = f"tjsp_sessao={cookie}"
+    if signature:
+        headers["stripe-signature"] = signature
+    event = {
+        "requestContext": {"http": {"method": method, "path": path}},
+        "headers": headers,
+        "body": "" if body is None else json.dumps(body),
+    }
+    return handler(event, None)
