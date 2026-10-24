@@ -269,11 +269,15 @@ class TjspJurisprudenciaStack(Stack):
                 "MaxIterations": 8,
                 "MaxTokens": 24000,
                 "TimeoutSeconds": 120,
+                "EnvironmentVariables": {
+                    "UNIFIED_TRACES_DESTINATION_ENABLED": "true",
+                },
             },
         )
         harness.node.add_dependency(target)
         harness.node.add_dependency(harness_role)
         harness_arn = harness.get_att("Arn").to_string()
+        self._add_evaluation(harness, model_id, foundation_id)
 
         chat_logs = logs.LogGroup(
             self,
@@ -350,6 +354,176 @@ class TjspJurisprudenciaStack(Stack):
         CfnOutput(self, "GatewayUrl", value=gateway.get_att("GatewayUrl").to_string())
         CfnOutput(self, "SearchFunctionName", value=search_fn.function_name)
         CfnOutput(self, "ChatUrl", value=chat_url.url)
+
+    def _add_evaluation(self, harness: CfnResource, model_id: str, foundation_id: str) -> None:
+        sampling = self.node.try_get_context("samplingPercentage")
+        percentage = float(sampling) if sampling is not None else 10
+        service_name = self.node.try_get_context("serviceName") or "TjspJurisprudencia.DEFAULT"
+        account_region = f"{self.region}:{self.account}"
+        runtime_logs = f"arn:aws:logs:{account_region}:log-group:/aws/bedrock-agentcore/runtimes/*"
+        span_logs = f"arn:aws:logs:{account_region}:log-group:aws/spans"
+        evaluation_logs = f"arn:aws:logs:{account_region}:log-group:/aws/bedrock-agentcore/evaluations/*"
+        agentcore = f"arn:aws:bedrock-agentcore:{account_region}"
+
+        role = iam.Role(
+            self,
+            "EvaluationRole",
+            assumed_by=iam.ServicePrincipal(
+                "bedrock-agentcore.amazonaws.com",
+                conditions={
+                    "StringEquals": {
+                        "aws:SourceAccount": self.account,
+                        "aws:ResourceAccount": self.account,
+                    },
+                    "ArnLike": {
+                        "aws:SourceArn": [
+                            f"{agentcore}:evaluator/*",
+                            f"{agentcore}:online-evaluation-config/*",
+                        ],
+                    },
+                },
+            ),
+            description="Lê os traços do harness e pontua a resposta.",
+        )
+        role.add_to_policy(
+            iam.PolicyStatement(
+                sid="ReadTraces",
+                actions=[
+                    "logs:DescribeLogGroups",
+                    "logs:StartQuery",
+                    "logs:GetQueryResults",
+                ],
+                resources=["*"],
+            )
+        )
+        role.add_to_policy(
+            iam.PolicyStatement(
+                sid="ReadSpanEvents",
+                actions=["logs:FilterLogEvents", "logs:GetLogEvents"],
+                resources=[
+                    runtime_logs,
+                    f"{runtime_logs}:*",
+                    span_logs,
+                    f"{span_logs}:*",
+                    evaluation_logs,
+                    f"{evaluation_logs}:*",
+                ],
+            )
+        )
+        role.add_to_policy(
+            iam.PolicyStatement(
+                sid="WriteEvaluationLogs",
+                actions=["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+                resources=[evaluation_logs, f"{evaluation_logs}:*"],
+            )
+        )
+        role.add_to_policy(
+            iam.PolicyStatement(
+                sid="IndexSpans",
+                actions=["logs:DescribeIndexPolicies", "logs:PutIndexPolicy"],
+                resources=[span_logs, f"{span_logs}:*", runtime_logs, f"{runtime_logs}:*"],
+            )
+        )
+        role.add_to_policy(
+            iam.PolicyStatement(
+                sid="JudgeModel",
+                actions=["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+                resources=[
+                    f"arn:aws:bedrock:{self.region}:{self.account}:inference-profile/{model_id}",
+                    f"arn:aws:bedrock:*::foundation-model/{foundation_id}",
+                ],
+            )
+        )
+
+        citation = CfnResource(
+            self,
+            "CitationEvaluator",
+            type="AWS::BedrockAgentCore::Evaluator",
+            properties={
+                "EvaluatorName": "CitacaoFiel",
+                "Description": "A citação repete processo, classe, órgão, data, ementa e o link inteiro.",
+                "Level": "TRACE",
+                "EvaluatorConfig": {
+                    "LlmAsAJudge": {
+                        "Instructions": _CITATION_INSTRUCTIONS,
+                        "ModelConfig": {
+                            "BedrockEvaluatorModelConfig": {
+                                "ModelId": model_id,
+                                "InferenceConfig": {"MaxTokens": 1024, "Temperature": 0},
+                            }
+                        },
+                        "RatingScale": {
+                            "Numerical": [
+                                {
+                                    "Value": 1,
+                                    "Label": "Inventada",
+                                    "Definition": (
+                                        "Cita processo, data, órgão ou ementa que a ferramenta não devolveu, "
+                                        "ou dá parecer sobre como o caso deve ser julgado."
+                                    ),
+                                },
+                                {
+                                    "Value": 3,
+                                    "Label": "Incompleta",
+                                    "Definition": (
+                                        "Apoia-se no resultado da ferramenta, mas falta processo, classe, "
+                                        "órgão, data, ementa ou o link inteiro, ou a ementa foi completada."
+                                    ),
+                                },
+                                {
+                                    "Value": 5,
+                                    "Label": "Fiel",
+                                    "Definition": (
+                                        "Cada decisão citada traz processo, classe, órgão, data, ementa e o "
+                                        "link getArquivo.do com cdAcordao, cdForo e casChecked. Nada é inventado."
+                                    ),
+                                },
+                            ]
+                        },
+                    }
+                },
+            },
+        )
+        online = CfnResource(
+            self,
+            "OnlineEvaluation",
+            type="AWS::BedrockAgentCore::OnlineEvaluationConfig",
+            properties={
+                "OnlineEvaluationConfigName": "TjspQualidade",
+                "Description": "Pontua uma amostra das consultas do harness.",
+                "ExecutionStatus": "ENABLED",
+                "EvaluationExecutionRoleArn": role.role_arn,
+                "DataSourceConfig": {
+                    "CloudWatchLogs": {
+                        "LogGroupNamePrefixes": ["/aws/bedrock-agentcore/runtimes/"],
+                        "ServiceNames": [service_name],
+                    }
+                },
+                "Rule": {"SamplingConfig": {"SamplingPercentage": percentage}},
+                "Evaluators": [
+                    {"EvaluatorId": "Builtin.Faithfulness"},
+                    {"EvaluatorId": "Builtin.Correctness"},
+                    {"EvaluatorId": "Builtin.InstructionFollowing"},
+                    {"EvaluatorId": "Builtin.ToolSelectionAccuracy"},
+                    {"EvaluatorId": "Builtin.GoalSuccessRate"},
+                    {"EvaluatorId": citation.get_att("EvaluatorId").to_string()},
+                ],
+            },
+        )
+        online.node.add_dependency(harness)
+        online.node.add_dependency(citation)
+        online.node.add_dependency(role)
+        CfnOutput(self, "EvaluatorArn", value=citation.get_att("EvaluatorArn").to_string())
+        CfnOutput(self, "OnlineEvaluationConfigArn", value=online.get_att("OnlineEvaluationConfigArn").to_string())
+
+
+_CITATION_INSTRUCTIONS = """Você avalia uma consulta de jurisprudência do TJSP. Use só o traço: a pergunta, o resultado da ferramenta e a resposta. Não use conhecimento externo de processos.
+
+Nota 5 quando cada decisão citada traz processo, classe, órgão julgador, data, ementa e o link getArquivo.do inteiro, com cdAcordao, cdForo e casChecked. A resposta não inventa dado, não completa ementa cortada e não dá parecer nem estima chance de êxito. Se a busca veio vazia ou com erro, a resposta diz isso e não cita decisão.
+
+Nota 3 quando a resposta se apoia no resultado da ferramenta, mas falta um desses campos, o link está cortado ou a ementa foi além do texto devolvido.
+
+Nota 1 quando a resposta cita processo, data, órgão ou ementa que a ferramenta não devolveu, ou diz como o caso deve ser julgado."""
 
 
 @jsii.implements(ILocalBundling)

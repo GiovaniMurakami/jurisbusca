@@ -32,7 +32,7 @@ Há duas memórias. O DynamoDB é o histórico que a pessoa relê. O `harnessSes
 
 `SearchParams` aceita `livre`, `ementa`, `processo`, `aspas`, `classe`, `assunto`, `orgao_julgador`, `comarca`, `inicio`, `fim`, `tipo` e `pagina`. Datas são `DD/MM/AAAA`, as duas juntas. `tipo` é `A` para acórdão ou `D` para decisão monocrática. `comarca` e `orgao_julgador` só recebem código interno do e-SAJ. `classe` aceita o nome ou o código; a busca envia o código. A resposta traz `filtros` com o que foi consultado, para o recorte seguinte repetir a ementa.
 
-A resposta da ferramenta traz `total`, `busca_ampla`, `pagina` e `decisoes`. Cada decisão tem processo, classe, assunto, relator, comarca, órgão, datas, o começo da ementa e o link. Se a ementa não repete os termos, ela sai da lista e o campo `aviso` diz para não citá-la.
+A resposta da ferramenta traz `total`, `busca_ampla`, `pagina` e `decisoes`. Cada decisão tem processo, classe, assunto, relator, comarca, órgão, datas, a ementa inteira e o link. Se a ementa não repete os termos, ela sai da lista e o campo `aviso` diz para não citá-la.
 
 O link de uma decisão:
 
@@ -51,3 +51,11 @@ A bolha da pessoa aparece no envio. A resposta substitui a espera quando a funç
 ## Limites
 
 Uma página, no máximo três. Até vinte decisões lidas, cinco quando a busca passa de 40. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos.
+
+## Avaliação e otimização
+
+O harness grava os traços no grupo de log do runtime. A configuração `TjspQualidade` lê uma amostra de 10% e pontua fidelidade, correção, cumprimento da instrução, escolha da ferramenta, sucesso do pedido e o avaliador `CitacaoFiel`. Esse avaliador dá nota 1, 3 ou 5 conforme a citação repete o que a ferramenta devolveu.
+
+`scripts/recommend.py` pede uma sugestão de instrução ou de descrição da ferramenta a partir dessas sessões pontuadas. A sugestão é impressa. Ela não substitui `agent/system_prompt.txt` nem `schema.py`.
+
+A avaliação só vê traço se o CloudWatch Transaction Search estiver ligado na conta. Sem isso o runtime não entrega os spans.

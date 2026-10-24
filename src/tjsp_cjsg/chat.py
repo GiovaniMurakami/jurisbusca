@@ -169,14 +169,98 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
         messages=[{"role": "user", "content": [{"text": mensagem(pergunta, documento)}]}],
     )
     parts: list[str] = []
+    tool_blocks: dict[int, list[str]] = {}
+    tool_json: list[object] = []
     for event in response["stream"]:
-        delta = event.get("contentBlockDelta", {}).get("delta", {})
+        block = event.get("contentBlockDelta") or {}
+        delta = block.get("delta") or {}
         if "text" in delta:
             parts.append(delta["text"])
+        index = block.get("contentBlockIndex", 0)
+        for piece in delta.get("toolResult") or []:
+            if not isinstance(piece, dict):
+                continue
+            if piece.get("text"):
+                tool_blocks.setdefault(index, []).append(str(piece["text"]))
+            if piece.get("json") is not None:
+                tool_json.append(piece["json"])
         error = event.get("validationException") or event.get("internalServerException")
         if error:
             raise RuntimeError(str(error))
-    return "".join(parts).strip()
+    resposta = "".join(parts).strip()
+    return incluir_ementas(resposta, _ultimas_decisoes(tool_blocks, tool_json))
+
+
+def incluir_ementas(texto: str, decisoes: list[dict]) -> str:
+    """Coloca a ementa inteira de cada processo citado no texto da resposta."""
+    linhas = texto.split("\n")
+    for item in decisoes:
+        ementa = str(item.get("ementa") or "").strip()
+        processo = str(item.get("processo") or "").strip()
+        if not ementa or _ja_tem(texto, ementa):
+            continue
+        bloco = f"Ementa: {ementa}"
+        if processo and any(processo in linha for linha in linhas):
+            novas: list[str] = []
+            colocado = False
+            for linha in linhas:
+                novas.append(linha)
+                if not colocado and processo in linha:
+                    novas.append(bloco)
+                    colocado = True
+            linhas = novas
+        else:
+            if linhas and linhas[-1] != "":
+                linhas.append("")
+            if processo:
+                linhas.append(f"Processo: {processo}")
+            linhas.append(bloco)
+            link = str(item.get("link") or "").strip()
+            if link and link not in texto:
+                linhas.append(f"Link: {link}")
+        texto = "\n".join(linhas)
+    return texto.strip()
+
+
+def _ja_tem(texto: str, ementa: str) -> bool:
+    return " ".join(ementa.split()) in " ".join(texto.split())
+
+
+def _ultimas_decisoes(tool_blocks: dict[int, list[str]], tool_json: list[object]) -> list[dict]:
+    found: list[dict] = []
+    for index in sorted(tool_blocks):
+        batch: list[dict] = []
+        _coletar("".join(tool_blocks[index]), batch)
+        if batch:
+            found = batch
+    for payload in tool_json:
+        batch = []
+        _coletar(payload, batch)
+        if batch:
+            found = batch
+    return found
+
+
+def _coletar(value: object, found: list[dict]) -> None:
+    if isinstance(value, dict):
+        decisoes = value.get("decisoes")
+        if isinstance(decisoes, list):
+            found.extend(item for item in decisoes if isinstance(item, dict) and item.get("ementa"))
+        for child in value.values():
+            _coletar(child, found)
+        return
+    if isinstance(value, list):
+        for child in value:
+            _coletar(child, found)
+        return
+    if isinstance(value, str):
+        text = value.strip()
+        if text.startswith("{") or text.startswith("["):
+            try:
+                parsed = json.loads(text)
+            except json.JSONDecodeError:
+                return
+            _coletar(parsed, found)
 
 
 def erro_publico(exc: Exception) -> str:

@@ -71,4 +71,15 @@ python scripts/invoke_harness.py --region us-east-1 --harness-arn "$HARNESS_ARN"
 
 Quem chama o harness precisa de `bedrock-agentcore:InvokeHarness` e `bedrock-agentcore:InvokeAgentRuntime` no ARN do harness. A entrada é SigV4. O mesmo `session-id`, com pelo menos 33 caracteres, continua a conversa.
 
+A stack também publica a avaliação online. Os outputs `OnlineEvaluationConfigArn` e `EvaluatorArn` entram na sugestão de otimização. O comando imprime o texto sugerido e não grava o prompt.
+
+```bash
+python scripts/recommend.py --region us-east-1 --wait \
+  --type prompt \
+  --online-evaluation-arn "$ONLINE_EVALUATION_CONFIG_ARN" \
+  --evaluator-arn "$EVALUATOR_ARN"
+```
+
+`--type ferramenta` sugere a descrição de `buscar_jurisprudencia` e não usa o avaliador.
+
 Isto devolve pesquisa dos julgados publicados. Não é parecer jurídico.

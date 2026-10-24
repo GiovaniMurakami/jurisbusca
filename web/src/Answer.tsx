@@ -70,6 +70,17 @@ export function Answer({ text }: { text: string }) {
       continue;
     }
     flushList();
+    if (line.startsWith("Ementa:")) {
+      flushParagraph();
+      const ementa = line.slice("Ementa:".length).trim();
+      blocks.push(
+        <blockquote key={blocks.length}>
+          <span className="rotulo">Ementa</span>
+          {inline(ementa)}
+        </blockquote>,
+      );
+      continue;
+    }
     paragraph.push(line);
   }
   flushParagraph();

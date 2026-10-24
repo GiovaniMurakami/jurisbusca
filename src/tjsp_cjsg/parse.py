@@ -6,7 +6,6 @@ import html
 import re
 from dataclasses import dataclass
 
-_EMENTA_LIMIT = 800
 _DECISION_SPLIT = re.compile(r'<tr class="fundocinza1">', re.I)
 _TOTAL = re.compile(
     r'id="totalResultadoAbaRetornoFiltro-[AD]"[^>]*value="(\d+)"',
@@ -127,9 +126,7 @@ def _ementa(block: str) -> tuple[str, bool]:
     text = text.replace("\xa0", " ")
     text = _SPACE.sub(" ", text)
     text = _BLANK_LINES.sub("\n", text).strip()
-    if len(text) <= _EMENTA_LIMIT:
-        return text, False
-    return text[:_EMENTA_LIMIT].rstrip() + "…", True
+    return text, False
 
 
 def _collapse(value: str) -> str:

@@ -10,6 +10,7 @@ O pacote R `tjsp` não entra em execução. A busca fala direto com o e-SAJ.
 - `src/tjsp_cjsg/handler.py` é a Lambda que o Gateway chama.
 - `src/tjsp_cjsg/schema.py` é o contrato dessa ferramenta.
 - `agent/system_prompt.txt` é a instrução do harness.
+- A avaliação online fica na stack: avaliador `CitacaoFiel` e configuração `TjspQualidade`, amostra de 10%. `scripts/recommend.py` pede a otimização e não aplica o texto.
 - `src/tjsp_cjsg/chat.py` é a API HTTP da página e do MCP.
 - `src/tjsp_cjsg/accounts.py` e `store.py` guardam conta, cookie e histórico.
 - `web/` é o site. A página pública fica em `/`. A aplicação fica em `/entrar` e `/app`.

@@ -25,7 +25,8 @@ export function Workspace({
   const [enviando, setEnviando] = useState(false);
   const [extraindo, setExtraindo] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [confirmar, setConfirmar] = useState(false);
+  const [carregando, setCarregando] = useState(true);
+  const [confirmar, setConfirmar] = useState("");
   const [pendente, setPendente] = useState<Mensagem | null>(null);
   const [destaque, setDestaque] = useState("");
   const [som, setSom] = useState(somAtivo);
@@ -36,7 +37,8 @@ export function Workspace({
   useEffect(() => {
     api<{ conversas: Conversa[] }>("/conversations")
       .then((payload) => setConversas(payload.conversas))
-      .catch((error) => fail(error, onUnauthorized, setErro));
+      .catch((error) => fail(error, onUnauthorized, setErro))
+      .finally(() => setCarregando(false));
   }, [onUnauthorized]);
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function Workspace({
 
   async function abrir(id: string) {
     setErro("");
-    setConfirmar(false);
+    setConfirmar("");
     setMenu(false);
     setPendente(null);
     setDestaque("");
@@ -64,7 +66,7 @@ export function Workspace({
     setDocumento("");
     setArquivo("");
     setErro("");
-    setConfirmar(false);
+    setConfirmar("");
     setMenu(false);
     setPendente(null);
     setDestaque("");
@@ -145,19 +147,18 @@ export function Workspace({
     }
   }
 
-  async function apagar() {
-    if (!aberta) {
+  async function apagar(id: string) {
+    if (confirmar !== id) {
+      setConfirmar(id);
       return;
     }
-    if (!confirmar) {
-      setConfirmar(true);
-      return;
-    }
-    const id = aberta.id;
     try {
       await api(`/conversations/${id}`, { method: "DELETE" });
       setConversas((current) => current.filter((item) => item.id !== id));
-      nova();
+      setConfirmar("");
+      if (aberta?.id === id) {
+        nova();
+      }
     } catch (error) {
       fail(error, onUnauthorized, setErro);
     }
@@ -183,21 +184,33 @@ export function Workspace({
           </button>
         </div>
         <ul className="lista">
-          {conversas.map((conversa) => (
-            <li key={conversa.id}>
-              <button
-                type="button"
-                className={aberta?.id === conversa.id ? "item ativo" : "item"}
-                onClick={() => abrir(conversa.id)}
-              >
-                <Icon nome="mensagem" />
-                <span className="item-texto">
-                  <strong>{conversa.titulo}</strong>
-                  <span>{conversa.previa || "Sem mensagens"}</span>
-                </span>
-              </button>
+          {carregando ? (
+            <li className="lista-espera" role="status">
+              <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
+              Carregando conversas
             </li>
-          ))}
+          ) : (
+            conversas.map((conversa) => (
+              <li key={conversa.id} className={aberta?.id === conversa.id ? "item ativo" : "item"}>
+                <button
+                  type="button"
+                  className="apagar"
+                  aria-label={confirmar === conversa.id ? `Confirmar exclusão de ${conversa.titulo}` : `Apagar ${conversa.titulo}`}
+                  onClick={() => apagar(conversa.id)}
+                >
+                  <Icon nome="lixeira" />
+                  {confirmar === conversa.id ? "Confirmar" : "Apagar"}
+                </button>
+                <button type="button" className="item-abrir" onClick={() => abrir(conversa.id)}>
+                  <Icon nome="mensagem" />
+                  <span className="item-texto">
+                    <strong>{conversa.titulo}</strong>
+                    <span>{conversa.previa || "Sem mensagens"}</span>
+                  </span>
+                </button>
+              </li>
+            ))
+          )}
         </ul>
         <footer className="conta">
           <span className="quem">
@@ -234,12 +247,6 @@ export function Workspace({
               <Icon nome={som ? "som" : "mudo"} />
               {som ? "Som" : "Mudo"}
             </button>
-            {aberta ? (
-              <button type="button" className="texto perigo" onClick={apagar}>
-                <Icon nome="lixeira" />
-                {confirmar ? "Confirmar" : "Apagar"}
-              </button>
-            ) : null}
           </div>
         </header>
         <div className="fio">

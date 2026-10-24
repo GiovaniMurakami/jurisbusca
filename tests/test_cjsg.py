@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 from tjsp_cjsg.chat import handler as chat_handler
-from tjsp_cjsg.chat import erro_publico, mensagem, parse_body
+from tjsp_cjsg.chat import erro_publico, incluir_ementas, mensagem, parse_body
 from tjsp_cjsg.handler import handler
-from tjsp_cjsg.parse import parse_page
+from tjsp_cjsg.parse import parse_decision, parse_page
 from tjsp_cjsg.classes import resolve_classe
 from tjsp_cjsg.search import SearchError, SearchParams, build_response, search, validate
 from tjsp_cjsg.store import MemoryStore, set_store
@@ -35,6 +35,17 @@ def test_parse_real_page_keeps_each_decision():
     assert "nexo causal" in first.ementa
     assert first.link.endswith("cdAcordao=17751757&cdForo=0&casChecked=true")
     assert page.decisoes[1].processo != first.processo
+
+
+def test_parse_keeps_the_whole_ementa():
+    body = "ROUBO MAJORADO. " + ("A palavra da vítima é firme e coerente. " * 40)
+    block = f'<div class="mensagemSemFormatacao">{body}</div>'
+
+    decisao = parse_decision(block)
+
+    assert decisao.ementa == body.strip()
+    assert decisao.ementa_truncada is False
+    assert "…" not in decisao.ementa
 
 
 def test_build_response_flags_a_broad_search():
@@ -258,6 +269,57 @@ def test_chat_accepts_a_document_without_a_question(monkeypatch):
 def test_parse_body_rejects_a_long_document():
     with pytest.raises(ValueError, match="12000"):
         parse_body({"body": json.dumps({"documento": "a" * 12001})})
+
+
+def test_incluir_ementas_places_the_summary_under_the_cited_case():
+    texto = incluir_ementas(
+        "Processo: 1502066-95.2024.8.26.0628\nClasse: Apelação Criminal",
+        [
+            {
+                "processo": "1502066-95.2024.8.26.0628",
+                "ementa": "APELAÇÃO CRIMINAL. Roubo tentado. Condenação mantida.",
+                "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+            }
+        ],
+    )
+
+    linhas = texto.split("\n")
+    assert linhas[1].startswith("Ementa: APELAÇÃO CRIMINAL.")
+    assert "Condenação mantida." in linhas[1]
+
+
+def test_incluir_ementas_keeps_a_summary_already_present():
+    ementa = "APELAÇÃO CRIMINAL. Roubo tentado."
+    texto = incluir_ementas(
+        f"Processo: 1\nEmenta: {ementa}",
+        [{"processo": "1", "ementa": ementa}],
+    )
+
+    assert texto.count("Roubo tentado.") == 1
+
+
+def test_ultimas_decisoes_read_the_tool_result():
+    from tjsp_cjsg.chat import _ultimas_decisoes
+
+    payload = json.dumps(
+        {
+            "content": [
+                {
+                    "text": json.dumps(
+                        {
+                            "decisoes": [
+                                {"processo": "1", "ementa": "ROUBO em domicílio."},
+                            ]
+                        }
+                    )
+                }
+            ]
+        }
+    )
+
+    decisoes = _ultimas_decisoes({0: [payload]}, [])
+
+    assert decisoes[0]["ementa"] == "ROUBO em domicílio."
 
 
 def test_mensagem_asks_for_terms_from_the_file():
