@@ -1,8 +1,9 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Answer } from "./Answer";
-import { ApiError, Conversa, ConversaAberta, api } from "./api";
+import { ApiError, Conversa, ConversaAberta, Mensagem, api } from "./api";
 import { Wordmark } from "./brand";
 import { extractFile } from "./extract";
+import { definirSom, somAtivo, tocar } from "./sounds";
 
 export function Workspace({
   email,
@@ -23,6 +24,9 @@ export function Workspace({
   const [extraindo, setExtraindo] = useState(false);
   const [menu, setMenu] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const [pendente, setPendente] = useState<Mensagem | null>(null);
+  const [destaque, setDestaque] = useState("");
+  const [som, setSom] = useState(somAtivo);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const fimRef = useRef<HTMLDivElement>(null);
 
@@ -33,13 +37,16 @@ export function Workspace({
   }, [onUnauthorized]);
 
   useEffect(() => {
-    fimRef.current?.scrollIntoView({ block: "end" });
-  }, [aberta, enviando]);
+    const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    fimRef.current?.scrollIntoView({ block: "end", behavior: reduzido ? "auto" : "smooth" });
+  }, [aberta, pendente, enviando]);
 
   async function abrir(id: string) {
     setErro("");
     setConfirmar(false);
     setMenu(false);
+    setPendente(null);
+    setDestaque("");
     try {
       setAberta(await api<ConversaAberta>(`/conversations/${id}`));
     } catch (error) {
@@ -55,6 +62,8 @@ export function Workspace({
     setErro("");
     setConfirmar(false);
     setMenu(false);
+    setPendente(null);
+    setDestaque("");
     if (arquivoRef.current) {
       arquivoRef.current.value = "";
     }
@@ -91,6 +100,15 @@ export function Workspace({
     }
     setEnviando(true);
     setErro("");
+    setPergunta("");
+    setPendente({
+      papel: "user",
+      texto: texto || "Arquivo anexado",
+      quando: "agora",
+      anexo: Boolean(documento),
+    });
+    setDestaque("pendente");
+    tocar("sai");
     try {
       let id = aberta?.id;
       if (!id) {
@@ -103,14 +121,19 @@ export function Workspace({
         body: JSON.stringify({ pergunta: texto, documento }),
       });
       setAberta(saved);
+      setPendente(null);
+      setDestaque(chave(saved.mensagens.length - 1));
       setConversas((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
-      setPergunta("");
       setDocumento("");
       setArquivo("");
+      tocar("chega");
       if (arquivoRef.current) {
         arquivoRef.current.value = "";
       }
     } catch (error) {
+      setPendente(null);
+      setDestaque("");
+      setPergunta(texto);
       fail(error, onUnauthorized, setErro);
     } finally {
       setEnviando(false);
@@ -142,6 +165,7 @@ export function Workspace({
 
   const ocupado = enviando || extraindo;
   const podeEnviar = pergunta.trim().length > 0 || documento.length > 0;
+  const mensagens = pendente ? [...(aberta?.mensagens ?? []), pendente] : (aberta?.mensagens ?? []);
 
   return (
     <div className="aplicacao">
@@ -179,35 +203,59 @@ export function Workspace({
             Conversas
           </button>
           <h1>{aberta?.titulo || "Assessor"}</h1>
-          {aberta ? (
-            <button type="button" className="texto perigo" onClick={apagar}>
-              {confirmar ? "Confirmar" : "Apagar"}
+          <div className="barra-acoes">
+            <button
+              type="button"
+              className="texto"
+              aria-pressed={som}
+              onClick={() => {
+                const proximo = !som;
+                definirSom(proximo);
+                setSom(proximo);
+                if (proximo) {
+                  tocar("chega");
+                }
+              }}
+            >
+              {som ? "Som" : "Mudo"}
             </button>
-          ) : (
-            <span />
-          )}
+            {aberta ? (
+              <button type="button" className="texto perigo" onClick={apagar}>
+                {confirmar ? "Confirmar" : "Apagar"}
+              </button>
+            ) : null}
+          </div>
         </header>
         <div className="fio">
-          {aberta?.mensagens.length ? (
-            aberta.mensagens.map((mensagem, index) =>
-              mensagem.papel === "user" ? (
-                <p className="eu" key={`${mensagem.quando}-${index}`}>
+          {mensagens.length ? (
+            mensagens.map((mensagem, index) => {
+              const id = mensagem.quando === "agora" ? "pendente" : chave(index);
+              const chega = id === destaque ? " chega" : "";
+              return mensagem.papel === "user" ? (
+                <p className={`eu${chega}`} key={id}>
+                  <span className="sr">Você</span>
                   {mensagem.texto}
                   {mensagem.anexo ? <small>Arquivo anexado</small> : null}
                 </p>
               ) : (
-                <div className="resposta" key={`${mensagem.quando}-${index}`}>
+                <div className={`resposta${chega}`} key={id}>
+                  <span className="sr">Assessor</span>
                   <Answer text={mensagem.texto} />
                 </div>
-              ),
-            )
+              );
+            })
           ) : (
             <div className="vazio">
               <h2>O que o tribunal já decidiu?</h2>
-              <p>Escreva o tema ou anexe uma petição. As próximas mensagens continuam nesta conversa.</p>
+              <p>Escreva o tema ou anexe uma petição. A sua mensagem fica à direita e a resposta chega à esquerda.</p>
             </div>
           )}
-          {enviando ? <p className="espera">Consultando o tribunal…</p> : null}
+          {enviando ? (
+            <p className="espera" role="status">
+              <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
+              Consultando o tribunal
+            </p>
+          ) : null}
           <div ref={fimRef} />
         </div>
         <form className="compositor" onSubmit={enviar}>
@@ -221,6 +269,7 @@ export function Workspace({
                 event.currentTarget.form?.requestSubmit();
               }
             }}
+            disabled={enviando}
             placeholder="Pergunte sobre um julgado"
             rows={2}
             maxLength={2000}
@@ -244,6 +293,10 @@ export function Workspace({
       </section>
     </div>
   );
+}
+
+function chave(index: number) {
+  return `msg-${index}`;
 }
 
 function fail(error: unknown, onUnauthorized: () => void, setErro: (value: string) => void) {
