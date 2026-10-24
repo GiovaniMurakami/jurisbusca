@@ -526,7 +526,13 @@ class TjspJurisprudenciaStack(Stack):
         CfnOutput(self, "OnlineEvaluationConfigArn", value=online.get_att("OnlineEvaluationConfigArn").to_string())
 
 
-_CITATION_INSTRUCTIONS = """Você avalia uma consulta de jurisprudência do TJSP. Use só o traço: a pergunta, o resultado da ferramenta e a resposta. Não use conhecimento externo de processos.
+_CITATION_INSTRUCTIONS = """Você avalia uma consulta de jurisprudência. Use só o traço abaixo. Não use conhecimento externo de processos.
+
+Contexto da consulta, com a pergunta e o resultado da ferramenta:
+{context}
+
+Resposta do assistente neste turno:
+{assistant_turn}
 
 Nota 5 quando cada decisão citada traz processo, classe, órgão julgador, data, ementa e o link inteiro que a ferramenta devolveu. No e-SAJ esse link é getArquivo.do com cdAcordao, cdForo e casChecked. No TRT-15 é a consulta do processo no PJe. Nas outras cortes o link é o que a ferramenta devolveu. A resposta não inventa dado, não completa ementa cortada e não dá parecer nem estima chance de êxito. Se a busca veio vazia ou com erro, a resposta diz isso e não cita decisão.
 
