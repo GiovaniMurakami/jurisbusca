@@ -28,7 +28,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
-  const response = await fetch(`/api${path}`, {
+  const base = import.meta.env.VITE_API_BASE || "/api";
+  const response = await fetch(`${base}${path}`, {
     ...init,
     headers,
     credentials: "same-origin",

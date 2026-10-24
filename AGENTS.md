@@ -35,7 +35,7 @@ Entre uma página e outra do e-SAJ há uma pausa de um segundo. O User-Agent lev
 
 A região é `us-east-1`. O modelo no ar é `us.amazon.nova-2-lite-v1:0`. O Nova Pro desta conta quebra no nome da ferramenta, que contém `___`. A conta AWS é `164704185653`. Dentro de `infra/`, com o profile `default`, `npx aws-cdk deploy TjspJurisprudencia` publica produção e `npx aws-cdk deploy TjspJurisprudenciaHomolog` publica homologação. Os nomes físicos de produção não levam sufixo. Homologação usa o sufixo `homolog` na função, na tabela, no gateway e no harness, e não cria a avaliação online.
 
-O site de produção é `https://main.d34vbamn1fgnay.amplifyapp.com` e acompanha a branch `main`. Homologação é outro app Amplify, na branch `homolog`, para a regra `/api/<*>` apontar para a função de chat daquele estágio. A regra encaminha para a função de chat e tira o prefixo `/api`.
+O site de produção é `https://main.d34vbamn1fgnay.amplifyapp.com` e acompanha a branch `main`. Homologação fica em `https://homolog.d34vbamn1fgnay.amplifyapp.com`, na branch `homolog` do mesmo app. Essa branch define `VITE_API_BASE=/homolog-api`. A regra `/api/<*>` encaminha para a função de chat de produção e `/homolog-api/<*>` para a de homologação. As duas tiram o prefixo.
 
 ## Verificação
 
