@@ -20,20 +20,16 @@ export function Landing({
   return (
     <div className="inicio">
       <header className="topo">
-        <Wordmark />
-        <nav>
-          <a href="#planos">Planos</a>
-          <button type="button" className="texto" onClick={onEntrar}>
-            <Icon nome={dentro ? "mensagem" : "entrada"} />
-            {dentro ? "Abrir conversas" : "Entrar"}
-          </button>
-          {dentro ? null : (
+        <div className="topo-miolo">
+          <Wordmark />
+          <nav>
+            <a href="#planos">Planos</a>
             <button type="button" className="acao" onClick={onEntrar}>
-              Começar
+              {dentro ? "Abrir conversas" : "Entrar"}
               <Icon nome="seta" />
             </button>
-          )}
-        </nav>
+          </nav>
+        </div>
       </header>
 
       <main>

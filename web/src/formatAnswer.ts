@@ -100,9 +100,12 @@ export function prepararResposta(texto: string): string {
       saida.push(`Ementa: ${corpo}`);
       return;
     }
+    if (ehTituloDeEmenta(linha) || ehTraco(linha)) {
+      return;
+    }
     saida.push(linha);
   });
-  return limpar(saida);
+  return limpar(normalizarPassos(saida));
 }
 
 function quebrarCampos(texto: string): string[] {
@@ -138,7 +141,7 @@ function donoDaEmenta(corpo: string, numeros: Set<string>): string | null {
 function completar(base: string, fragmentos: string[]): string {
   const extras = fragmentos.filter(
     (fragmento) =>
-      fragmento.length <= 180 &&
+      fragmento.length <= 60 &&
       !ehRoteiro(fragmento) &&
       !base.includes(fragmento) &&
       !base.startsWith(fragmento),
@@ -154,7 +157,49 @@ function trecho(fragmento: string, inteira: string): boolean {
 }
 
 function ehRoteiro(texto: string): boolean {
-  return /Caso em Exame|Questão em Discussão|Razões de Decidir/.test(texto) && texto.length < 400 && !CNJ.test(texto);
+  return /Caso em Exame|Questão em Discussão|Razões de Decidir|Dispositivo/.test(texto) && texto.length < 400 && !CNJ.test(texto);
+}
+
+function ehTituloDeEmenta(linha: string): boolean {
+  const limpa = semMarcacao(linha).replace(/^ementa:\s*/i, "").trim();
+  if (!limpa) {
+    return /^ementa:\s*$/i.test(linha.trim());
+  }
+  return /^(?:[IVXLC]{1,6}\.\s*)?(?:Caso em Exame|Quest(?:ão|ões) em Discussão|Razões de Decidir|Dispositivo(?: e Tese)?|Dispositivos Relevantes|Jurisprudência Relevante)\s*:?$/i.test(limpa);
+}
+
+function ehTraco(linha: string): boolean {
+  return /^[-–—_]{1,3}$/.test(linha.trim());
+}
+
+const PASSOS = [
+  "Para reduzir o resultado:",
+  "1. Período",
+  "2. Classe",
+  "3. Comarca",
+  "4. Expressão mais específica",
+];
+
+function normalizarPassos(linhas: string[]): string[] {
+  if (linhas.join("\n").includes(PASSOS.join("\n"))) {
+    return linhas;
+  }
+  const inicio = linhas.findIndex((linha) => {
+    const limpa = semMarcacao(linha);
+    return /^pr[óo]ximos passos\b/i.test(limpa) || /\d{1,2}\.\s+(?:período|periodo|classe|comarca|expressão|expressao)\b/i.test(limpa);
+  });
+  if (inicio < 0) {
+    return linhas;
+  }
+  const cauda = linhas.slice(inicio).join("\n");
+  if (!/(período|periodo|classe|comarca|expressão|expressao)/i.test(cauda)) {
+    return linhas;
+  }
+  const antes = linhas.slice(0, inicio);
+  while (antes.length > 0 && antes[antes.length - 1].trim() === "") {
+    antes.pop();
+  }
+  return [...antes, "", ...PASSOS];
 }
 
 function limpar(linhas: string[]): string {

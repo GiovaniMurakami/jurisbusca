@@ -65,9 +65,15 @@ export function Answer({ text }: { text: string }) {
   let index = 0;
   while (index < lines.length) {
     const line = lines[index].trim();
-    if (!line) {
+    if (!line || /^[-–—_]{1,3}$/.test(line)) {
       flushParagraph();
-      flushList();
+      const seguinte = lines.slice(index + 1).find((item) => item.trim());
+      const continuaLista = Boolean(
+        list.length > 0 && numerada && seguinte && /^\d{1,2}\.\s+\S/.test(seguinte.trim()) && seguinte.trim().length < 220,
+      );
+      if (!continuaLista) {
+        flushList();
+      }
       index += 1;
       continue;
     }
@@ -95,7 +101,7 @@ export function Answer({ text }: { text: string }) {
       continue;
     }
     const passo = line.match(/^\d{1,2}\.\s+(.+)$/);
-    if (passo && !pareceEmentaNumerada(line)) {
+    if (passo && !pareceEmentaNumerada(line) && line.length < 220) {
       flushParagraph();
       abrirLista(true);
       list.push(passo[1]);
