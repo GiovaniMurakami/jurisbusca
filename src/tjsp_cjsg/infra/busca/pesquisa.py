@@ -162,32 +162,42 @@ def search(
         classe_codigo, classe_nome = "", ""
     http = client or EsajClient()
     base = tribunal.base
-    posted = http.post_form(f"{base}/resultadoCompleta.do", _form(params, classe_codigo))
-    if params.pagina == 1:
-        page_html = http.get(_page_url(base, params.tipo, 1))
-    else:
-        sleeper(1)
-        warmup = http.get(_page_url(base, params.tipo, 2))
-        if params.pagina == 2:
-            page_html = warmup
+
+    def ler() -> dict:
+        posted = http.post_form(f"{base}/resultadoCompleta.do", _form(params, classe_codigo))
+        if params.pagina == 1:
+            page_html = http.get(_page_url(base, params.tipo, 1))
         else:
             sleeper(1)
-            page_html = http.get(_page_url(base, params.tipo, params.pagina))
-    if _looks_blocked(page_html) and not _looks_blocked(posted):
-        page_html = posted
-    elif "fundocinza1" not in page_html and "fundocinza1" in posted:
-        page_html = posted
-    if _looks_blocked(page_html):
-        raise SearchError("O e-SAJ pediu captcha nesta consulta. Tente de novo daqui a pouco.")
-    return build_response(
-        params,
-        page_html,
-        classe_codigo=classe_codigo,
-        classe_nome=classe_nome,
-        fonte=f"{base}/consultaCompleta.do",
-        tribunal=codigo,
-        parsed=parse_page(page_html, base=base),
-    )
+            warmup = http.get(_page_url(base, params.tipo, 2))
+            if params.pagina == 2:
+                page_html = warmup
+            else:
+                sleeper(1)
+                page_html = http.get(_page_url(base, params.tipo, params.pagina))
+        if _looks_blocked(page_html) and not _looks_blocked(posted):
+            page_html = posted
+        elif "fundocinza1" not in page_html and "fundocinza1" in posted:
+            page_html = posted
+        if _looks_blocked(page_html):
+            raise SearchError("O e-SAJ pediu captcha nesta consulta. Tente de novo daqui a pouco.")
+        return build_response(
+            params,
+            page_html,
+            classe_codigo=classe_codigo,
+            classe_nome=classe_nome,
+            fonte=f"{base}/consultaCompleta.do",
+            tribunal=codigo,
+            parsed=parse_page(page_html, base=base),
+        )
+
+    try:
+        return ler()
+    except SearchError as exc:
+        if "não respondeu" not in str(exc):
+            raise
+        sleeper(1)
+        return ler()
 
 
 def build_response(
@@ -246,14 +256,14 @@ def build_response(
             "logo depois da linha do processo. "
             "Continue a conversa com naturalidade. O título é Próximos passos. "
             "Escreva: Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema. "
-            "Depois, as linhas - Período, - Classe, - Comarca e - Expressão mais específica, cada uma na própria linha. "
+            "Depois, as linhas - Período, - Classe e - Expressão mais específica, cada uma na própria linha. "
             "Termine com: Se precisar de outro recorte, é só dizer. "
             "Se a pessoa responder com um desses recortes, repita a ementa, "
             "a classe e os demais campos de filtros e acrescente só o recorte. "
             "Um período, como semana passada, vai em inicio e fim, não na ementa. "
             "Não transcreva mais decisões do que estas. "
             "Em cada próximo passo, depois dos dois pontos, dê uma sugestão concreta "
-            "tirada destas decisões: um ano, uma classe, uma comarca e uma expressão mais específica."
+            "tirada destas decisões: um ano, uma classe e uma expressão mais específica."
         )
     elif page.total is not None and len(shown) < page.total:
         payload["aviso"] = (

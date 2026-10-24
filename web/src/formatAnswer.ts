@@ -118,7 +118,6 @@ const FECHAMENTO = [
   "",
   "- Período: datas de início e fim do julgamento.",
   "- Classe: o tipo de processo, como uma apelação.",
-  "- Comarca: o nome da comarca.",
   "- Expressão mais específica: um termo mais estreito da ementa.",
   "",
   "Se precisar de outro recorte, é só dizer.",

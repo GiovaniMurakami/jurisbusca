@@ -146,6 +146,7 @@ assert.equal(junto.split("\n").filter((linha) => linha.startsWith("Link:")).leng
 assert.ok(junto.includes("Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema."));
 assert.ok(junto.includes("- Período: datas de início e fim do julgamento."));
 assert.ok(junto.includes("- Expressão mais específica: um termo mais estreito da ementa."));
+assert.equal(junto.includes("- Comarca"), false);
 assert.ok(junto.trim().endsWith("Se precisar de outro recorte, é só dizer."));
 assert.equal(junto.split("\n").filter((linha) => linha === "Próximos passos").length, 1);
 assert.equal(prepararResposta(junto), junto);

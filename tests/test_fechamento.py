@@ -97,7 +97,6 @@ def test_the_same_close_stays_in_the_prompt_the_page_and_the_broad_notice():
             "Próximos passos",
             "- Período",
             "- Classe",
-            "- Comarca",
             "- Expressão mais específica",
             "Se precisar de outro recorte, é só dizer.",
         ):

@@ -20,7 +20,7 @@ Datas vão no formato `DD/MM/AAAA`, as duas juntas. No TJSP elas filtram a data 
 
 No TJSP, `classe` aceita o nome, como Apelação Criminal, e a busca troca pelo código do e-SAJ. Assunto, órgão e comarca por código também só existem nessa ferramenta. Nas outras, esses códigos ficam vazios. O nome da câmara, da comarca ou do relator, quando não há código, vai na ementa.
 
-A primeira página do e-SAJ sai na hora. A pausa de um segundo fica antes da página 2 e de novo antes da página 3. A consulta do TRT-15 também espera um segundo. O User-Agent leva `TJSP_CONTACT`. No TRT-15 ele segue o formato de um navegador, porque o portal recusa os outros. A função de busca reserva duas execuções ao mesmo tempo.
+A primeira página do e-SAJ sai na hora. A pausa de um segundo fica antes da página 2 e de novo antes da página 3. Se a ligação cai antes de qualquer resposta, a busca espera um segundo e tenta a mesma consulta mais uma vez. A consulta do TRT-15 também espera um segundo. O User-Agent leva `TJSP_CONTACT`. No TRT-15 ele segue o formato de um navegador, porque o portal recusa os outros. A função de busca reserva duas execuções ao mesmo tempo.
 
 ## A mensagem seguinte
 
@@ -47,13 +47,12 @@ Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recort
 
 - Período: datas de início e fim do julgamento.
 - Classe: o tipo de processo, como uma apelação.
-- Comarca: o nome da comarca.
 - Expressão mais específica: um termo mais estreito da ementa.
 
 Se precisar de outro recorte, é só dizer.
 ```
 
-O modelo escreve esse fechamento, com uma sugestão concreta em cada linha quando as decisões trouxerem ano, classe, comarca ou termo. Se o título `Próximos passos` já está na resposta, ele fica como o modelo escreveu e ninguém grava um segundo bloco. Se o modelo encerrar na última decisão, `incluir_ementas` grava o texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Uma consulta sem decisão não ganha esse fechamento.
+Quando a ferramenta devolve decisões, a função escreve a resposta a partir delas: o total, no máximo cinco, a ementa inteira e esse fechamento. O texto do modelo não entra. A sugestão de cada linha sai do ano, da classe ou de um termo da ementa. Comarca e órgão julgador não entram no fechamento, porque a consulta não recorta por esses códigos. Se o título `Próximos passos` já está na resposta, ele fica como foi escrito e ninguém grava um segundo bloco. Se o modelo encerrar na última decisão e a ferramenta não trouxe decisões, `incluir_ementas` grava o texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Uma consulta sem decisão não ganha esse fechamento.
 
 Não tire o bloco para encurtar a resposta e não o esconda dentro da ementa. A frase não vira uma pergunta aberta. O recorte seguinte continua a mesma consulta.
 

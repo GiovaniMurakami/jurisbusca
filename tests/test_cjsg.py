@@ -200,6 +200,63 @@ class FakeEsaj:
         return self.pages[url]
 
 
+def test_search_retries_once_when_the_court_does_not_answer():
+    page_one = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=1"
+    interno = FakeEsaj({page_one: FIXTURE})
+    pausas: list[int] = []
+
+    class CaiUmaVez:
+        def __init__(self) -> None:
+            self.posts = 0
+
+        def post_form(self, url: str, fields: list[tuple[str, str]]) -> str:
+            self.posts += 1
+            if self.posts == 1:
+                raise SearchError("O e-SAJ não respondeu.")
+            return interno.post_form(url, fields)
+
+        def get(self, url: str) -> str:
+            return interno.get(url)
+
+    cliente = CaiUmaVez()
+    payload = search(
+        SearchParams(processo="1015366-43.2020.8.26.0008"),
+        client=cliente,
+        today=TODAY,
+        sleeper=pausas.append,
+    )
+
+    assert pausas == [1]
+    assert cliente.posts == 2
+    assert payload["decisoes"][0]["processo"] == "1015366-43.2020.8.26.0008"
+
+
+def test_search_does_not_retry_an_http_error():
+    class Http:
+        def __init__(self) -> None:
+            self.posts = 0
+
+        def post_form(self, url: str, fields: list[tuple[str, str]]) -> str:
+            del url, fields
+            self.posts += 1
+            raise SearchError("O e-SAJ respondeu com HTTP 503.")
+
+        def get(self, url: str) -> str:
+            del url
+            raise AssertionError("não chega no GET")
+
+    cliente = Http()
+    with pytest.raises(SearchError, match="HTTP 503"):
+        search(
+            SearchParams(processo="1015366-43.2020.8.26.0008"),
+            client=cliente,
+            today=TODAY,
+            sleeper=lambda _seconds: None,
+        )
+
+    assert cliente.posts == 1
+
+
 def test_search_reads_page_one_without_the_pause():
     page_one = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=1"
     page_two = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=2"
@@ -691,7 +748,7 @@ def test_incluir_ementas_suggests_a_cut_from_the_decisions():
 
     assert "o ano de 2025" in texto
     assert "- Classe: Apelação Criminal." in texto
-    assert "- Comarca: Campinas." in texto
+    assert "- Comarca" not in texto
     assert "majorado" in texto
     assert texto.count("Próximos passos") == 1
 
@@ -728,7 +785,7 @@ def test_incluir_ementas_rebuilds_the_answer_when_generation_hits_the_limit():
     assert "Ementa: APELAÇÃO CRIMINAL. Roubo tentado." in texto
     assert "cdForo=0" in texto
     assert "- Classe: Apelação Criminal." in texto
-    assert "- Comarca: Orlândia." in texto
+    assert "- Comarca" not in texto
     assert "longa demais" not in texto
 
 
@@ -863,6 +920,89 @@ def test_a_cut_tool_payload_still_keeps_the_finished_decisions():
     assert consulta["filtros"]["ementa"] == "roubo"
     assert len(consulta["decisoes"]) == 1
     assert consulta["decisoes"][0]["ementa"] == "APELAÇÃO CRIMINAL. Roubo tentado."
+
+
+def test_perguntar_writes_from_the_decisions_and_drops_the_model_text(monkeypatch):
+    numero = "1000772-24.2025.8.26.0695"
+    payload = json.dumps(
+        {
+            "total": 1676,
+            "busca_ampla": True,
+            "filtros": {"ementa": "dano moral", "comarca": "0655"},
+            "decisoes": [
+                {
+                    "processo": numero,
+                    "ementa": "DANO MORAL. Seguro de vida. Contratação eletrônica.",
+                    "classe": "Embargos de Declaração Cível",
+                    "comarca": "Nazaré Paulista",
+                    "data_julgamento": "24/10/2026",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=695&casChecked=true",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"toolResult": [{"text": payload}]},
+                        }
+                    },
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {
+                                "text": (
+                                    "Filtrei pela comarca de Nazaré Paulista (0655) "
+                                    "e encontrei 1676 decisões."
+                                )
+                            },
+                        }
+                    },
+                    {"messageStop": {"stopReason": "end_turn"}},
+                ]
+            }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("e as de nazare paulista então?", "s" * 33, client=Client())
+
+    assert "Filtrei pela comarca" not in texto
+    assert "(0655)" not in texto
+    assert f"Processo: {numero}" in texto
+    assert "Ementa: DANO MORAL. Seguro de vida. Contratação eletrônica." in texto
+    assert "A busca é ampla." in texto
+    assert "1.676" in texto
+    assert "- Comarca" not in texto
+    assert "- Período" in texto
+    assert texto.count("Próximos passos") == 1
+
+
+def test_perguntar_keeps_the_model_text_when_no_decision_arrives(monkeypatch):
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"text": "O tribunal não devolveu julgados."},
+                        }
+                    },
+                    {"messageStop": {"stopReason": "end_turn"}},
+                ]
+            }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("dano moral", "s" * 33, client=Client())
+
+    assert texto == "O tribunal não devolveu julgados."
 
 
 def test_perguntar_builds_the_answer_when_generation_hits_the_limit(monkeypatch):

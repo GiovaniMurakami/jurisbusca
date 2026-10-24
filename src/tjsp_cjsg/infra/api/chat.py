@@ -378,7 +378,11 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
     consulta = _ultima_consulta(tool_blocks, tool_json)
     if estourou and not consulta["decisoes"]:
         raise RuntimeError("maximum token")
-    resposta = _texto_da_consulta(consulta) if estourou else "".join(parts).strip()
+    # Com decisões, a resposta sai da ferramenta. O texto do modelo não entra.
+    if consulta["decisoes"]:
+        resposta = _texto_da_consulta(consulta)
+    else:
+        resposta = "".join(parts).strip()
     return incluir_ementas(
         resposta,
         consulta["decisoes"],
@@ -456,7 +460,6 @@ _FECHAMENTO = "\n".join(
         "",
         "- Período: datas de início e fim do julgamento.",
         "- Classe: o tipo de processo, como uma apelação.",
-        "- Comarca: o nome da comarca.",
         "- Expressão mais específica: um termo mais estreito da ementa.",
         "",
         _DESPEDIDA,
@@ -474,9 +477,8 @@ def _com_fechamento(texto: str, decisoes: list[dict] | None = None, filtros: dic
 def _montar_fechamento(decisoes: list[dict], filtros: dict) -> str:
     periodo = _sugerir_periodo(decisoes, filtros)
     classe = _sugerir_classe(decisoes, filtros)
-    comarca = _sugerir_comarca(decisoes, filtros)
     expressao = _sugerir_expressao(decisoes, filtros)
-    if not any((periodo, classe, comarca, expressao)):
+    if not any((periodo, classe, expressao)):
         return _FECHAMENTO
     return "\n".join(
         [
@@ -486,7 +488,6 @@ def _montar_fechamento(decisoes: list[dict], filtros: dict) -> str:
             "",
             _passo("Período", f"o {periodo}" if periodo else "", "datas de início e fim do julgamento."),
             _passo("Classe", classe, "o tipo de processo, como uma apelação."),
-            _passo("Comarca", comarca, "o nome da comarca."),
             _passo(
                 "Expressão mais específica",
                 f'"{expressao}"' if expressao else "",
@@ -520,12 +521,6 @@ def _sugerir_periodo(decisoes: list[dict], filtros: dict) -> str:
 def _sugerir_classe(decisoes: list[dict], filtros: dict) -> str:
     atual = str(filtros.get("classe_nome") or "").strip().casefold()
     return _outro(_mais_comum(decisoes, "classe"), atual)
-
-
-def _sugerir_comarca(decisoes: list[dict], filtros: dict) -> str:
-    if filtros.get("comarca"):
-        return ""
-    return _mais_comum(decisoes, "comarca")
 
 
 _RUÍDO = {
@@ -617,7 +612,7 @@ def _chave(palavra: str) -> str:
 
 
 def _texto_da_consulta(consulta: dict) -> str:
-    """Quando a geração estoura, a resposta sai das decisões já lidas."""
+    """A resposta com decisões sai da ferramenta, não do texto do modelo."""
     decisoes = list(consulta["decisoes"])[:5]
     total = consulta["total"]
     linhas: list[str] = []
