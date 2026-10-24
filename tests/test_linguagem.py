@@ -316,6 +316,91 @@ def test_also_appends_in_the_thread_theme():
     assert ementa == "embriaguez volante"
 
 
+def test_the_person_can_drop_the_date_filter():
+    anterior = {"ementa": "inocente preso", "inicio": "01/02/2026", "fim": "28/02/2026", "classe": "Habeas Corpus"}
+    frases = (
+        "sem filtro de data",
+        "ignora o filtro de data",
+        "pode ignorar a data",
+        "sem período",
+        "tira a data",
+        "qualquer data",
+        "não quero filtro de data",
+        "deixa sem data",
+    )
+
+    for frase in frases:
+        leitura = entender(frase, anterior, HOJE)
+        assert leitura["ementa"] == "inocente preso", frase
+        assert leitura["inicio"] == "", frase
+        assert leitura["fim"] == "", frase
+        assert leitura["classe"] == "Habeas Corpus", frase
+        assert leitura["sem_data"] == "1", frase
+
+
+def test_a_new_year_still_wins_when_the_person_drops_the_old_date():
+    leitura = entender("ignora a data e busca em 2024", SEMANA, HOJE)
+
+    assert leitura["ementa"] == "embriaguez"
+    assert leitura["inicio"] == "01/01/2024"
+    assert leitura["fim"] == "31/12/2024"
+    assert "sem_data" not in leitura
+
+
+def test_a_bare_month_uses_the_year_already_in_the_thread():
+    anterior = {"ementa": "dano moral", "inicio": "01/01/2026", "fim": "31/01/2026"}
+
+    leitura = entender("e em fevereiro, inocente preso", anterior, HOJE)
+
+    assert leitura["ementa"] == "inocente preso"
+    assert leitura["inicio"] == "01/02/2026"
+    assert leitura["fim"] == "28/02/2026"
+    assert "fevereiro" not in leitura["ementa"]
+
+
+def test_a_reference_to_the_theme_does_not_replace_it():
+    from tjsp_cjsg.dominio.entidade.linguagem import ementa_do_fio, tema_dito
+
+    frases = [
+        "homicidio habeas corpus",
+        "estou com um caso aqui de um cliente que ja foi declarado inocente porem ainda está aprisionado",
+        "e sobre esse tema aqui em sao paulo?",
+    ]
+
+    assert tema_dito("e sobre esse tema aqui em sao paulo?", HOJE) == ""
+    assert ementa_do_fio(frases, "inocente preso", HOJE) == "inocente preso"
+    janeiro = entender("em janeiro de 2026", {"ementa": "inocente preso"}, HOJE)
+    assert janeiro["ementa"] == "inocente preso"
+    assert janeiro["inicio"] == "01/01/2026"
+    assert janeiro["fim"] == "31/01/2026"
+
+
+def test_also_appends_to_the_theme_of_the_thread_not_the_month():
+    from tjsp_cjsg.dominio.entidade.linguagem import ementa_do_fio
+
+    frases = [
+        "homicidio habeas corpus",
+        "estou com um caso de um cliente que ja foi considerado inocente porem ainda esta aprisionado",
+        "e sobre esse tema aqui em sao paulo?",
+        "em janeiro de 2026",
+        "e em fevereiro, inocente preso",
+    ]
+    ementa = ementa_do_fio(frases, "inocente preso", HOJE)
+    leitura = entender(
+        "também responsabilidade civil do Estado",
+        {"ementa": ementa, "inicio": "01/02/2026", "fim": "28/02/2026"},
+        HOJE,
+    )
+    limpo = entender("sem filtro de data", leitura, HOJE)
+
+    assert ementa == "inocente preso"
+    assert leitura["ementa"] == "inocente preso responsabilidade civil Estado"
+    assert "fevereiro" not in leitura["ementa"]
+    assert limpo["inicio"] == ""
+    assert limpo["fim"] == ""
+    assert limpo["ementa"] == leitura["ementa"]
+
+
 def test_a_date_alone_does_not_invent_a_theme():
     sozinha = entender("28 de fevereiro de 2001", {}, HOJE)
     com_tema = entender("28 de fevereiro de 2001", {"ementa": "danos morais"}, HOJE)

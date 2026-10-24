@@ -13,7 +13,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from tjsp_cjsg.composicao import casos
-from tjsp_cjsg.dominio.entidade.linguagem import ementa_no_fio, entender, tema_dito
+from tjsp_cjsg.dominio.entidade.linguagem import ementa_do_fio, entender, tema_dito
 from tjsp_cjsg.dominio.entidade.ferramenta import instrucao_da_corte
 from tjsp_cjsg.helpers.seguranca import (
     MAX_CORPO,
@@ -217,13 +217,13 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
         raise ValueError("Escreva a pergunta ou envie um arquivo com texto.")
     casos.exigir_mensagem().executar(email)
     sessao = casos.sessao_do_agente().executar(email, conversation_id)
-    filtros, seguinte = _filtros_do_fio(email, conversation_id)
+    filtros, seguinte, fio = _filtros_do_fio(email, conversation_id)
     token_continuidade = _continuidade.set(seguinte)
     token_anterior = _anterior_ementa.set(filtros.get("ementa", ""))
     token_avisos = _avisos.set(())
     token_corte = _corte.set(tribunal or "TJSP")
     leitura = None if documento else _leitura(pergunta, filtros)
-    pedido = _recorte(filtros, pergunta)
+    pedido = _recorte(filtros, pergunta, fio)
     _consulta.set({})
     try:
         return _enviar_mensagem(
@@ -340,13 +340,14 @@ def _hoje_data():
     return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
-def _filtros_do_fio(email: str, conversation_id: str) -> tuple[dict[str, str], bool]:
+def _filtros_do_fio(email: str, conversation_id: str) -> tuple[dict[str, str], bool, str]:
     conversa = casos.buscar_conversa()
     filtros = conversa.filtros(email, conversation_id)
     hoje = _hoje_data()
     frases = []
     seguinte = False
-    for mensagem in conversa.executar(email, conversation_id)["mensagens"]:
+    mensagens = conversa.executar(email, conversation_id)["mensagens"]
+    for mensagem in mensagens:
         if mensagem.get("papel") != "user":
             seguinte = True
             continue
@@ -355,10 +356,10 @@ def _filtros_do_fio(email: str, conversation_id: str) -> tuple[dict[str, str], b
         if dito and _nome_de_classe(dito):
             continue
         frases.append(texto)
-    ementa = ementa_no_fio(frases, hoje)
+    ementa = ementa_do_fio(frases, filtros.get("ementa", ""), hoje)
     if ementa:
         filtros = {**filtros, "ementa": ementa}
-    return filtros, seguinte
+    return filtros, seguinte, _linhas_do_fio(mensagens)
 
 
 def _nome_de_classe(texto: str) -> str:
@@ -501,6 +502,8 @@ def _resposta_lida(consulta: dict, leitura: dict[str, str]) -> str:
         vazio = "A consulta não encontrou julgados com esses filtros."
         return f"{frase} {vazio} {aviso}".strip()
     corpo = _texto_da_consulta(consulta)
+    if leitura.get("sem_data"):
+        corpo = f"Sem filtro de data. {corpo}"
     return incluir_ementas(
         corpo,
         decisoes,
@@ -526,16 +529,28 @@ def _frase_da_leitura(leitura: dict[str, str]) -> str:
         partes.append(f"o processo é {leitura['processo']}")
     if leitura.get("inicio") and leitura.get("fim"):
         partes.append(f"o julgamento vai de {leitura['inicio']} a {leitura['fim']}")
+    elif leitura.get("sem_data"):
+        partes.append("sem filtro de data")
     if not partes:
         return ""
     frase = " e ".join(partes)
     return f"{frase[0].upper()}{frase[1:]}."
 
 
-def _recorte(filtros: dict[str, str], pergunta: str) -> str:
+def _recorte(filtros: dict[str, str], pergunta: str, fio: str = "") -> str:
     hoje = f"Hoje é {_hoje()}."
+    bloco = ""
+    if fio:
+        bloco = (
+            "O fio inteiro desta conversa, da primeira mensagem até a anterior, está abaixo. "
+            "Use esse fio, e não só a mensagem anterior. "
+            "Sem filtro de data, ignora a data, sem período, tira a data ou qualquer data "
+            "deixa inicio e fim vazios e mantém a ementa do fio.\n\n"
+            f"{fio}\n\n"
+        )
     if not filtros:
-        return f"{hoje}\n\n{pergunta}" if pergunta else hoje
+        miolo = f"{bloco}{pergunta}" if pergunta or bloco else ""
+        return f"{hoje}\n\n{miolo}" if miolo else hoje
     campos = "; ".join(f"{chave}={valor}" for chave, valor in filtros.items())
     return (
         f"{hoje} A pessoa continua a mesma consulta. Repita estes filtros e mude só o recorte: {campos}. "
@@ -543,13 +558,52 @@ def _recorte(filtros: dict[str, str], pergunta: str) -> str:
         "no formato DD/MM/AAAA, as duas datas. Um ano, sem um número, vai da mesma data no ano anterior até hoje. "
         "Em 2024, use 01/01 e 31/12 desse ano. Não mantenha o período antigo e não coloque o ano em ementa nem em livre. "
         "Se ela disser qual é o termo, a ementa passa a ser só esse termo. "
+        "Sem filtro de data, ignora a data, sem período, tira a data ou qualquer data deixa inicio e fim vazios. "
         "A página volta a 1. Só use outra página se a pessoa pedir a próxima. "
         "Ou e não na frase viram OU e NÃO na ementa. O e-SAJ aplica esses operadores. "
         "Qualquer classe, menos uma classe, exceto uma classe ou sem uma classe deixa o campo classe vazio. "
         "A classe citada depois de menos ou exceto não entra no campo classe. "
         "Se ela mudar o assunto, comece outra consulta.\n\n"
-        f"{pergunta}"
+        f"{bloco}{pergunta}"
     )
+
+
+def _linhas_do_fio(mensagens: list[dict]) -> str:
+    """O que a pessoa escreveu e a consulta de cada resposta, sem reenviar a ementa do julgado."""
+    linhas = []
+    for mensagem in mensagens:
+        bruto = str(mensagem.get("texto") or "")
+        texto = " ".join(bruto.split())
+        if not texto:
+            continue
+        if mensagem.get("papel") == "user":
+            linhas.append(f"Pessoa: {texto[:800]}")
+            continue
+        resumo = _resumo_da_resposta(bruto)
+        if resumo:
+            linhas.append(f"Resposta: {resumo}")
+    fio = "\n".join(linhas)
+    if len(fio) <= 8000:
+        return fio
+    return fio[-8000:]
+
+
+def _resumo_da_resposta(texto: str) -> str:
+    consulta = ""
+    for linha in texto.splitlines():
+        limpa = " ".join(linha.split())
+        if limpa.lower().startswith("consulta no "):
+            consulta = limpa
+            break
+    bruto = consulta or " ".join(texto.split())
+    for marca in ("Processo:", "Ementa:"):
+        indice = bruto.find(marca)
+        if indice > 0:
+            bruto = bruto[:indice]
+    bruto = bruto.strip()
+    if not bruto or bruto.lower().startswith(("processo:", "ementa:")):
+        return ""
+    return bruto[:240]
 
 
 def anotar_filtros(bruto: dict) -> None:

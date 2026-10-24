@@ -167,24 +167,34 @@ export function Workspace({
     deixarEnvio();
     parar();
     setAberta(null);
-    setPergunta("");
-    setDocumento("");
-    setArquivo("");
     setErro("");
     soltarExclusao();
     setMenu(false);
-    if (arquivoRef.current) {
-      arquivoRef.current.value = "";
-    }
   }
 
   function abrirNova() {
+    const seguia = enviando;
     nova();
     setNovaPronta(true);
-    mostrarAvisoLista("Nova conversa.");
+    mostrarAvisoLista(seguia ? "A mensagem segue na lista." : "Nova conversa.");
     window.clearTimeout(novaTimer.current);
     novaTimer.current = window.setTimeout(() => setNovaPronta(false), 1400);
     window.requestAnimationFrame(() => perguntaRef.current?.focus());
+  }
+
+  function lembrarEnvio(id: string, texto: string) {
+    const previa = texto || "Arquivo anexado";
+    setConversas((current) => {
+      const anterior = current.find((item) => item.id === id);
+      const item: Conversa = {
+        id,
+        titulo: anterior && anterior.titulo !== "Nova conversa" ? anterior.titulo : previa.slice(0, 80),
+        previa,
+        atualizado: "agora",
+        arquivada: anterior?.arquivada,
+      };
+      return [item, ...current.filter((conversa) => conversa.id !== id)];
+    });
   }
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
@@ -255,6 +265,7 @@ export function Workspace({
         id = created.id;
         novaId = created.id;
       }
+      lembrarEnvio(id, texto);
       const saved = await api<ConversaAberta>(`/conversations/${id}/messages`, {
         method: "POST",
         body: JSON.stringify({ pergunta: texto, documento: anexo, tribunal }),
@@ -277,8 +288,10 @@ export function Workspace({
     } catch (error) {
       if (novaId) {
         await api(`/conversations/${novaId}`, { method: "DELETE" }).catch(() => undefined);
+        setConversas((current) => current.filter((item) => item.id !== novaId));
       }
       if (envioRef.current !== envio) {
+        setPergunta((atual) => (atual.trim() ? atual : texto));
         return;
       }
       setPendente(null);

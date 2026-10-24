@@ -195,6 +195,92 @@ def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
     assert "divida" not in texto.lower()
 
 
+def test_dropping_the_date_keeps_the_theme_of_the_thread(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    recebidas = []
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        recebidas.append(pergunta)
+        anotar_filtros({"ementa": "inocente preso", "inicio": "01/02/2026", "fim": "28/02/2026"})
+        return "achei"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {"total": 0, "busca_ampla": False, "filtros": {"ementa": params.ementa}, "decisoes": []}
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _token(_request("POST", "/signup", {"email": "lia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    conceder_plano(
+        "lia@example.com",
+        "teste",
+        customer_id="cus_teste",
+        subscription_id="sub_teste",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "inocente preso"},
+        cookie=token,
+    )
+    second = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "sem filtro de data"},
+        cookie=token,
+    )
+
+    assert len(recebidas) == 1
+    assert buscas[0].ementa == "inocente preso"
+    assert buscas[0].inicio == ""
+    assert buscas[0].fim == ""
+    assert "sem filtro de data" in json.loads(second["body"])["mensagens"][-1]["texto"]
+
+
+def test_the_agent_receives_the_whole_thread(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    recebidas = []
+
+    def responder(pergunta, sessao, documento=""):
+        recebidas.append(pergunta)
+        return (
+            'Consulta no TJSP: ementa "inocente preso", página 1.\n\n'
+            "Processo: 0000000-00.2026.8.26.0000\n"
+            "Ementa: TEXTO LONGO QUE NAO PODE IR"
+        )
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    token = _token(_request("POST", "/signup", {"email": "nara@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    conceder_plano(
+        "nara@example.com",
+        "teste",
+        customer_id="cus_teste",
+        subscription_id="sub_teste",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "estou com um caso de um cliente que ja foi declarado inocente porem ainda está aprisionado"},
+        cookie=token,
+    )
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "por que a busca ficou assim?"},
+        cookie=token,
+    )
+
+    assert len(recebidas) == 2
+    assert "declarado inocente" in recebidas[1]
+    assert 'Consulta no TJSP: ementa "inocente preso"' in recebidas[1]
+    assert "TEXTO LONGO QUE NAO PODE IR" not in recebidas[1]
+
+
 def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
     recebidas = []

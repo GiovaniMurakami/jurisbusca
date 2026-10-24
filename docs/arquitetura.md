@@ -33,7 +33,7 @@ O hash da senha usa scrypt com `n=2**14`, `r=8`, `p=1`. O cookie guarda o token 
 
 Apagar a conta pede a senha, encerra o cliente no Stripe e apaga o perfil, as conversas, os links e as sessões. Sem o perfil, uma sessão que tenha ficado para trás deixa de abrir.
 
-Há duas memórias. O DynamoDB é o histórico que a pessoa relê. O `harnessSessionId` é a memória do agente, e é ela que faz a mensagem seguinte continuar a pesquisa. O navegador não reenvia o fio.
+Há duas memórias. O DynamoDB é o histórico que a pessoa relê. O `harnessSessionId` é a memória do agente. A mensagem seguinte leva também o fio inteiro que está na tabela: o que a pessoa escreveu e a linha da consulta, sem a ementa do julgado. O navegador não reenvia o fio.
 
 ## A busca
 
