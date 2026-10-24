@@ -10,7 +10,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 
 from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRT15, codigo_tribunal, tribunais_aceitos
@@ -113,6 +113,15 @@ class EsajClient:
         return raw.decode(charset, errors="replace")
 
 
+def _so_na_ementa(params: SearchParams) -> SearchParams:
+    """Tema solto vai na ementa. livre só permanece como expressão literal."""
+    if params.aspas or not params.livre:
+        return params
+    if params.ementa:
+        return replace(params, livre="")
+    return replace(params, ementa=params.livre, livre="")
+
+
 def search(
     params: SearchParams,
     *,
@@ -120,6 +129,7 @@ def search(
     today: date | None = None,
     sleeper=time.sleep,
 ) -> dict:
+    params = _so_na_ementa(params)
     try:
         codigo = codigo_tribunal(params.tribunal)
     except KeyError as exc:
@@ -220,8 +230,9 @@ def build_response(
             f"{len(shown)} decisões, com processo, classe, órgão, data e o link. "
             "Não transcreva a ementa: a função cola o texto inteiro. "
             "Depois peça um período, uma classe ou uma expressão menor. "
-            "Se a pessoa responder com um desses recortes, repita a ementa "
-            "e os demais campos de filtros e acrescente só o recorte. "
+            "Se a pessoa responder com um desses recortes, repita a ementa, "
+            "a classe e os demais campos de filtros e acrescente só o recorte. "
+            "Um período, como semana passada, vai em inicio e fim, não na ementa. "
             "Não transcreva mais decisões do que estas."
         )
     return payload

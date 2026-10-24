@@ -8,6 +8,8 @@ import os
 import re
 import uuid
 from contextvars import ContextVar
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from tjsp_cjsg.composicao import casos
 from tjsp_cjsg.dominio.entidade.ferramenta import instrucao_da_corte
@@ -29,6 +31,20 @@ _MAX_PERGUNTA = 2000
 _MAX_DOCUMENTO = 12000
 _MIN_SESSAO = 33
 _anotacoes: ContextVar[dict[str, str]] = ContextVar("anotacoes", default={})
+_consulta: ContextVar[dict[str, str]] = ContextVar("consulta", default={})
+_FILTROS = (
+    "ementa",
+    "livre",
+    "classe_nome",
+    "classe",
+    "processo",
+    "assunto",
+    "orgao_julgador",
+    "comarca",
+    "inicio",
+    "fim",
+    "tipo",
+)
 
 
 def handler(event, context):
@@ -167,8 +183,11 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
         raise ValueError("Escreva a pergunta ou envie um arquivo com texto.")
     casos.exigir_mensagem().executar(email)
     sessao = casos.sessao_do_agente().executar(email, conversation_id)
+    filtros = casos.buscar_conversa().filtros(email, conversation_id)
+    pedido = _recorte(filtros, pergunta)
+    _consulta.set({})
     try:
-        resposta = _perguntar(com_tribunal(pergunta, tribunal), sessao, documento)
+        resposta = _perguntar(com_tribunal(pedido, tribunal), sessao, documento)
     except Exception as exc:
         message = erro_publico(exc)
         if "longa demais" in message:
@@ -181,6 +200,7 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
         resposta,
         anexo=bool(documento),
         tribunal=tribunal,
+        filtros=_consulta.get(),
     )
     casos.registrar_mensagem().executar(email)
     return _http(200, saved)
@@ -233,6 +253,46 @@ def tribunal_informado(value: object) -> str:
         raise ValueError(f"tribunal aceita {tribunais_aceitos()}.") from exc
 
 
+def _hoje() -> str:
+    return datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y")
+
+
+def _recorte(filtros: dict[str, str], pergunta: str) -> str:
+    hoje = f"Hoje é {_hoje()}."
+    if not filtros:
+        return f"{hoje}\n\n{pergunta}" if pergunta else hoje
+    campos = "; ".join(f"{chave}={valor}" for chave, valor in filtros.items())
+    return (
+        f"{hoje} A pessoa continua a mesma consulta. Repita estes filtros e mude só o recorte: {campos}. "
+        "Semana passada, mês passado, ontem, hoje e um intervalo de datas vão em inicio e fim, "
+        "no formato DD/MM/AAAA, as duas datas. Não coloque o período em ementa nem em livre. "
+        "Se ela mudar o assunto, comece outra consulta.\n\n"
+        f"{pergunta}"
+    )
+
+
+def anotar_filtros(bruto: dict) -> None:
+    """Guarda os filtros da ferramenta desta chamada, para o recorte seguinte."""
+    _consulta.set(_limpar_filtros(bruto))
+
+
+def _limpar_filtros(bruto: dict) -> dict[str, str]:
+    if not isinstance(bruto, dict):
+        return {}
+    limpo: dict[str, str] = {}
+    for chave in _FILTROS:
+        valor = bruto.get(chave)
+        if isinstance(valor, (dict, list)) or valor is None:
+            continue
+        texto = str(valor).strip()
+        if texto:
+            limpo[chave] = texto[:500]
+    nome = limpo.pop("classe_nome", "")
+    if nome:
+        limpo["classe"] = nome
+    return limpo
+
+
 def com_tribunal(pergunta: str, tribunal: str) -> str:
     if not tribunal:
         return pergunta
@@ -264,6 +324,7 @@ def _perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> 
 
 
 def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> str:
+    _consulta.set({})
     harness_arn = os.environ["HARNESS_ARN"]
     agent = client or _client()
     response = agent.invoke_harness(
@@ -291,6 +352,7 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
         if error:
             raise RuntimeError(str(error))
     resposta = "".join(parts).strip()
+    anotar_filtros(_ultimos_filtros(tool_blocks, tool_json))
     return incluir_ementas(resposta, _ultimas_decisoes(tool_blocks, tool_json))
 
 
@@ -406,6 +468,48 @@ def _sem_copia(linhas: list[str], ementa: str) -> list[str]:
             continue
         novas.append(linha)
     return novas
+
+
+def _ultimos_filtros(tool_blocks: dict[int, list[str]], tool_json: list[object]) -> dict:
+    found: dict = {}
+    for index in sorted(tool_blocks):
+        batch = _achar_filtros("".join(tool_blocks[index]))
+        if batch:
+            found = batch
+    for payload in tool_json:
+        batch = _achar_filtros(payload)
+        if batch:
+            found = batch
+    return found
+
+
+def _achar_filtros(value: object) -> dict:
+    found: dict = {}
+
+    def visitar(item: object) -> None:
+        nonlocal found
+        if isinstance(item, dict):
+            filtros = item.get("filtros")
+            if isinstance(filtros, dict) and filtros:
+                found = filtros
+            for child in item.values():
+                visitar(child)
+            return
+        if isinstance(item, list):
+            for child in item:
+                visitar(child)
+            return
+        if isinstance(item, str):
+            text = item.strip()
+            if text.startswith("{") or text.startswith("["):
+                try:
+                    parsed = json.loads(text)
+                except json.JSONDecodeError:
+                    return
+                visitar(parsed)
+
+    visitar(value)
+    return found
 
 
 def _ultimas_decisoes(tool_blocks: dict[int, list[str]], tool_json: list[object]) -> list[dict]:

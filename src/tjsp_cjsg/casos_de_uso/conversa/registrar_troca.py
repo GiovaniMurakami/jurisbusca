@@ -24,6 +24,7 @@ class RegistrarTroca:
         *,
         anexo: bool,
         tribunal: str = "",
+        filtros: dict | None = None,
     ) -> dict:
         item = da_conta(self.repositorio, email, conversation_id)
         moment = agora()
@@ -55,6 +56,8 @@ class RegistrarTroca:
         item["title"] = title
         item["preview"] = resposta.strip()[:140]
         item["updatedAt"] = moment
+        if filtros:
+            item["filtros"] = {str(chave): str(valor) for chave, valor in filtros.items()}
         self.repositorio.put(item)
         return {**visao(item), "mensagens": mensagens(self.repositorio, conversation_id)}
 
@@ -67,6 +70,7 @@ def add_exchange(
     *,
     anexo: bool,
     tribunal: str = "",
+    filtros: dict | None = None,
     store: Store | None = None,
 ) -> dict:
     return RegistrarTroca.criar(tabela(store)).executar(
@@ -76,4 +80,5 @@ def add_exchange(
         resposta,
         anexo=anexo,
         tribunal=tribunal,
+        filtros=filtros,
     )
