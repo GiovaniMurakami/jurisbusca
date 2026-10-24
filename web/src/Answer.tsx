@@ -1,4 +1,5 @@
 import { Fragment, ReactNode } from "react";
+import { ehCampo, prepararResposta, urlDeCampo } from "./formatAnswer";
 import { Icon } from "./icons";
 
 const INLINE =
@@ -23,7 +24,7 @@ export function openDecision(url: string): string {
 
 export function Answer({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
-  text = comQuebras(semEmentaRepetida(text));
+  text = comQuebras(semEmentaRepetida(prepararResposta(text)));
   let paragraph: string[] = [];
   let list: string[] = [];
   let numerada = false;
@@ -102,11 +103,24 @@ export function Answer({ text }: { text: string }) {
       continue;
     }
     flushList();
+    if (ehCampo(line)) {
+      flushParagraph();
+      const url = urlDeCampo(line);
+      const processo = /^processo\s*:/i.test(line.replace(/\*\*/g, ""));
+      blocks.push(
+        <p className={processo ? "campo processo" : "campo"} key={blocks.length}>
+          {url ? <DecisionLink href={url} /> : inline(line)}
+        </p>,
+      );
+      index += 1;
+      continue;
+    }
     const endereco = line.match(/^(?:link:\s*)?(https:\/\/\S+)$/i);
     if (endereco && decisaoUrl(endereco[1])) {
       flushParagraph();
+      flushList();
       blocks.push(
-        <p key={blocks.length}>
+        <p className="campo" key={blocks.length}>
           <DecisionLink href={endereco[1]} />
         </p>,
       );
@@ -121,13 +135,16 @@ export function Answer({ text }: { text: string }) {
         partes.push(lines[index].trim());
         index += 1;
       }
-      for (const pedaco of separarEmenta(partes)) {
-        blocks.push(<Ementa key={blocks.length} texto={pedaco} />);
+      const texto = partes.filter(Boolean).join(" ");
+      if (texto) {
+        blocks.push(<Ementa key={blocks.length} texto={texto} />);
       }
-      const corpo = lerCorpoSolto(lines, index);
-      if (corpo) {
-        blocks.push(<Ementa key={blocks.length} texto={corpo.texto} />);
-        index = corpo.proximo;
+      if (texto.length < 200) {
+        const corpo = lerCorpoSolto(lines, index);
+        if (corpo) {
+          blocks.push(<Ementa key={blocks.length} texto={corpo.texto} />);
+          index = corpo.proximo;
+        }
       }
       continue;
     }
@@ -141,6 +158,12 @@ export function Answer({ text }: { text: string }) {
       }
       blocks.push(<Ementa key={blocks.length} texto={partes.join(" ")} />);
       continue;
+    }
+    if (paragraph.length > 0) {
+      const anterior = paragraph[paragraph.length - 1];
+      if (anterior.length < 40 && !/[.!?…,:;]$/.test(anterior)) {
+        flushParagraph();
+      }
     }
     paragraph.push(line);
     index += 1;
@@ -184,30 +207,14 @@ function Ementa({ texto }: { texto: string }) {
   );
 }
 
-function separarEmenta(partes: string[]): string[] {
-  const linhas = partes.map((parte) => parte.trim()).filter(Boolean);
-  if (linhas.length <= 1) {
-    return linhas;
-  }
-  const primeira = linhas[0];
-  const resto = linhas.slice(1).join(" ");
-  if (primeira.length <= 480 && resto.length > 200) {
-    return [primeira, resto];
-  }
-  return [linhas.join(" ")];
-}
-
 function segueEmenta(line: string): boolean {
-  if (!line || line.startsWith("Ementa:")) {
+  if (!line || line.startsWith("Ementa:") || ehCampo(line)) {
     return false;
   }
   if (/^#{1,3}\s+/.test(line) || /^[-*]\s+/.test(line)) {
     return false;
   }
   if (/^(?:link:\s*)?https:\/\/\S+$/i.test(line)) {
-    return false;
-  }
-  if (/^(?:processo|número do processo|classe|órgão julgador|orgao julgador)\b/i.test(line)) {
     return false;
   }
   if (/^\d+\.\s+Número do Processo\b/i.test(line)) {
@@ -217,13 +224,10 @@ function segueEmenta(line: string): boolean {
 }
 
 function lerCorpoSolto(lines: string[], inicio: number): { texto: string; proximo: number } | null {
-  let cursor = inicio;
-  while (cursor < lines.length && !lines[cursor].trim()) {
-    cursor += 1;
-  }
-  if (cursor >= lines.length || !pareceCorpo(lines[cursor].trim())) {
+  if (inicio >= lines.length || !lines[inicio].trim() || !pareceCorpo(lines[inicio].trim())) {
     return null;
   }
+  let cursor = inicio;
   const partes = [lines[cursor].trim()];
   cursor += 1;
   while (cursor < lines.length && segueEmenta(lines[cursor].trim())) {
@@ -315,7 +319,7 @@ function tirarTrecho(texto: string, ementa: string): string {
   const saida: string[] = [];
   for (const linha of texto.split("\n")) {
     const limpa = linha.trim().replace(/\s+/g, " ");
-    if (limpa.startsWith("Ementa:") || limpa.length < 80 || !ementa.includes(limpa)) {
+    if (limpa.startsWith("Ementa:") || ehCampo(limpa) || limpa.length < 20 || !ementa.includes(limpa)) {
       saida.push(linha);
     }
   }

@@ -39,9 +39,13 @@ export function Workspace({
   const [assinatura, setAssinatura] = useState<Assinatura | null | undefined>(undefined);
   const [painel, setPainel] = useState(false);
   const [confirmarRenovacao, setConfirmarRenovacao] = useState(false);
+  const [renovando, setRenovando] = useState<"" | "manter" | "cancelar">("");
+  const [avisoRenovacao, setAvisoRenovacao] = useState("");
+  const [erroRenovacao, setErroRenovacao] = useState("");
   const [tribunal, setTribunal] = useState<CodigoTribunal>(tribunalSalvo);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const fimRef = useRef<HTMLDivElement>(null);
+  const renovandoRef = useRef(false);
   const exclusaoRef = useRef<number | null>(null);
   const exclusaoConcluida = useRef(false);
   const { ouvindo, comecar, parar } = useDitado(setPergunta, setErro);
@@ -416,7 +420,16 @@ export function Workspace({
           )}
         </ul>
         <footer className="conta">
-          <button type="button" className="quem" aria-label="Gerenciar plano" onClick={() => setPainel(true)}>
+          <button
+            type="button"
+            className="quem"
+            aria-label="Gerenciar plano"
+            onClick={() => {
+              setAvisoRenovacao("");
+              setErroRenovacao("");
+              setPainel(true);
+            }}
+          >
             <Icon nome="pessoa" />
             <span>
               <strong>{email}</strong>
@@ -433,21 +446,42 @@ export function Workspace({
         <PainelPlano
           assinatura={assinatura}
           confirmar={confirmarRenovacao}
+          renovando={renovando}
+          aviso={avisoRenovacao}
+          falha={erroRenovacao}
           onFechar={() => {
             setPainel(false);
             setConfirmarRenovacao(false);
+            setAvisoRenovacao("");
+            setErroRenovacao("");
           }}
           onAssinar={() => assinar(setErro)}
           onRenovar={async (manter) => {
-            if (!manter && !confirmarRenovacao) {
-              setConfirmarRenovacao(true);
+            if (renovandoRef.current) {
               return;
             }
+            setErroRenovacao("");
+            if (!manter && !confirmarRenovacao) {
+              setConfirmarRenovacao(true);
+              setAvisoRenovacao("Toque de novo para cancelar a renovação.");
+              return;
+            }
+            renovandoRef.current = true;
+            setAvisoRenovacao("");
+            setRenovando(manter ? "manter" : "cancelar");
             try {
               setAssinatura(await alterarRenovacao(manter));
               setConfirmarRenovacao(false);
+              setAvisoRenovacao(manter ? "A renovação foi mantida." : "A renovação foi cancelada.");
             } catch (error) {
-              fail(error, onUnauthorized, setErro);
+              if (error instanceof ApiError && error.status === 401) {
+                onUnauthorized();
+                return;
+              }
+              setErroRenovacao(error instanceof Error ? error.message : "Não foi possível alterar a renovação.");
+            } finally {
+              renovandoRef.current = false;
+              setRenovando("");
             }
           }}
         />
@@ -591,42 +625,59 @@ export function Workspace({
 function PainelPlano({
   assinatura,
   confirmar,
+  renovando,
+  aviso,
+  falha,
   onFechar,
   onAssinar,
   onRenovar,
 }: {
   assinatura: Assinatura | null | undefined;
   confirmar: boolean;
+  renovando: "" | "manter" | "cancelar";
+  aviso: string;
+  falha: string;
   onFechar: () => void;
   onAssinar: () => void;
   onRenovar: (manter: boolean) => void;
 }) {
   const ate = assinatura ? dataPorExtenso(assinatura.ate) : "";
+  const andamento = renovando === "manter" ? "Mantendo a renovação…" : renovando === "cancelar" ? "Cancelando a renovação…" : "";
   return (
-    <div className="painel" role="presentation" onClick={onFechar}>
+    <div className="painel" role="presentation" onClick={renovando ? undefined : onFechar}>
       <div
         className="painel-cartao"
         role="dialog"
         aria-labelledby="plano-titulo"
+        aria-busy={renovando !== ""}
         onClick={(event) => event.stopPropagation()}
       >
         <p className="olho">Seu plano</p>
         <h2 id="plano-titulo">{assinatura ? assinatura.nome : "Sem plano"}</h2>
         {assinatura ? (
           <>
-            <p>{assinatura.preco} por mês. {assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`}</p>
-            <p>{assinatura.renova ? `A renovação é em ${ate}.` : `A renovação está cancelada. O plano segue até ${ate}.`}</p>
+            {assinatura.gerenciavel === false ? (
+              <p>{assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`} O plano segue até {ate}.</p>
+            ) : (
+              <>
+                <p>{assinatura.preco} por mês. {assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`}</p>
+                <p>{assinatura.renova ? `A renovação é em ${ate}.` : `A renovação está cancelada. O plano segue até ${ate}.`}</p>
+              </>
+            )}
+            {andamento ? <p className="painel-status" role="status">{andamento}</p> : null}
+            {falha ? <p className="erro" role="alert">{falha}</p> : null}
+            {!andamento && !falha && aviso ? <p className="painel-status" role="status">{aviso}</p> : null}
             <div className="painel-acoes">
-              {assinatura.renova ? (
-                <button type="button" className={confirmar ? "acao" : "texto"} onClick={() => onRenovar(false)}>
-                  {confirmar ? "Confirmar cancelamento" : "Cancelar renovação"}
+              {assinatura.gerenciavel === false ? null : assinatura.renova ? (
+                <button type="button" className={confirmar ? "acao" : "texto"} disabled={renovando !== ""} onClick={() => onRenovar(false)}>
+                  {renovando === "cancelar" ? "Cancelando…" : confirmar ? "Confirmar cancelamento" : "Cancelar renovação"}
                 </button>
               ) : (
-                <button type="button" className="acao" onClick={() => onRenovar(true)}>
-                  Manter renovação
+                <button type="button" className="acao" disabled={renovando !== ""} onClick={() => onRenovar(true)}>
+                  {renovando === "manter" ? "Mantendo…" : "Manter renovação"}
                 </button>
               )}
-              <button type="button" className="texto" onClick={onFechar}>Fechar</button>
+              <button type="button" className="texto" disabled={renovando !== ""} onClick={onFechar}>Fechar</button>
             </div>
           </>
         ) : (

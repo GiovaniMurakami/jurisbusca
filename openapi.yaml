@@ -588,6 +588,9 @@ components:
         renova:
           type: boolean
           description: Falso quando a renovação foi cancelada e o período ainda não acabou.
+        gerenciavel:
+          type: boolean
+          description: Falso no plano gravado direto no perfil. A página não oferece renovação.
         mensagens:
           type: [integer, "null"]
         usadas:

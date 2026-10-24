@@ -1,0 +1,74 @@
+name: Deploy produção
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Testes
+    uses: ./.github/workflows/testes.yml
+
+  deploy:
+    name: Deploy produção
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AWS_REGION: us-east-1
+      CDK_DEFAULT_ACCOUNT: "164704185653"
+      CDK_DEFAULT_REGION: us-east-1
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      STRIPE_PRICE_TESTE: ${{ secrets.STRIPE_PRICE_TESTE }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependências da stack
+        working-directory: infra
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+
+      - name: Instalar AWS CDK
+        run: npm install -g aws-cdk@2.1146.1
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: gha-tjsp-production
+
+      - name: Conferir segredos
+        run: |
+          set -euo pipefail
+          if [ -z "${STRIPE_SECRET_KEY:-}" ] || [ -z "${STRIPE_PRICE_TESTE:-}" ]; then
+            echo "::error::STRIPE_SECRET_KEY e STRIPE_PRICE_TESTE precisam estar no Environment production."
+            exit 1
+          fi
+
+      - name: Publicar produção
+        working-directory: infra
+        run: cdk deploy TjspJurisprudencia --require-approval never

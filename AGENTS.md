@@ -6,14 +6,16 @@ O pacote R `tjsp` não entra em execução. A busca fala direto com o tribunal.
 
 ## Onde está cada coisa
 
-- `src/tjsp_cjsg/search.py` e `parse.py` leem uma página do e-SAJ. `trt.py` lê o TRT-15. `tribunais.py` lista as cortes.
-- `src/tjsp_cjsg/handler.py` é a Lambda que o Gateway chama.
-- `src/tjsp_cjsg/schema.py` é o contrato das ferramentas. Cada site com leitura é uma: `buscar_` e a sigla em minúsculas.
+A consulta segue a mesma separação do campeonato: domínio, casos de uso, infraestrutura e composição. O caso de uso não importa o DynamoDB nem o Stripe. A composição entrega o repositório. A função HTTP só encaminha.
+
+- `src/tjsp_cjsg/dominio/` tem as cortes, o catálogo de planos, os erros e os protocolos da tabela e do pagamento.
+- `src/tjsp_cjsg/casos_de_uso/` tem conta, conversa e assinatura. Cada ação é uma classe com `criar` e `executar`.
+- `src/tjsp_cjsg/infra/` tem o DynamoDB, a leitura dos tribunais, as duas Lambdas e o MCP.
+- `src/tjsp_cjsg/composicao/casos.py` monta os casos de uso.
+- `src/tjsp_cjsg/handler.py` é a Lambda que o Gateway chama. `chat.py` é a Lambda da página. Os dois só encaminham.
 - `agent/system_prompt.txt` é a instrução do harness.
 - A avaliação online fica na stack: avaliador `CitacaoFiel` e configuração `TjspQualidade`, amostra de 10%. `scripts/recommend.py` pede a otimização e não aplica o texto.
-- `src/tjsp_cjsg/chat.py` é a API HTTP da página e do MCP.
-- `src/tjsp_cjsg/accounts.py` e `store.py` guardam conta, cookie e histórico.
-- `src/tjsp_cjsg/billing.py` é o catálogo de planos e a conversa com o Stripe. `scripts/criar_plano_stripe.py` cria o preço na conta.
+- `scripts/criar_plano_stripe.py` cria o preço na conta.
 - `web/` é o site. A página pública fica em `/`. A aplicação fica em `/entrar` e `/app`. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
 - `src/tjsp_cjsg/mcp_server.py` é o servidor MCP local. A skill está em `.claude/skills/tjsp-jurisprudencia/`.
 - `openapi.yaml` descreve a API HTTP. `docs/arquitetura.md` descreve o caminho de uma consulta.
@@ -24,11 +26,11 @@ A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisõe
 
 Cada decisão citada leva processo, classe, órgão, data, ementa e o campo `link` inteiro. No e-SAJ o link é `getArquivo.do` do host daquele tribunal, com `cdAcordao`, `cdForo` e `casChecked=true`. Sem `cdForo`, o e-SAJ diz que não conseguiu exibir a decisão. No TRT-15 o link é a consulta do processo no PJe.
 
-A sessão da pessoa é o cookie `tjsp_sessao`, HttpOnly. O token não vai no JSON nem no `localStorage`. A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `assessor-tribunal`. O texto de uma petição segue uma vez para a consulta e não é gravado; o histórico guarda só a marca de anexo. Arquivar tira a conversa da lista e mantém o fio. Compartilhar grava um token e a leitura pública devolve título e mensagens. Apagar a conversa apaga o token.
+A sessão da pessoa é o cookie `tjsp_sessao`, HttpOnly, `SameSite=Lax` e `Secure` fora do desenvolvimento local. O token não vai no JSON nem no `localStorage`. A função manda os cabeçalhos do Helmet, recusa origem fora da lista, corta o corpo em 100 KB e tira marcação HTML e byte nulo do texto. Login e cadastro aceitam 60 tentativas em 15 minutos; leitura, 120; mutação, 72; consulta ao agente, 48. O contador fica na tabela, em `RATE#`. A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `assessor-tribunal`. O texto de uma petição segue uma vez para a consulta e não é gravado; o histórico guarda só a marca de anexo. Arquivar tira a conversa da lista e mantém o fio. Compartilhar grava um token e a leitura pública devolve título e mensagens. Apagar a conversa apaga o token.
 
 `POST /` exige o cookie `tjsp_sessao`, o mesmo da página. É o caminho do MCP. Sem sessão a função responde 401 e não chama o agente.
 
-A mensagem só segue para o agente se a conta tem assinatura vigente. O plano publicado é o Teste: R$ 1 por mês, mensagens ilimitadas, lookup `assessor_teste` na conta Stripe do Assessor. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` e `STRIPE_PRICE_TESTE` ficam no ambiente da função e não entram no repositório.
+A mensagem só segue para o agente se a conta tem assinatura vigente. O plano publicado é o Teste: R$ 1 por mês, mensagens ilimitadas, lookup `assessor_teste` na conta Stripe do Assessor. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` e `STRIPE_PRICE_TESTE` ficam no ambiente da função e não entram no repositório. O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `PROFILE` traz `plano` `bypass`, `franquia` `ilimitado` e `periodoFim` no futuro. O Stripe não grava nem substitui esse plano.
 
 A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Se a consulta ficar longa demais, esse id troca e a troca falha não entra no histórico.
 
@@ -36,7 +38,7 @@ Entre uma página e outra do e-SAJ há uma pausa de um segundo. A consulta do TR
 
 ## Modelo e deploy
 
-A região é `us-east-1`. O modelo no ar é `us.amazon.nova-2-lite-v1:0`. O Nova Pro desta conta quebra no nome da ferramenta, que contém `___`. Cada ferramenta do gateway continua nesse formato, `tjsp-cjsg___buscar_` e a sigla. A conta AWS é `164704185653`. Dentro de `infra/`, com o profile `default`, `npx aws-cdk deploy TjspJurisprudencia` publica produção e `npx aws-cdk deploy TjspJurisprudenciaHomolog` publica homologação. Os nomes físicos de produção não levam sufixo. Homologação usa o sufixo `homolog` na função, na tabela, no gateway e no harness, e não cria a avaliação online.
+A região é `us-east-1`. O modelo no ar é `us.amazon.nova-2-lite-v1:0`. O Nova Pro desta conta quebra no nome da ferramenta, que contém `___`. Cada ferramenta do gateway continua nesse formato, `tjsp-cjsg___buscar_` e a sigla. A conta AWS é `164704185653`. Dentro de `infra/`, com o profile `default`, `npx aws-cdk deploy TjspJurisprudencia` publica produção e `npx aws-cdk deploy TjspJurisprudenciaHomolog` publica homologação. O GitHub Actions faz o mesmo depois dos testes: pull request em `main` ou `homolog` só roda a suíte; push em `homolog` publica a stack de homologação; push em `main` publica a de produção. Os Environments são `homolog` e `production`. Cada um assume o papel `github-actions-tjsp-homolog` ou `github-actions-tjsp-production` e lê `STRIPE_SECRET_KEY` e `STRIPE_PRICE_TESTE`. O site continua no Amplify, no push da mesma branch. Os nomes físicos de produção não levam sufixo. Homologação usa o sufixo `homolog` na função, na tabela, no gateway e no harness, e não cria a avaliação online.
 
 O site de produção é `https://main.d34vbamn1fgnay.amplifyapp.com` e acompanha a branch `main`. Homologação fica em `https://homolog.d34vbamn1fgnay.amplifyapp.com`, na branch `homolog` do mesmo app. Essa branch define `VITE_API_BASE=/homolog-api`. A regra `/api/<*>` encaminha para a função de chat de produção e `/homolog-api/<*>` para a de homologação. As duas tiram o prefixo.
 

@@ -1,0 +1,15 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - homolog
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testes
+    uses: ./.github/workflows/testes.yml

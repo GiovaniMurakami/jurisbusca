@@ -9,6 +9,7 @@ export type Assinatura = {
   usadas: number;
   ate: string;
   renova: boolean;
+  gerenciavel?: boolean;
 };
 
 export type Plano = {

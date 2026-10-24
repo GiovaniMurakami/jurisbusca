@@ -2,6 +2,8 @@
 
 Uma pergunta percorre quatro lugares. O navegador mostra a conversa. A função de chat guarda a conta e chama o agente. O agente decide os filtros e chama a busca. A busca lê uma página do e-SAJ.
 
+O código da função separa as camadas. O domínio descreve plano, corte e o que a tabela precisa oferecer. O caso de uso decide a conta, a conversa e a assinatura, e recebe o repositório pronto. A infraestrutura lê o tribunal, grava no DynamoDB e fala com o Stripe. A composição monta essa ligação. A função HTTP não escolhe a regra: ela chama `executar`.
+
 ```text
 navegador  /api
     →  função Chat
@@ -19,7 +21,7 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 
 | Item | pk | sk | Conteúdo |
 | --- | --- | --- | --- |
-| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim` e os ids do Stripe |
+| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim` e os ids do Stripe. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout |
 | Evento Stripe | `STRIPE#id` | `EVENT` | marca do webhook já aplicado, com `ttl` |
 | Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |
 | Conversa | `USER#email` | `CONV#uuid` | título, prévia, `harnessSessionId`, `archivedAt` e `shareToken` |

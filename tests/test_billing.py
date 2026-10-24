@@ -65,6 +65,95 @@ def test_the_only_published_plan_is_one_real_and_unlimited():
     assert planos[0]["preco"] == "R$ 1,00"
     assert planos[0]["ilimitado"] is True
     assert PLANOS["teste"].mensagens is None
+    assert PLANOS["bypass"].publicado is False
+    try:
+        conceder_plano("ana@example.com", "bypass", customer_id="", subscription_id="", periodo_fim="2099-01-01T00:00:00+00:00")
+    except ValueError as exc:
+        assert "perfil" in str(exc)
+    else:
+        raise AssertionError("bypass must stay out of conceder_plano")
+
+
+def test_bypass_cannot_be_bought_and_stripe_cannot_grant_it():
+    token = _conta()
+    refused = _request(
+        "POST",
+        "/assinatura/checkout",
+        {"plano": "bypass", "retorno": "https://main.d34vbamn1fgnay.amplifyapp.com"},
+        cookie=token,
+    )
+    granted = _request(
+        "POST",
+        "/stripe/webhook",
+        {
+            "id": "evt_bypass",
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "mode": "subscription",
+                    "payment_status": "paid",
+                    "client_reference_id": "ana@example.com",
+                    "customer": "cus_bypass",
+                    "subscription": "sub_bypass",
+                    "metadata": {"plano": "bypass", "email": "ana@example.com"},
+                }
+            },
+        },
+        signature="assinatura-de-teste",
+    )
+
+    assert refused["statusCode"] == 400
+    assert "não existe" in json.loads(refused["body"])["erro"]
+    assert granted["statusCode"] == 200
+    assert json.loads(_request("GET", "/me", cookie=token)["body"])["assinatura"] is None
+
+
+def test_a_bypass_written_on_the_profile_sends_messages_and_survives_stripe():
+    token = _conta()
+    _gravar_bypass("ana@example.com")
+
+    me = _request("GET", "/me", cookie=token)
+    created = _request("POST", "/conversations", cookie=token)
+    updated = _request(
+        "POST",
+        "/stripe/webhook",
+        {
+            "id": "evt_substitui",
+            "type": "customer.subscription.updated",
+            "data": {
+                "object": {
+                    "id": "sub_teste",
+                    "status": "active",
+                    "current_period_end": 4102444800,
+                    "customer": "cus_teste",
+                    "metadata": {"plano": "teste", "email": "ana@example.com"},
+                }
+            },
+        },
+        signature="assinatura-de-teste",
+    )
+
+    assinatura = json.loads(me["body"])["assinatura"]
+    assert created["statusCode"] == 201
+    assert updated["statusCode"] == 200
+    assert assinatura["id"] == "bypass"
+    assert assinatura["nome"] == "Bypass"
+    assert assinatura["ilimitado"] is True
+    assert assinatura["gerenciavel"] is False
+    assert assinatura["preco"] == ""
+    depois = json.loads(_request("GET", "/me", cookie=token)["body"])["assinatura"]
+    assert depois["id"] == "bypass"
+
+
+def _gravar_bypass(email: str) -> None:
+    from tjsp_cjsg.store import get_store
+
+    table = get_store()
+    profile = table.get(f"USER#{email}", "PROFILE")
+    profile["plano"] = "bypass"
+    profile["franquia"] = "ilimitado"
+    profile["periodoFim"] = "2099-01-01T00:00:00+00:00"
+    table.put(profile)
 
 
 def test_a_message_without_a_plan_asks_for_the_subscription():

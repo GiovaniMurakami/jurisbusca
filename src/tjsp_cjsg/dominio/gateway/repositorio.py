@@ -1,0 +1,13 @@
+"""O que os casos de uso pedem da tabela. O DynamoDB implementa isto."""
+
+from typing import Protocol
+
+
+class Store(Protocol):
+    def put(self, item: dict, *, if_absent: bool = False) -> bool: ...
+
+    def get(self, pk: str, sk: str) -> dict | None: ...
+
+    def query_pk(self, pk: str, sk_begins: str | None = None) -> list[dict]: ...
+
+    def delete(self, pk: str, sk: str) -> None: ...

@@ -24,6 +24,7 @@ from constructs import Construct
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from tjsp_cjsg.seguranca import ORIGENS  # noqa: E402
 from tjsp_cjsg.schema import (  # noqa: E402
     ALLOWED_TOOLS,
     FERRAMENTAS,
@@ -348,13 +349,14 @@ class TjspJurisprudenciaStack(Stack):
         chat_url = chat_fn.add_function_url(
             auth_type=lambda_.FunctionUrlAuthType.NONE,
             cors=lambda_.FunctionUrlCorsOptions(
-                allowed_origins=["*"],
+                allowed_origins=sorted(ORIGENS),
                 allowed_methods=[
                     lambda_.HttpMethod.GET,
                     lambda_.HttpMethod.POST,
                     lambda_.HttpMethod.DELETE,
                 ],
                 allowed_headers=["content-type"],
+                allow_credentials=True,
             ),
         )
 
@@ -561,11 +563,13 @@ class _ChatBundle:
             ]
         )
         destination = Path(output_dir) / "tjsp_cjsg"
-        destination.mkdir(parents=True, exist_ok=True)
         source = ROOT / "src" / "tjsp_cjsg"
-        for name in ("chat.py", "accounts.py", "store.py", "billing.py", "tribunais.py", "schema.py"):
-            shutil.copy(source / name, destination / name)
-        (destination / "__init__.py").write_text("", encoding="utf-8")
+        for path in source.rglob("*.py"):
+            if "__pycache__" in path.parts:
+                continue
+            target = destination / path.relative_to(source)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(path, target)
         return True
 
 

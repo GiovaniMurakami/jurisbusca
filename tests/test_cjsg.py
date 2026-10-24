@@ -369,10 +369,58 @@ def test_incluir_ementas_keeps_the_long_text_on_one_line_after_the_summary():
     )
 
     linhas = [linha for linha in texto.split("\n") if linha.startswith("Ementa:")]
-    assert linhas[0] == f"Ementa: {resumo}"
-    assert linhas[1] == f"Ementa: {corpo.strip()}"
-    assert "\n" not in linhas[1]
+    assert linhas == ["Ementa: " + " ".join(ementa.split())]
     assert texto.count("CASO EM EXAME") == 1
+
+
+def _ementa_longa(processo: str, abertura: str) -> str:
+    miolo = "Texto da ementa repetido para ficar longo. " * 12
+    return (
+        f"{abertura} {miolo}"
+        f"(TJSP; Apelação {processo}; Relator (a): Nome; "
+        f"Órgão Julgador: 1ª Câmara; Data do Julgamento: 23/10/2026)"
+    )
+
+
+def test_incluir_ementas_keeps_each_summary_with_its_case():
+    primeira = _ementa_longa(
+        "1532139-23.2023.8.26.0228",
+        "APELAÇÃO CRIMINAL. DIREÇÃO DE VEÍCULO. 3. RECURSO IMPROVIDO.",
+    )
+    segunda = _ementa_longa(
+        "1145600-02.2025.8.26.0053",
+        "Apelação Cível. Direito Processual Civil. Concurso público.",
+    )
+    texto = incluir_ementas(
+        "\n".join(
+            [
+                "Processo: 1532139-23.2023.8.26.0228",
+                "Ementa: APELAÇÃO CRIMINAL.",
+                primeira,
+                "**Classe:** Apelação Criminal **Órgão Julgador:** 14ª Câmara de Direito Criminal",
+                "",
+                "Processo: 1145600-02.2025.8.26.0053",
+                "Ementa: Apelação Cível.",
+                segunda,
+                "Classe: Apelação Cível",
+            ]
+        ),
+        [
+            {"processo": "1532139-23.2023.8.26.0228", "ementa": primeira},
+            {"processo": "1145600-02.2025.8.26.0053", "ementa": segunda},
+        ],
+    )
+
+    linhas = texto.split("\n")
+    primeira_linha = linhas.index("Processo: 1532139-23.2023.8.26.0228")
+    segunda_linha = linhas.index("Processo: 1145600-02.2025.8.26.0053")
+    assert linhas[primeira_linha + 1] == f"Ementa: {primeira}"
+    assert linhas[segunda_linha + 1] == f"Ementa: {segunda}"
+    assert primeira_linha < segunda_linha
+    assert "**Classe:**" in linhas[primeira_linha + 2]
+    assert linhas[segunda_linha + 2] == "Classe: Apelação Cível"
+    assert texto.count("RECURSO IMPROVIDO") == 1
+    assert texto.count("Concurso público") == 1
 
 
 def test_incluir_ementas_drops_the_copy_written_in_the_paragraph():
