@@ -175,3 +175,79 @@ def test_a_month_and_a_semester_are_periods():
     assert (janeiro["inicio"], janeiro["fim"]) == ("01/01/2024", "31/01/2024")
     assert (semestre["inicio"], semestre["fim"]) == ("01/01/2024", "30/06/2024")
     assert janeiro["ementa"] == "embriaguez"
+
+
+def test_or_and_not_become_esaj_operators():
+    ou = entender("dano moral ou dano material", {}, HOJE)
+    nao = entender("conta banida não whatsapp", {}, HOJE)
+    aspas = entender('"erro médico" ou negligência', {}, HOJE)
+    recusa = entender("nao, eu quero o termo embriaguez e a data de filtro é o ano de 2024", SEMANA, HOJE)
+
+    assert ou["ementa"] == "dano moral OU dano material"
+    assert nao["ementa"] == "conta banida NÃO whatsapp"
+    assert aspas["ementa"] == '"erro médico" OU negligência'
+    assert recusa["ementa"] == "embriaguez"
+    assert recusa["inicio"] == "01/01/2024"
+
+
+def test_a_later_not_stays_on_the_theme_named_in_the_thread():
+    from tjsp_cjsg.dominio.entidade.linguagem import ementa_no_fio
+
+    frases = [
+        "danos morais essa semana",
+        "em 2024",
+        "dano moral ou dano material",
+        "não whatsapp",
+        "qualquer classe menos apelação cível",
+    ]
+
+    assert ementa_no_fio(frases, HOJE) == "dano moral OU dano material NÃO whatsapp"
+
+
+def test_not_keeps_the_previous_term_when_the_sentence_only_excludes():
+    leitura = entender("não whatsapp", {"ementa": "conta banida", "classe": "Apelação Cível"}, HOJE)
+
+    assert leitura["ementa"] == "conta banida NÃO whatsapp"
+    assert leitura["classe"] == "Apelação Cível"
+
+
+def test_a_word_that_is_not_a_class_becomes_not_in_the_ementa():
+    from tjsp_cjsg.infra.api.chat import _leitura
+
+    leitura = _leitura("conta banida menos whatsapp", {})
+
+    assert leitura["ementa"] == "conta banida NÃO whatsapp"
+    assert "excluir_classe" not in leitura
+
+
+def test_any_class_except_one_drops_that_class_and_keeps_the_theme():
+    anterior = {
+        "ementa": "danos morais",
+        "classe": "Apelação Cível",
+        "inicio": "01/09/2019",
+        "fim": "30/09/2019",
+    }
+
+    leitura = entender("qualquer classe menos apelação cível", anterior, HOJE)
+
+    assert leitura["ementa"] == "danos morais"
+    assert leitura["classe"] == ""
+    assert leitura["excluir_classe"] == "apelação cível"
+    assert leitura["inicio"] == "01/09/2019"
+    assert leitura["fim"] == "30/09/2019"
+
+
+def test_a_later_period_keeps_the_excluded_class():
+    anterior = {
+        "ementa": "danos morais",
+        "inicio": "01/09/2019",
+        "fim": "30/09/2019",
+        "excluir_classe": "Apelação Cível",
+    }
+
+    leitura = entender("em 2024", anterior, HOJE)
+
+    assert leitura["ementa"] == "danos morais"
+    assert leitura["classe"] == ""
+    assert leitura["excluir_classe"] == "Apelação Cível"
+    assert leitura["inicio"] == "01/01/2024"

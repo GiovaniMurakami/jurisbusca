@@ -122,6 +122,20 @@ def test_build_response_keeps_an_ementa_that_repeats_the_terms():
     assert "tráfico" not in payload["decisoes"][0]["ementa"].lower()
 
 
+def test_not_and_or_do_not_require_every_word():
+    from tjsp_cjsg.infra.busca.pesquisa import _content_terms, _ementa_has_terms, _relevant
+
+    terms = _content_terms("embriaguez NÃO volante")
+    assert terms == ["embriaguez"]
+    assert _ementa_has_terms("Embriaguez sem direção.", terms)
+
+    class Decisao:
+        ementa = "Indenização por dano moral."
+
+    kept, _omitted = _relevant([Decisao()], "dano moral OU dano material")
+    assert kept
+
+
 def test_resolve_classe_accepts_the_name_and_a_typo():
     assert resolve_classe("Apelação Criminal") == ("417", "Apelação Criminal")
     assert resolve_classe("apelcao criminal") == ("417", "Apelação Criminal")
@@ -981,6 +995,83 @@ def test_perguntar_writes_from_the_decisions_and_drops_the_model_text(monkeypatc
     assert "- Comarca" not in texto
     assert "- Período" in texto
     assert texto.count("Próximos passos") == 1
+
+
+def test_an_empty_later_page_returns_the_first_page_with_decisions(monkeypatch):
+    numero = "1001635-72.2023.8.26.0590"
+    vazia = json.dumps(
+        {
+            "total": 37,
+            "busca_ampla": False,
+            "filtros": {"ementa": "conta banida plataforma whatsapp", "pagina": 3},
+            "decisoes": [],
+        }
+    )
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"toolResult": [{"text": vazia}]},
+                        }
+                    },
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"text": "A consulta não encontrou julgados com esses filtros nesta página."},
+                        }
+                    },
+                    {"messageStop": {"stopReason": "end_turn"}},
+                ]
+            }
+
+    def busca(params, **_kwargs):
+        assert params.pagina == 1
+        assert params.ementa == "conta banida plataforma whatsapp"
+        return {
+            "total": 37,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa},
+            "decisoes": [
+                {
+                    "processo": numero,
+                    "ementa": "BANIMENTO DE CONTA. WhatsApp.",
+                    "classe": "Apelação Cível",
+                    "data_julgamento": "11/03/2026",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=100&casChecked=true",
+                }
+            ],
+        }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    texto = perguntar("whatsapp", "s" * 33, client=Client())
+
+    assert "nesta página" not in texto
+    assert f"Processo: {numero}" in texto
+    assert "BANIMENTO DE CONTA. WhatsApp." in texto
+    assert "37" in texto
+
+
+def test_a_requested_next_page_keeps_its_decisions(monkeypatch):
+    from tjsp_cjsg.infra.api.chat import _primeira_pagina
+
+    called = []
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", lambda *args, **kwargs: called.append(args))
+    consulta = {
+        "decisoes": [{"processo": "2290737-94.2024.8.26.0000"}],
+        "total": 85,
+        "mostradas": 1,
+        "filtros": {"ementa": "conta banida plataforma", "pagina": 2},
+        "busca_ampla": True,
+    }
+
+    assert _primeira_pagina("próxima página", consulta) is consulta
+    assert called == []
 
 
 def test_perguntar_keeps_the_model_text_when_no_decision_arrives(monkeypatch):

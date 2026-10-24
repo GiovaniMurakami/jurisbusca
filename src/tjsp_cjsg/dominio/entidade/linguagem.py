@@ -15,6 +15,16 @@ _REPETE = re.compile(
     r"\b(?:quais foram os resultados|mostra os resultados|repete a busca|"
     r"repetir a busca|repete os resultados)\b"
 )
+_CLASSE_LIVRE = re.compile(r"\b(?:qualquer classe|todas as classes|sem classe)\b")
+_CLASSE_FORA = re.compile(
+    r"\b(?:menos|exceto|fora)\s+(?:a\s+)?(?:classe\s+)?"
+    r"(.+?)(?=\s+(?:em|no ano|entre|desde)\b|\s*$)"
+)
+_CLASSE_SEM = re.compile(r"\bsem\s+(?:a\s+)?classe\s+(.+?)(?=\s+(?:em|no ano|entre|desde)\b|\s*$)")
+_CLASSE_NAO = re.compile(
+    r"\bque\s+nao\s+(?:seja|sejam)\s+(?:uma\s+|a\s+)?(?:classe\s+)?"
+    r"(.+?)(?=\s+(?:em|no ano|entre|desde)\b|\s*$)"
+)
 _TERMO = re.compile(
     r"\b(?:o termo|os termos|a palavra|as palavras|a expressao)\s+"
     r"(?:(?:seria|seriam|sao|eh|e)\s+|:\s*)?"
@@ -53,9 +63,7 @@ def ementa_no_fio(frases: list[str], hoje: date) -> str:
     """A última ementa que a pessoa nomeou no fio, mesmo que a busca seguinte tenha trocado o termo."""
     ementa = ""
     for frase in frases:
-        dito = tema_dito(frase, hoje)
-        if dito:
-            ementa = dito
+        ementa = _acumular_tema(ementa, tema_dito(frase, hoje))
     return ementa
 
 
@@ -69,7 +77,21 @@ def tema_dito(texto: str, hoje: date) -> str:
         return ""
     periodos = _periodos(dobrado, hoje)
     termo = _termo_explicito(dobrado)
-    return _tema(original, periodos, termo)
+    exclusao = _exclusao_de_classe(original, dobrado)
+    origem = _sem_trechos(original, [(exclusao[0], exclusao[1])]) if exclusao else original
+    expressao = None if exclusao else _expressao(_sem_trechos(origem, [(item[1], item[2]) for item in periodos]))
+    if expressao:
+        return expressao
+    return _tema(origem, periodos, termo)
+
+
+def _acumular_tema(ementa: str, dito: str) -> str:
+    """Um não sozinho acrescenta o operador. Um tema novo substitui o anterior."""
+    if not dito:
+        return ementa
+    if _so_negacao(dito):
+        return f"{ementa} {dito}".strip() if ementa else ementa
+    return dito
 
 
 def entender(texto: str, filtros: dict[str, str] | None, hoje: date) -> dict[str, str] | None:
@@ -84,18 +106,24 @@ def entender(texto: str, filtros: dict[str, str] | None, hoje: date) -> dict[str
     dobrado = _dobrar(alinhado)
     periodos = _periodos(dobrado, hoje)
     termo = _termo_explicito(dobrado)
-    if _REPETE.search(dobrado) and not periodos and not termo and anterior.get("ementa"):
+    exclusao = _exclusao_de_classe(original, dobrado)
+    if _REPETE.search(dobrado) and not periodos and not termo and not exclusao and anterior.get("ementa"):
         return _pedido(
             ementa=anterior.get("ementa", ""),
             inicio=anterior.get("inicio", ""),
             fim=anterior.get("fim", ""),
-            classe=anterior.get("classe", ""),
+            classe="" if anterior.get("excluir_classe") else anterior.get("classe", ""),
             livre=anterior.get("livre", ""),
             processo=anterior.get("processo", ""),
+            excluir_classe=anterior.get("excluir_classe"),
         )
-    if not any(item[3] for item in periodos) and not termo:
-        return None
-    tema = _tema(alinhado, periodos, termo)
+    if not any(item[3] for item in periodos) and not termo and exclusao is None:
+        expressao = _expressao(_sem_trechos(alinhado, [(item[1], item[2]) for item in periodos]))
+        if expressao is None:
+            return None
+        return _pedido_da_expressao(expressao, anterior, periodos)
+    alinhado_tema = _sem_trechos(alinhado, [(exclusao[0], exclusao[1])]) if exclusao else alinhado
+    tema = _tema(alinhado_tema, periodos, termo)
     inicio, fim = _escolher(periodos)
     ementa = tema or _tirar_ano(anterior.get("ementa", ""), inicio, fim)
     if not ementa and not anterior.get("livre") and not anterior.get("processo"):
@@ -103,17 +131,111 @@ def entender(texto: str, filtros: dict[str, str] | None, hoje: date) -> dict[str
     if not periodos:
         inicio = anterior.get("inicio", "")
         fim = anterior.get("fim", "")
+    expressao = None if exclusao else _expressao(_sem_trechos(alinhado, [(item[1], item[2]) for item in periodos]))
+    if expressao:
+        return _pedido_da_expressao(expressao, anterior, periodos, inicio, fim)
+    if exclusao is not None:
+        return _pedido(
+            ementa=ementa,
+            inicio=inicio,
+            fim=fim,
+            livre=anterior.get("livre", ""),
+            processo=anterior.get("processo", ""),
+            excluir_classe=exclusao[2],
+        )
     if tema:
         return _pedido(ementa=ementa, inicio=inicio, fim=fim, tema=tema)
+    excluir = anterior.get("excluir_classe", "")
     return _pedido(
         ementa=ementa,
         inicio=inicio,
         fim=fim,
-        classe=anterior.get("classe", ""),
+        classe="" if excluir else anterior.get("classe", ""),
         livre=anterior.get("livre", ""),
         processo=anterior.get("processo", ""),
         tema=tema,
+        excluir_classe=excluir or None,
     )
+
+
+def _pedido_da_expressao(
+    expressao: str,
+    anterior: dict[str, str],
+    periodos: list[tuple[int, int, int, str, str]],
+    inicio: str = "",
+    fim: str = "",
+) -> dict[str, str] | None:
+    """OU, NÃO e aspas vão na ementa, no formato que o e-SAJ aplica."""
+    if not periodos:
+        inicio = anterior.get("inicio", "")
+        fim = anterior.get("fim", "")
+    else:
+        inicio, fim = _escolher(periodos)
+    if _so_negacao(expressao):
+        base = _tirar_ano(anterior.get("ementa", ""), inicio, fim)
+        if not base:
+            return None
+        expressao = f"{base} {expressao}"
+        return _pedido(
+            ementa=expressao,
+            inicio=inicio,
+            fim=fim,
+            classe="" if anterior.get("excluir_classe") else anterior.get("classe", ""),
+            livre=anterior.get("livre", ""),
+            processo=anterior.get("processo", ""),
+            excluir_classe=anterior.get("excluir_classe"),
+        )
+    return _pedido(ementa=expressao, inicio=inicio, fim=fim)
+
+
+def _so_negacao(expressao: str) -> bool:
+    return all(parte == "NÃO" or parte.startswith("NÃO") for parte in expressao.split(" OU ")) and expressao.startswith("NÃO")
+
+
+def _expressao(texto: str) -> str | None:
+    """Traduz ou/não/aspas para OU, NÃO e aspas. None quando a frase não usa esses operadores."""
+    bruto = " ".join(texto.split())
+    if not bruto:
+        return None
+    if not re.search(r"\bnao\b|\bou\b", _dobrar(bruto)) and '"' not in bruto and "“" not in bruto:
+        return None
+    partes: list[str] = []
+    viu = False
+    tokens = re.findall(r'"[^"]+"|“[^”]+”|\S+', bruto)
+    for indice, token in enumerate(tokens):
+        baixo = _dobrar(token.strip(".,;:!?()[]\"'“”"))
+        proximo = ""
+        if indice + 1 < len(tokens):
+            proximo = _dobrar(tokens[indice + 1].strip(".,;:!?()[]\"'“”"))
+        if baixo == "nao":
+            if proximo in {"quero", "queria", "quis"} or token.endswith(","):
+                continue
+            partes.append("NÃO")
+            viu = True
+            continue
+        if baixo == "ou":
+            partes.append("OU")
+            viu = True
+            continue
+        if token.startswith(("\"", "“")):
+            miolo = token.strip(" \"“”")
+            if miolo:
+                partes.append(f'"{miolo}"')
+                viu = True
+            continue
+        if not baixo or baixo in _SOLTAS or baixo in _MESES:
+            continue
+        partes.append(token.strip(".,;:!?()[]\"'"))
+    while partes and partes[-1] in {"NÃO", "OU"}:
+        partes.pop()
+    while partes and partes[0] == "OU":
+        partes.pop(0)
+    if not viu:
+        return None
+    expressao = " ".join(partes)
+    if expressao in {"", "NÃO", "OU"}:
+        return None
+    return expressao
 
 
 def _pedido(
@@ -124,8 +246,9 @@ def _pedido(
     livre: str = "",
     processo: str = "",
     tema: str = "",
+    excluir_classe: str | None = None,
 ) -> dict[str, str]:
-    return {
+    pedido = {
         "ementa": ementa,
         "inicio": inicio,
         "fim": fim,
@@ -134,6 +257,21 @@ def _pedido(
         "processo": processo,
         "tema": tema,
     }
+    if excluir_classe is not None:
+        pedido["excluir_classe"] = excluir_classe
+    return pedido
+
+
+def _exclusao_de_classe(original: str, dobrado: str) -> tuple[int, int, str] | None:
+    """O trecho que tira uma classe. O terceiro item é o nome cru, vazio quando a classe sai sem exclusão."""
+    nome = _CLASSE_FORA.search(dobrado) or _CLASSE_SEM.search(dobrado) or _CLASSE_NAO.search(dobrado)
+    livre = _CLASSE_LIVRE.search(dobrado)
+    if nome:
+        inicio = min(nome.start(), livre.start()) if livre else nome.start()
+        return inicio, nome.end(), original[nome.start(1) : nome.end(1)].strip(" .,;:")
+    if livre:
+        return livre.start(), livre.end(), ""
+    return None
 
 
 def _dobrar(texto: str) -> str:

@@ -128,6 +128,7 @@ def search(
     client: EsajClient | None = None,
     today: date | None = None,
     sleeper=time.sleep,
+    teto: int = 5,
 ) -> dict:
     params = _so_na_ementa(params)
     try:
@@ -189,6 +190,7 @@ def search(
             fonte=f"{base}/consultaCompleta.do",
             tribunal=codigo,
             parsed=parse_page(page_html, base=base),
+            teto=teto,
         )
 
     try:
@@ -210,12 +212,13 @@ def build_response(
     resultados_por_pagina: int = 20,
     tribunal: str = "TJSP",
     parsed: Pagina | None = None,
+    teto: int = 5,
 ) -> dict:
     page = parsed if parsed is not None else parse_page(page_html)
     broad = page.total is not None and page.total > _BROAD_TOTAL
     relevant, omitted = _relevant(page.decisoes, f"{params.ementa} {params.livre}")
     # A resposta leva no máximo cinco. O total do tribunal continua no campo total.
-    shown = relevant[:5]
+    shown = relevant[:teto]
     payload = {
         "fonte": fonte,
         "pagina": params.pagina,
@@ -279,23 +282,25 @@ def _relevant(decisoes: list, query: str) -> tuple[list, int]:
     terms = _content_terms(query)
     if not terms:
         return decisoes, 0
-    kept = [item for item in decisoes if _ementa_has_terms(item.ementa, terms)]
+    ou = " ou " in f" {_fold(query)} "
+    kept = [item for item in decisoes if _ementa_has_terms(item.ementa, terms, ou=ou)]
     return kept, len(decisoes) - len(kept)
 
 
 def _content_terms(query: str) -> list[str]:
+    positivo = re.split(r"\bnao\b", _fold(query), maxsplit=1)[0]
     terms: list[str] = []
-    for word in re.findall(r"[a-z0-9]+", _fold(query)):
-        if len(word) < 4 or word in _STOPWORDS or word in terms:
+    for word in re.findall(r"[a-z0-9]+", positivo):
+        if len(word) < 4 or word in _STOPWORDS or word in {"nao", "ou"} or word in terms:
             continue
         terms.append(word)
     return terms
 
 
-def _ementa_has_terms(ementa: str, terms: list[str]) -> bool:
+def _ementa_has_terms(ementa: str, terms: list[str], *, ou: bool = False) -> bool:
     text = _fold(ementa)
     hits = sum(1 for term in terms if term in text)
-    needed = 1 if len(terms) == 1 else 2
+    needed = 1 if ou or len(terms) == 1 else 2
     return hits >= needed
 
 

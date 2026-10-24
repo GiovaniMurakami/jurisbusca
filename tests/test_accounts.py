@@ -527,6 +527,216 @@ def test_a_court_without_a_reader_explains_the_limit_when_the_year_is_clear(monk
     assert "fora da leitura automática" in json.loads(sent["body"])["mensagens"][-1]["texto"]
 
 
+def test_any_class_except_civil_appeal_is_left_out_of_the_sample(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        del pergunta, sessao, documento
+        anotar_filtros(
+            {
+                "ementa": "danos morais",
+                "classe_nome": "Apelação Cível",
+                "inicio": "01/09/2019",
+                "fim": "30/09/2019",
+            }
+        )
+        return "achei"
+
+    def busca(params, **kwargs):
+        buscas.append(params)
+        assert kwargs.get("teto") == 20
+        if params.pagina == 1:
+            return {
+                "total": 25,
+                "busca_ampla": True,
+                "filtros": {"ementa": params.ementa, "inicio": params.inicio, "fim": params.fim},
+                "decisoes": [
+                    {
+                        "processo": "0066376-58.2012.8.26.0224",
+                        "classe": "Apelação Cível",
+                        "ementa": "DANOS MORAIS. Apelação.",
+                    }
+                ],
+            }
+        return {
+            "total": 25,
+            "busca_ampla": True,
+            "filtros": {"ementa": params.ementa, "inicio": params.inicio, "fim": params.fim},
+            "decisoes": [
+                {
+                    "processo": "1000000-00.2019.8.26.0100",
+                    "classe": "Agravo de Instrumento",
+                    "ementa": "DANOS MORAIS. Agravo.",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.classe@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "danos morais"},
+        cookie=token,
+    )
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "qualquer classe menos apelacao civel"},
+        cookie=token,
+    )
+
+    assert [item.pagina for item in buscas] == [1, 2]
+    assert buscas[0].classe == ""
+    assert buscas[0].ementa == "danos morais"
+    assert buscas[0].inicio == "01/09/2019"
+    texto = json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert "deixa de fora a classe Apelação Cível" in texto
+    assert "1000000-00.2019.8.26.0100" in texto
+    assert "0066376-58.2012.8.26.0224" not in texto
+
+
+def test_a_real_thread_keeps_or_and_not_until_the_next_date(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    buscas = []
+
+    def busca(params, **kwargs):
+        buscas.append(params)
+        if kwargs.get("teto") == 20:
+            return {
+                "total": 10,
+                "busca_ampla": False,
+                "filtros": {"ementa": params.ementa, "inicio": params.inicio, "fim": params.fim},
+                "decisoes": [
+                    {
+                        "processo": "1000000-00.2019.8.26.0100",
+                        "classe": "Agravo de Instrumento",
+                        "ementa": "DANO MORAL. Agravo.",
+                        "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=100",
+                    }
+                ],
+            }
+        return {
+            "total": 3,
+            "busca_ampla": False,
+            "filtros": {
+                "ementa": params.ementa,
+                "inicio": params.inicio,
+                "fim": params.fim,
+                "classe_nome": params.classe,
+            },
+            "decisoes": [
+                {
+                    "processo": "1003300-52.2025.8.26.0009",
+                    "classe": "Agravo de Instrumento",
+                    "ementa": "DANO MORAL. Indenização.",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=9",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda *_args, **_kwargs: "nao devia chamar o modelo")
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.fio.operadores@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    frases = [
+        "danos morais essa semana",
+        "em 2024",
+        "dano moral ou dano material",
+        "não whatsapp",
+        "qualquer classe menos apelação cível",
+        "primeiro de setembro de 2019",
+    ]
+    for frase in frases:
+        sent = _request(
+            "POST",
+            f"/conversations/{conversation_id}/messages",
+            {"pergunta": frase},
+            cookie=token,
+        )
+        assert sent["statusCode"] == 200, frase
+
+    assert [item.ementa for item in buscas] == [
+        "danos morais",
+        "danos morais",
+        "dano moral OU dano material",
+        "dano moral OU dano material NÃO whatsapp",
+        "dano moral OU dano material NÃO whatsapp",
+        "dano moral OU dano material NÃO whatsapp",
+    ]
+    assert buscas[1].inicio == "01/01/2024"
+    assert buscas[1].fim == "31/12/2024"
+    assert buscas[3].inicio == "01/01/2024"
+    assert buscas[4].classe == ""
+    assert buscas[5].inicio == "01/09/2019"
+    assert buscas[5].fim == "01/09/2019"
+    texto = json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert "dano moral OU dano material NÃO whatsapp" in texto
+    assert "01/09/2019" in texto
+    assert "deixa de fora a classe Apelação Cível" in texto
+
+
+def test_a_normal_thread_keeps_the_term_and_leaves_an_open_question_to_the_model(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    chamadas = []
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        del sessao, documento
+        chamadas.append(pergunta)
+        if "embriaguez" in pergunta:
+            anotar_filtros({"ementa": "embriaguez"})
+        return "segue com o modelo"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {
+            "total": 2,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa, "inicio": params.inicio, "fim": params.fim},
+            "decisoes": [
+                {
+                    "processo": "1501889-63.2022.8.26.0544",
+                    "classe": "Apelação Criminal",
+                    "ementa": "EMBRIAGUEZ AO VOLANTE.",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=544",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.fio.normal@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+
+    def enviar(frase: str) -> str:
+        sent = _request(
+            "POST",
+            f"/conversations/{conversation_id}/messages",
+            {"pergunta": frase},
+            cookie=token,
+        )
+        assert sent["statusCode"] == 200
+        return json.loads(sent["body"])["mensagens"][-1]["texto"]
+
+    assert "segue com o modelo" in enviar("embriaguez")
+    ano = enviar("em 2024")
+    confirmado = enviar("nao, eu quero o termo embriaguez e a data de filtro é o ano de 2024")
+    aberto = enviar("e o que diz sobre dano moral?")
+
+    assert [item.ementa for item in buscas] == ["embriaguez", "embriaguez"]
+    assert buscas[0].inicio == "01/01/2024"
+    assert buscas[0].fim == "31/12/2024"
+    assert "NÃO" not in buscas[1].ementa
+    assert "01/01/2024" in ano
+    assert "EMBRIAGUEZ AO VOLANTE." in confirmado
+    assert aberto == "segue com o modelo"
+    assert len(chamadas) == 2
+
+
 def test_cookie_header_is_httponly():
     header = cookie_header("segredo", secure=True)
 

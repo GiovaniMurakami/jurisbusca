@@ -13,7 +13,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from tjsp_cjsg.composicao import casos
-from tjsp_cjsg.dominio.entidade.linguagem import entender, tema_dito
+from tjsp_cjsg.dominio.entidade.linguagem import ementa_no_fio, entender, tema_dito
 from tjsp_cjsg.dominio.entidade.ferramenta import instrucao_da_corte
 from tjsp_cjsg.helpers.seguranca import (
     MAX_CORPO,
@@ -48,6 +48,7 @@ _FILTROS = (
     "inicio",
     "fim",
     "tipo",
+    "excluir_classe",
 )
 
 
@@ -289,13 +290,16 @@ def _filtros_do_fio(email: str, conversation_id: str) -> dict[str, str]:
     conversa = casos.buscar_conversa()
     filtros = conversa.filtros(email, conversation_id)
     hoje = _hoje_data()
-    ementa = ""
+    frases = []
     for mensagem in conversa.executar(email, conversation_id)["mensagens"]:
         if mensagem.get("papel") != "user":
             continue
-        dito = tema_dito(str(mensagem.get("texto") or ""), hoje)
-        if dito and not _nome_de_classe(dito):
-            ementa = dito
+        texto = str(mensagem.get("texto") or "")
+        dito = tema_dito(texto, hoje)
+        if dito and _nome_de_classe(dito):
+            continue
+        frases.append(texto)
+    ementa = ementa_no_fio(frases, hoje)
     if ementa:
         filtros = {**filtros, "ementa": ementa}
     return filtros
@@ -313,7 +317,22 @@ def _leitura(pergunta: str, filtros: dict[str, str]) -> dict[str, str] | None:
     leitura = entender(pergunta, filtros, _hoje_data())
     if leitura is None:
         return None
-    return _classe_no_lugar_do_tema(leitura, filtros)
+    if leitura.get("excluir_classe"):
+        nome = _nome_de_classe(leitura["excluir_classe"])
+        if nome:
+            leitura["excluir_classe"] = nome
+            leitura["classe"] = ""
+        else:
+            termo = leitura.pop("excluir_classe")
+            base = leitura.get("ementa") or ""
+            if not base:
+                return None
+            leitura["ementa"] = f"{base} NÃO {termo}"
+            leitura["classe"] = ""
+    leitura = _classe_no_lugar_do_tema(leitura, filtros)
+    if leitura and leitura.get("classe"):
+        leitura.pop("excluir_classe", None)
+    return leitura
 
 
 def _classe_no_lugar_do_tema(leitura: dict[str, str], filtros: dict[str, str]) -> dict[str, str] | None:
@@ -337,28 +356,78 @@ def _classe_no_lugar_do_tema(leitura: dict[str, str], filtros: dict[str, str]) -
 
 
 def _buscar_leitura(leitura: dict[str, str], tribunal: str) -> str:
+    excluir = leitura.get("excluir_classe", "")
+    classe = "" if "excluir_classe" in leitura else leitura.get("classe", "")
+    pedido = SearchParams(
+        ementa=leitura.get("ementa", ""),
+        livre=leitura.get("livre", ""),
+        processo=leitura.get("processo", ""),
+        classe=classe,
+        inicio=leitura.get("inicio", ""),
+        fim=leitura.get("fim", ""),
+        tribunal=tribunal,
+    )
     try:
-        consulta = search(
-            SearchParams(
-                ementa=leitura.get("ementa", ""),
-                livre=leitura.get("livre", ""),
-                processo=leitura.get("processo", ""),
-                classe=leitura.get("classe", ""),
-                inicio=leitura.get("inicio", ""),
-                fim=leitura.get("fim", ""),
-                tribunal=tribunal,
-            )
-        )
+        consulta = _buscar_sem_classe(pedido, excluir) if excluir else search(pedido)
     except SearchError as exc:
         return str(exc)
     anotar_filtros(consulta.get("filtros") or {})
     return _resposta_lida(consulta, leitura)
 
 
+def _buscar_sem_classe(pedido: SearchParams, excluir: str) -> dict:
+    """O e-SAJ inclui uma classe. A amostra é que deixa a classe citada de fora."""
+    consulta: dict = {}
+    escolhidas: list[dict] = []
+    for pagina in (1, 2, 3):
+        consulta = search(
+            SearchParams(
+                ementa=pedido.ementa,
+                livre=pedido.livre,
+                processo=pedido.processo,
+                inicio=pedido.inicio,
+                fim=pedido.fim,
+                tribunal=pedido.tribunal,
+                pagina=pagina,
+            ),
+            teto=20,
+        )
+        for item in consulta.get("decisoes") or []:
+            if _classe_excluida(str(item.get("classe") or ""), excluir):
+                continue
+            escolhidas.append(item)
+            if len(escolhidas) == 5:
+                break
+        if len(escolhidas) == 5:
+            break
+        total = consulta.get("total")
+        if not isinstance(total, int) or pagina * 20 >= total or not consulta.get("decisoes"):
+            break
+    consulta = dict(consulta)
+    consulta["decisoes"] = escolhidas
+    filtros = {chave: valor for chave, valor in (consulta.get("filtros") or {}).items() if chave not in {"classe", "classe_nome"}}
+    filtros["excluir_classe"] = excluir
+    consulta["filtros"] = filtros
+    return consulta
+
+
+def _classe_excluida(achada: str, nome: str) -> bool:
+    encontrada = _sem_acento(achada)
+    fora = _sem_acento(nome)
+    return bool(encontrada) and (encontrada == fora or fora in encontrada)
+
+
+def _sem_acento(texto: str) -> str:
+    normal = unicodedata.normalize("NFKD", texto)
+    return "".join(char for char in normal if not unicodedata.combining(char)).casefold()
+
+
 def _resposta_lida(consulta: dict, leitura: dict[str, str]) -> str:
     frase = _frase_da_leitura(leitura)
     decisoes = list(consulta.get("decisoes") or [])
     if not decisoes:
+        if leitura.get("excluir_classe"):
+            return f"{frase} Nas páginas lidas, as decisões eram dessa classe.".strip()
         vazio = "A consulta não encontrou julgados com esses filtros."
         return f"{frase} {vazio}".strip()
     corpo = _texto_da_consulta(consulta)
@@ -380,6 +449,10 @@ def _frase_da_leitura(leitura: dict[str, str]) -> str:
         partes.append(f"a expressão é {leitura['livre']}")
     if leitura.get("classe"):
         partes.append(f"a classe é {leitura['classe']}")
+    if leitura.get("excluir_classe"):
+        partes.append(f"a amostra deixa de fora a classe {leitura['excluir_classe']}")
+    elif "excluir_classe" in leitura:
+        partes.append("sem filtro de classe")
     if leitura.get("processo"):
         partes.append(f"o processo é {leitura['processo']}")
     if leitura.get("inicio") and leitura.get("fim"):
@@ -401,6 +474,10 @@ def _recorte(filtros: dict[str, str], pergunta: str) -> str:
         "no formato DD/MM/AAAA, as duas datas. Um ano, como em 2024, substitui o período anterior: "
         "use 01/01 e 31/12 desse ano. Não mantenha o período antigo e não coloque o ano em ementa nem em livre. "
         "Se ela disser qual é o termo, a ementa passa a ser só esse termo. "
+        "A página volta a 1. Só use outra página se a pessoa pedir a próxima. "
+        "Ou e não na frase viram OU e NÃO na ementa. O e-SAJ aplica esses operadores. "
+        "Qualquer classe, menos uma classe, exceto uma classe ou sem uma classe deixa o campo classe vazio. "
+        "A classe citada depois de menos ou exceto não entra no campo classe. "
         "Se ela mudar o assunto, comece outra consulta.\n\n"
         f"{pergunta}"
     )
@@ -426,6 +503,62 @@ def _limpar_filtros(bruto: dict) -> dict[str, str]:
     if nome:
         limpo["classe"] = nome
     return limpo
+
+
+_OUTRA_PAGINA = re.compile(
+    r"\b(?:proxim[ao] pagin\w*|pagina\s*[123]|outra pagina|mais uma pagina)\b"
+)
+
+
+def _primeira_pagina(pergunta: str, consulta: dict) -> dict:
+    """Uma página vazia, ou uma página que a pessoa não pediu, volta para a primeira com decisão."""
+    filtros = consulta.get("filtros") if isinstance(consulta.get("filtros"), dict) else {}
+    try:
+        pagina = int(filtros.get("pagina") or 1)
+    except (TypeError, ValueError):
+        pagina = 1
+    if pagina <= 1:
+        return consulta
+    vazia = not consulta.get("decisoes")
+    total = consulta.get("total")
+    if _pediu_outra_pagina(pergunta) and not vazia:
+        return consulta
+    if not isinstance(total, int) or total <= 0:
+        return consulta
+    try:
+        nova = search(_params_da_primeira(filtros))
+    except SearchError:
+        return consulta
+    decisoes = list(nova.get("decisoes") or [])
+    return {
+        "decisoes": decisoes,
+        "total": nova.get("total") if isinstance(nova.get("total"), int) else total,
+        "mostradas": len(decisoes),
+        "filtros": nova.get("filtros") if isinstance(nova.get("filtros"), dict) else filtros,
+        "busca_ampla": bool(nova.get("busca_ampla")),
+    }
+
+
+def _pediu_outra_pagina(pergunta: str) -> bool:
+    trecho = pergunta.strip().split("\n\n")[-1]
+    return bool(_OUTRA_PAGINA.search(_sem_acento(trecho)))
+
+
+def _params_da_primeira(filtros: dict) -> SearchParams:
+    return SearchParams(
+        ementa=str(filtros.get("ementa") or ""),
+        livre=str(filtros.get("livre") or ""),
+        processo=str(filtros.get("processo") or ""),
+        classe=str(filtros.get("classe_nome") or filtros.get("classe") or ""),
+        assunto=str(filtros.get("assunto") or ""),
+        orgao_julgador=str(filtros.get("orgao_julgador") or ""),
+        comarca=str(filtros.get("comarca") or ""),
+        inicio=str(filtros.get("inicio") or ""),
+        fim=str(filtros.get("fim") or ""),
+        tipo=str(filtros.get("tipo") or "A"),
+        pagina=1,
+        tribunal=str(filtros.get("tribunal") or ""),
+    )
 
 
 def com_tribunal(pergunta: str, tribunal: str) -> str:
@@ -503,7 +636,8 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
             raise
         estourou = True
     anotar_filtros(_ultimos_filtros(tool_blocks, tool_json))
-    consulta = _ultima_consulta(tool_blocks, tool_json)
+    consulta = _primeira_pagina(pergunta, _ultima_consulta(tool_blocks, tool_json))
+    anotar_filtros(consulta.get("filtros") or {})
     if estourou and not consulta["decisoes"]:
         raise RuntimeError("maximum token")
     # Com decisões, a resposta sai da ferramenta. O texto do modelo não entra.
