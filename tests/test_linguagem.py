@@ -1,0 +1,177 @@
+"""A frase da pessoa vira período e termo, sem deixar o ano na ementa."""
+
+from datetime import date
+
+from tjsp_cjsg.dominio.entidade.linguagem import entender
+
+HOJE = date(2026, 10, 24)
+SEMANA = {"ementa": "embriaguez", "inicio": "20/10/2026", "fim": "24/10/2026", "classe": "Apelação Criminal"}
+
+
+def test_a_year_left_in_the_old_theme_is_removed():
+    leitura = entender("em 2024", {"ementa": "embriaguez 2024", "inicio": "20/10/2026", "fim": "24/10/2026"}, HOJE)
+
+    assert leitura["ementa"] == "embriaguez"
+    assert leitura["inicio"] == "01/01/2024"
+
+
+def test_a_year_replaces_the_previous_period_and_keeps_the_term():
+    leitura = entender("em 2024", SEMANA, HOJE)
+
+    assert leitura["ementa"] == "embriaguez"
+    assert leitura["inicio"] == "01/01/2024"
+    assert leitura["fim"] == "31/12/2024"
+    assert leitura["classe"] == "Apelação Criminal"
+    assert "2024" not in leitura["ementa"]
+
+
+def test_the_person_can_name_the_term_and_the_year_in_one_sentence():
+    frases = (
+        "o filtro de data seria 2024 e o termo seria embriaguez",
+        "nao, eu quero o termo embriaguez e a data de filtro é o ano de 2024",
+        "embriaguez 2024",
+    )
+
+    for frase in frases:
+        leitura = entender(frase, SEMANA, HOJE)
+        assert leitura["ementa"] == "embriaguez", frase
+        assert leitura["inicio"] == "01/01/2024", frase
+        assert leitura["fim"] == "31/12/2024", frase
+        assert leitura["classe"] == "", frase
+
+
+def test_the_theme_survives_later_dates_in_the_same_conversation():
+    from tjsp_cjsg.dominio.entidade.linguagem import ementa_no_fio
+
+    frases = ["danos morais essa semana", "em 2024"]
+    ementa = ementa_no_fio(frases, HOJE)
+    leitura = entender(
+        "primeiro de setembro de 2019",
+        {"ementa": ementa, "classe": "Apelação Cível"},
+        HOJE,
+    )
+
+    assert ementa == "danos morais"
+    assert leitura["ementa"] == "danos morais"
+    assert leitura["inicio"] == "01/09/2019"
+    assert leitura["fim"] == "01/09/2019"
+    assert leitura["classe"] == "Apelação Cível"
+
+
+def test_the_first_of_september_is_that_day_and_keeps_the_theme():
+    anterior = {"ementa": "danos morais", "classe": "Apelação Cível"}
+
+    leitura = entender("primeiro de setembro de 2019", anterior, HOJE)
+
+    assert leitura["ementa"] == "danos morais"
+    assert leitura["classe"] == "Apelação Cível"
+    assert leitura["inicio"] == "01/09/2019"
+    assert leitura["fim"] == "01/09/2019"
+    assert entender("1º de setembro de 2019", anterior, HOJE)["inicio"] == "01/09/2019"
+    assert entender("danos morais no dia 1 de setembro de 2019", anterior, HOJE)["ementa"] == "danos morais"
+
+
+def test_this_week_stays_out_of_the_theme():
+    leitura = entender("danos morais essa semana", {}, HOJE)
+
+    assert leitura["ementa"] == "danos morais"
+    assert leitura["inicio"] == "19/10/2026"
+    assert leitura["fim"] == "24/10/2026"
+
+
+def test_last_week_keeps_the_previous_term_and_class():
+    leitura = entender("da semana passada", {"ementa": "dano moral", "classe": "Apelação Cível"}, HOJE)
+
+    assert leitura["ementa"] == "dano moral"
+    assert leitura["classe"] == "Apelação Cível"
+    assert leitura["inicio"] == "12/10/2026"
+    assert leitura["fim"] == "18/10/2026"
+
+
+def test_a_current_year_ends_today():
+    leitura = entender("em 2026", SEMANA, HOJE)
+
+    assert leitura["inicio"] == "01/01/2026"
+    assert leitura["fim"] == "24/10/2026"
+
+
+def test_a_future_year_is_not_a_period():
+    assert entender("em 2030", SEMANA, HOJE) is None
+
+
+def test_a_question_without_a_period_stays_with_the_model():
+    assert entender("e o que diz sobre dano moral?", SEMANA, HOJE) is None
+    assert entender("horas extras", {}, HOJE) is None
+    assert entender("da semana passada", {}, HOJE) is None
+
+
+def test_asking_for_the_results_repeats_the_last_search():
+    leitura = entender("okay, quais foram os resultados?", SEMANA, HOJE)
+
+    assert leitura["ementa"] == "embriaguez"
+    assert leitura["inicio"] == "20/10/2026"
+    assert leitura["fim"] == "24/10/2026"
+
+
+def test_a_process_number_does_not_become_a_year():
+    numero = "1500179-98.2026.8.26.0404"
+    leitura = entender(numero, SEMANA, HOJE)
+
+    assert leitura["processo"] == numero
+    assert leitura["ementa"] == ""
+    assert leitura["inicio"] == ""
+
+
+def test_naming_only_the_term_keeps_the_period():
+    leitura = entender("o termo seria embriaguez", SEMANA, HOJE)
+
+    assert leitura["ementa"] == "embriaguez"
+    assert leitura["inicio"] == "20/10/2026"
+    assert leitura["fim"] == "24/10/2026"
+
+
+def test_relative_days_and_months():
+    assert entender("hoje", SEMANA, HOJE)["inicio"] == "24/10/2026"
+    assert entender("ontem", SEMANA, HOJE)["inicio"] == "23/10/2026"
+    assert entender("este mês", SEMANA, HOJE)["inicio"] == "01/10/2026"
+    assert entender("mês passado", SEMANA, HOJE)["fim"] == "30/09/2026"
+    assert entender("este ano", SEMANA, HOJE)["fim"] == "24/10/2026"
+    assert entender("ano passado", SEMANA, HOJE)["inicio"] == "01/01/2025"
+
+
+def test_a_written_interval_can_arrive_reversed():
+    leitura = entender("de 31/03/2024 a 01/01/2024", SEMANA, HOJE)
+
+    assert leitura["inicio"] == "01/01/2024"
+    assert leitura["fim"] == "31/03/2024"
+
+
+def test_a_span_of_years_and_the_second_semester():
+    anos = entender("de 2023 a 2024", SEMANA, HOJE)
+    semestre = entender("segundo semestre de 2024", SEMANA, HOJE)
+    meses = entender("de março a janeiro de 2024", SEMANA, HOJE)
+
+    assert anos["inicio"] == "01/01/2023"
+    assert anos["fim"] == "31/12/2024"
+    assert semestre["inicio"] == "01/07/2024"
+    assert meses["inicio"] == "01/01/2024"
+    assert meses["fim"] == "31/03/2024"
+
+
+def test_a_period_that_cannot_be_read_does_not_start_a_search():
+    assert entender("", SEMANA, HOJE) is None
+    assert entender("em 2024", {}, HOJE) is None
+    assert entender("de 32/01/2024 a 01/02/2024", SEMANA, HOJE) is None
+    assert entender("de 01/11/2026 a 30/11/2026", SEMANA, HOJE) is None
+    assert entender("segundo semestre de 2030", SEMANA, HOJE) is None
+    assert entender("de novembro a dezembro de 2030", SEMANA, HOJE) is None
+    assert entender("em janeiro de 1980", SEMANA, HOJE) is None
+
+
+def test_a_month_and_a_semester_are_periods():
+    janeiro = entender("em janeiro de 2024", SEMANA, HOJE)
+    semestre = entender("primeiro semestre de 2024", SEMANA, HOJE)
+
+    assert (janeiro["inicio"], janeiro["fim"]) == ("01/01/2024", "31/01/2024")
+    assert (semestre["inicio"], semestre["fim"]) == ("01/01/2024", "30/06/2024")
+    assert janeiro["ementa"] == "embriaguez"

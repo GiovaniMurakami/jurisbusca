@@ -336,6 +336,197 @@ def _conta(email: str) -> str:
     return token
 
 
+def test_a_later_day_keeps_the_theme_named_earlier_in_the_conversation(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        del pergunta, sessao, documento
+        anotar_filtros({"ementa": "primeiro", "inicio": "01/09/2019", "fim": "30/09/2019"})
+        return "termo errado"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {
+            "total": 2,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa, "inicio": params.inicio, "fim": params.fim},
+            "decisoes": [
+                {
+                    "processo": "1003300-52.2025.8.26.0009",
+                    "classe": "Apelação Cível",
+                    "orgao_julgador": "27ª Câmara de Direito Privado",
+                    "data_julgamento": "01/09/2019",
+                    "ementa": "DANO MORAL. Indenização.",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=9",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.fio@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "danos morais"},
+        cookie=token,
+    )
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "primeiro de setembro de 2019"},
+        cookie=token,
+    )
+
+    assert buscas[0].ementa == "danos morais"
+    assert buscas[0].inicio == "01/09/2019"
+    assert buscas[0].fim == "01/09/2019"
+    texto = json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert "danos morais" in texto
+    assert "DANO MORAL" in texto
+
+
+def test_a_named_year_is_searched_without_asking_the_model(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    chamadas = []
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        del sessao, documento
+        chamadas.append(pergunta)
+        anotar_filtros({"ementa": "embriaguez", "inicio": "20/10/2026", "fim": "24/10/2026"})
+        return "achei na semana"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {
+            "total": 12,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa, "inicio": params.inicio, "fim": params.fim},
+            "decisoes": [
+                {
+                    "processo": "1500079-71.2025.8.26.0116",
+                    "classe": "Apelação Criminal",
+                    "orgao_julgador": "4ª Câmara de Direito Criminal",
+                    "data_julgamento": "23/10/2024",
+                    "ementa": "EMBRIAGUEZ AO VOLANTE.",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=116",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "embriaguez"},
+        cookie=token,
+    )
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "nao, eu quero o termo embriaguez e a data de filtro é o ano de 2024"},
+        cookie=token,
+    )
+
+    assert len(chamadas) == 1
+    assert buscas[0].ementa == "embriaguez"
+    assert buscas[0].inicio == "01/01/2024"
+    assert buscas[0].fim == "31/12/2024"
+    texto = json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert "01/01/2024" in texto
+    assert "31/12/2024" in texto
+    assert "20/10/2026" not in texto
+    assert "EMBRIAGUEZ AO VOLANTE." in texto
+    assert "embriaguez 2024" not in texto
+
+
+def test_a_class_in_the_sentence_keeps_the_term_and_uses_the_year(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        del pergunta, sessao, documento
+        anotar_filtros({"ementa": "embriaguez"})
+        return "achei"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {"total": 0, "busca_ampla": False, "filtros": {}, "decisoes": []}
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("lia.classe@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "embriaguez"},
+        cookie=token,
+    )
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "apelação criminal em 2024"},
+        cookie=token,
+    )
+
+    assert buscas[0].ementa == "embriaguez"
+    assert buscas[0].classe == "Apelação Criminal"
+    assert buscas[0].inicio == "01/01/2024"
+    texto = json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert "não encontrou julgados" in texto
+    assert "Próximos passos" not in texto
+
+
+def test_a_class_without_a_previous_term_still_reaches_the_model(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    chamadas = []
+    monkeypatch.setattr(
+        "tjsp_cjsg.chat.perguntar",
+        lambda pergunta, sessao, documento="": chamadas.append(pergunta) or "segue com o modelo",
+    )
+    token = _conta("teo.classe@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "apelação criminal em 2024"},
+        cookie=token,
+    )
+
+    assert len(chamadas) == 1
+    assert "segue com o modelo" in json.loads(sent["body"])["mensagens"][-1]["texto"]
+
+
+def test_a_court_without_a_reader_explains_the_limit_when_the_year_is_clear(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    chamadas = []
+    monkeypatch.setattr(
+        "tjsp_cjsg.chat.perguntar",
+        lambda pergunta, sessao, documento="": chamadas.append(pergunta) or "nao devia",
+    )
+    token = _conta("ruy@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "dano moral em 2024", "tribunal": "TJRJ"},
+        cookie=token,
+    )
+
+    assert sent["statusCode"] == 200
+    assert chamadas == []
+    assert "fora da leitura automática" in json.loads(sent["body"])["mensagens"][-1]["texto"]
+
+
 def test_cookie_header_is_httponly():
     header = cookie_header("segredo", secure=True)
 

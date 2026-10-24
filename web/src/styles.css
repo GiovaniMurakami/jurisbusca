@@ -135,6 +135,8 @@ aside {
 
 .lado-topo button { width: 100%; }
 
+.lado-topo button.confirmada { background: #248a3d; }
+
 .lado-topo .pilulas {
   position: relative;
   display: grid;
@@ -325,6 +327,20 @@ button.texto .esqueleto-no-botao,
 
 .item-acoes > button .icone-svg { color: #6e6e73; }
 
+.item-acoes > button.feito:disabled { opacity: 1; }
+
+.item-acoes > button.feito,
+.item-acoes > button.feito .icone-svg { color: #248a3d; }
+
+.lista-status {
+  margin: 12px 0 0;
+  color: #1d1d1f;
+  font-size: 13px;
+  font-weight: 590;
+}
+
+.item .item-aviso { color: #248a3d; font-weight: 590; }
+
 .item .apagar {
   position: relative;
   align-self: start;
@@ -481,10 +497,42 @@ button.texto .esqueleto-no-botao,
 }
 
 .painel-acoes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 8px;
   margin-top: 8px;
+}
+
+.painel-acoes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  font-weight: 590;
+}
+
+.painel-acoes .acao {
+  background: #007aff;
+  color: #fff;
+}
+
+.painel-acoes .secundario {
+  background: rgba(0, 0, 0, 0.06);
+  color: #1d1d1f;
+}
+
+.painel-acoes .perigo {
+  background: rgba(255, 59, 48, 0.1);
+  color: #ff3b30;
+}
+
+.painel-acoes .perigo.confirma {
+  background: #ff3b30;
+  color: #fff;
 }
 
 .conversa {
@@ -1283,6 +1331,12 @@ button.menu { display: none; }
   .item-acoes > button:not(.apagar),
   .item-acoes > button:not(.apagar) .icone-svg { color: #98989d; }
 
+  .item-acoes > button.feito,
+  .item-acoes > button.feito .icone-svg,
+  .item .item-aviso { color: #30d158; }
+
+  .lista-status { color: #f5f5f7; }
+
   .assinatura { color: #f5f5f7; }
 
   .selo > rect:first-child { fill: #f5f5f7; }
@@ -1307,6 +1361,13 @@ button.menu { display: none; }
   .amostra, .passos li, .grade article, .plano, .painel-cartao { background: #2c2c2e; }
 
   .painel-cartao { color: #f5f5f7; }
+
+  .painel-acoes .secundario {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f5f5f7;
+  }
+
+  .painel-acoes .perigo { color: #ff453a; }
 
   .plano .preco span { color: #98989d; }
 

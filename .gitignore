@@ -13,3 +13,4 @@ web/dist/
 .env.*
 amplify_outputs.json
 .amplify/
+.coverage

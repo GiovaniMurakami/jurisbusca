@@ -119,6 +119,7 @@ const TRACOS: Record<string, ReactNode> = {
       <path d="M7 10v9h10v-9" />
     </>
   ),
+  check: <path d="M5 12.5 9.5 17 19 7" />,
 };
 
 export function Icon({ nome }: { nome: keyof typeof TRACOS }) {

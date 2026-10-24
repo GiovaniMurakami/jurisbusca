@@ -70,6 +70,12 @@ export function App() {
   const sair = useCallback(() => {
     setEmail("");
     setEstado("fora");
+    go("/");
+  }, [go]);
+
+  const exigirEntrada = useCallback(() => {
+    setEmail("");
+    setEstado("fora");
     go("/entrar");
   }, [go]);
 
@@ -116,5 +122,5 @@ export function App() {
   if (estado === "fora") {
     return <Login onEnter={entrar} onHome={() => go("/")} />;
   }
-  return <Workspace email={email} onLeave={sair} onUnauthorized={sair} />;
+  return <Workspace email={email} onLeave={sair} onUnauthorized={exigirEntrada} />;
 }

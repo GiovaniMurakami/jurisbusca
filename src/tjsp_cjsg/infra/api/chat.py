@@ -13,6 +13,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from tjsp_cjsg.composicao import casos
+from tjsp_cjsg.dominio.entidade.linguagem import entender, tema_dito
 from tjsp_cjsg.dominio.entidade.ferramenta import instrucao_da_corte
 from tjsp_cjsg.helpers.seguranca import (
     MAX_CORPO,
@@ -26,7 +27,9 @@ from tjsp_cjsg.helpers.seguranca import (
 )
 from tjsp_cjsg.dominio.entidade.corte import codigo_tribunal, tribunais_aceitos
 from tjsp_cjsg.casos_de_uso.conta.cookie import clear_cookie, cookie_header, read_cookie
-from tjsp_cjsg.dominio.erros import AuthError
+from tjsp_cjsg.dominio.erros import AuthError, SearchError
+from tjsp_cjsg.infra.busca.classes import resolve_classe
+from tjsp_cjsg.infra.busca.pesquisa import SearchParams, search
 
 _MAX_PERGUNTA = 2000
 _MAX_DOCUMENTO = 12000
@@ -184,9 +187,23 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
         raise ValueError("Escreva a pergunta ou envie um arquivo com texto.")
     casos.exigir_mensagem().executar(email)
     sessao = casos.sessao_do_agente().executar(email, conversation_id)
-    filtros = casos.buscar_conversa().filtros(email, conversation_id)
+    filtros = _filtros_do_fio(email, conversation_id)
+    leitura = None if documento else _leitura(pergunta, filtros)
     pedido = _recorte(filtros, pergunta)
     _consulta.set({})
+    if leitura is not None:
+        resposta = _buscar_leitura(leitura, tribunal)
+        saved = casos.registrar_troca().executar(
+            email,
+            conversation_id,
+            pergunta,
+            resposta,
+            anexo=bool(documento),
+            tribunal=tribunal,
+            filtros=_consulta.get(),
+        )
+        casos.registrar_mensagem().executar(email)
+        return _http(200, saved)
     try:
         resposta = _perguntar(com_tribunal(pedido, tribunal), sessao, documento)
     except Exception as exc:
@@ -261,7 +278,116 @@ def tribunal_informado(value: object) -> str:
 
 
 def _hoje() -> str:
-    return datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y")
+    return _hoje_data().strftime("%d/%m/%Y")
+
+
+def _hoje_data():
+    return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+
+
+def _filtros_do_fio(email: str, conversation_id: str) -> dict[str, str]:
+    conversa = casos.buscar_conversa()
+    filtros = conversa.filtros(email, conversation_id)
+    hoje = _hoje_data()
+    ementa = ""
+    for mensagem in conversa.executar(email, conversation_id)["mensagens"]:
+        if mensagem.get("papel") != "user":
+            continue
+        dito = tema_dito(str(mensagem.get("texto") or ""), hoje)
+        if dito and not _nome_de_classe(dito):
+            ementa = dito
+    if ementa:
+        filtros = {**filtros, "ementa": ementa}
+    return filtros
+
+
+def _nome_de_classe(texto: str) -> str:
+    try:
+        _codigo, nome = resolve_classe(texto)
+    except SearchError:
+        return ""
+    return nome
+
+
+def _leitura(pergunta: str, filtros: dict[str, str]) -> dict[str, str] | None:
+    leitura = entender(pergunta, filtros, _hoje_data())
+    if leitura is None:
+        return None
+    return _classe_no_lugar_do_tema(leitura, filtros)
+
+
+def _classe_no_lugar_do_tema(leitura: dict[str, str], filtros: dict[str, str]) -> dict[str, str] | None:
+    tema = leitura.get("tema") or ""
+    if not tema or tema != leitura.get("ementa"):
+        leitura.pop("tema", None)
+        return leitura
+    try:
+        _codigo, nome = resolve_classe(tema)
+    except SearchError:
+        leitura.pop("tema", None)
+        return leitura
+    if not any((filtros.get("ementa"), filtros.get("livre"), filtros.get("processo"))):
+        return None
+    leitura["classe"] = nome
+    leitura["ementa"] = filtros.get("ementa", "")
+    leitura["livre"] = filtros.get("livre", "")
+    leitura["processo"] = filtros.get("processo", "")
+    leitura.pop("tema", None)
+    return leitura
+
+
+def _buscar_leitura(leitura: dict[str, str], tribunal: str) -> str:
+    try:
+        consulta = search(
+            SearchParams(
+                ementa=leitura.get("ementa", ""),
+                livre=leitura.get("livre", ""),
+                processo=leitura.get("processo", ""),
+                classe=leitura.get("classe", ""),
+                inicio=leitura.get("inicio", ""),
+                fim=leitura.get("fim", ""),
+                tribunal=tribunal,
+            )
+        )
+    except SearchError as exc:
+        return str(exc)
+    anotar_filtros(consulta.get("filtros") or {})
+    return _resposta_lida(consulta, leitura)
+
+
+def _resposta_lida(consulta: dict, leitura: dict[str, str]) -> str:
+    frase = _frase_da_leitura(leitura)
+    decisoes = list(consulta.get("decisoes") or [])
+    if not decisoes:
+        vazio = "A consulta não encontrou julgados com esses filtros."
+        return f"{frase} {vazio}".strip()
+    corpo = _texto_da_consulta(consulta)
+    texto = f"{frase}\n\n{corpo}" if frase else corpo
+    return incluir_ementas(
+        texto,
+        decisoes,
+        total=consulta.get("total") if isinstance(consulta.get("total"), int) else None,
+        ampla=bool(consulta.get("busca_ampla")),
+        filtros=consulta.get("filtros") or {},
+    )
+
+
+def _frase_da_leitura(leitura: dict[str, str]) -> str:
+    partes: list[str] = []
+    if leitura.get("ementa"):
+        partes.append(f"o termo é {leitura['ementa']}")
+    if leitura.get("livre"):
+        partes.append(f"a expressão é {leitura['livre']}")
+    if leitura.get("classe"):
+        partes.append(f"a classe é {leitura['classe']}")
+    if leitura.get("processo"):
+        partes.append(f"o processo é {leitura['processo']}")
+    if leitura.get("inicio") and leitura.get("fim"):
+        partes.append(f"o julgamento vai de {leitura['inicio']} a {leitura['fim']}")
+    if not partes:
+        return ""
+    frase = " e ".join(partes)
+    return f"{frase[0].upper()}{frase[1:]}."
 
 
 def _recorte(filtros: dict[str, str], pergunta: str) -> str:
@@ -271,8 +397,10 @@ def _recorte(filtros: dict[str, str], pergunta: str) -> str:
     campos = "; ".join(f"{chave}={valor}" for chave, valor in filtros.items())
     return (
         f"{hoje} A pessoa continua a mesma consulta. Repita estes filtros e mude só o recorte: {campos}. "
-        "Semana passada, mês passado, ontem, hoje e um intervalo de datas vão em inicio e fim, "
-        "no formato DD/MM/AAAA, as duas datas. Não coloque o período em ementa nem em livre. "
+        "Semana passada, mês passado, ontem, hoje, um ano e um intervalo de datas vão em inicio e fim, "
+        "no formato DD/MM/AAAA, as duas datas. Um ano, como em 2024, substitui o período anterior: "
+        "use 01/01 e 31/12 desse ano. Não mantenha o período antigo e não coloque o ano em ementa nem em livre. "
+        "Se ela disser qual é o termo, a ementa passa a ser só esse termo. "
         "Se ela mudar o assunto, comece outra consulta.\n\n"
         f"{pergunta}"
     )
