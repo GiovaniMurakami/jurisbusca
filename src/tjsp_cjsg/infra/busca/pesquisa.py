@@ -163,13 +163,16 @@ def search(
     http = client or EsajClient()
     base = tribunal.base
     posted = http.post_form(f"{base}/resultadoCompleta.do", _form(params, classe_codigo))
-    sleeper(1)
-    warmup = http.get(_page_url(base, params.tipo, 2))
-    if params.pagina == 2:
-        page_html = warmup
+    if params.pagina == 1:
+        page_html = http.get(_page_url(base, params.tipo, 1))
     else:
         sleeper(1)
-        page_html = http.get(_page_url(base, params.tipo, params.pagina))
+        warmup = http.get(_page_url(base, params.tipo, 2))
+        if params.pagina == 2:
+            page_html = warmup
+        else:
+            sleeper(1)
+            page_html = http.get(_page_url(base, params.tipo, params.pagina))
     if _looks_blocked(page_html) and not _looks_blocked(posted):
         page_html = posted
     elif "fundocinza1" not in page_html and "fundocinza1" in posted:
@@ -220,16 +223,29 @@ def build_response(
             "três palavras do tema, sem a frase inteira."
         )
     elif omitted:
-        payload["aviso"] = (
+        aviso = (
             f"A página tinha {len(page.decisoes)} decisões. {omitted} não repetem "
             "os termos da busca na ementa e foram omitidas. Cite somente as que ficaram."
         )
+        if page.total is not None:
+            aviso = (
+                f"O campo total vale {page.total}. Diga esse número como a quantidade encontrada. "
+                f"Não diga que a consulta encontrou {len(shown)}. "
+                + aviso
+            )
+        payload["aviso"] = aviso
     elif broad:
         payload["aviso"] = (
-            "A consulta encontrou mais de 40 julgados. Cite no máximo estas "
+            f"O campo total vale {page.total}. Diga esse número como a quantidade encontrada. "
+            f"Não diga que a consulta encontrou {len(shown)}. "
+            "As decisões desta resposta são uma amostra. "
+            "Cite no máximo estas "
             f"{len(shown)} decisões, com processo, classe, órgão, data e o link. "
-            "Não transcreva a ementa: a função cola o texto inteiro. "
-            "Depois peça um período, uma classe ou uma expressão menor. "
+            "Não escreva a ementa nem um resumo: a função cola o texto inteiro, "
+            "logo depois da linha do processo. "
+            "Continue a conversa. Escreva: Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema. "
+            "Depois, o título Próximos passos e as linhas 1. Período, 2. Classe, "
+            "3. Comarca e 4. Expressão mais específica, cada uma na própria linha. "
             "Se a pessoa responder com um desses recortes, repita a ementa, "
             "a classe e os demais campos de filtros e acrescente só o recorte. "
             "Um período, como semana passada, vai em inicio e fim, não na ementa. "

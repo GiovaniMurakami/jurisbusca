@@ -7,6 +7,7 @@ import { extractFile } from "./extract";
 import { Icon } from "./icons";
 import { tocar } from "./sounds";
 import { useDitado } from "./speech";
+import { Esqueleto, EsqueletoFio, EsqueletoLista, EsqueletoPainel, EsqueletoResposta } from "./Skeleton";
 import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTribunal } from "./tribunais";
 
 const SEGURAR_EXCLUSAO = 900;
@@ -32,6 +33,8 @@ export function Workspace({
   const [extraindo, setExtraindo] = useState(false);
   const [menu, setMenu] = useState(false);
   const [carregando, setCarregando] = useState(true);
+  const [abrindo, setAbrindo] = useState(false);
+  const [assinando, setAssinando] = useState(false);
   const [segurando, setSegurando] = useState("");
   const [progresso, setProgresso] = useState(0);
   const [pendente, setPendente] = useState<Mensagem | null>(null);
@@ -128,10 +131,13 @@ export function Workspace({
     setMenu(false);
     setPendente(null);
     setDestaque("");
+    setAbrindo(true);
     try {
       setAberta(await api<ConversaAberta>(`/conversations/${id}`));
     } catch (error) {
       fail(error, onUnauthorized, setErro);
+    } finally {
+      setAbrindo(false);
     }
   }
 
@@ -345,10 +351,7 @@ export function Workspace({
         </div>
         <ul className="lista">
           {carregando ? (
-            <li className="lista-espera" role="status">
-              <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
-              Carregando conversas
-            </li>
+            <EsqueletoLista />
           ) : conversas.length === 0 ? (
             <li className="lista-espera">{arquivadas ? "Nenhuma conversa arquivada." : "Nenhuma conversa ainda."}</li>
           ) : (
@@ -433,7 +436,15 @@ export function Workspace({
             <Icon nome="pessoa" />
             <span>
               <strong>{email}</strong>
-              <small>{assinatura ? `Plano ${assinatura.nome}` : "Sem plano"}</small>
+              <small>
+                {assinatura === undefined ? (
+                  <Esqueleto className="esqueleto-linha curta" />
+                ) : assinatura ? (
+                  `Plano ${assinatura.nome}`
+                ) : (
+                  "Sem plano"
+                )}
+              </small>
             </span>
           </button>
           <button type="button" className="texto" onClick={sair}>
@@ -455,7 +466,8 @@ export function Workspace({
             setAvisoRenovacao("");
             setErroRenovacao("");
           }}
-          onAssinar={() => assinar(setErro)}
+          assinando={assinando}
+          onAssinar={() => assinarPlano(setErro, setAssinando)}
           onRenovar={async (manter) => {
             if (renovandoRef.current) {
               return;
@@ -492,7 +504,16 @@ export function Workspace({
             <Icon nome="menu" />
             <span>Conversas</span>
           </button>
-          <h1>{aberta?.titulo || "Assessor"}</h1>
+          <h1>
+            {abrindo ? (
+              <>
+                <span className="sr">Carregando a conversa</span>
+                <Esqueleto className="esqueleto-titulo" />
+              </>
+            ) : (
+              aberta?.titulo || "Assessor"
+            )}
+          </h1>
           <div className="barra-acoes">
             <label className="tribunal">
               <span className="sr">Tribunal</span>
@@ -516,7 +537,9 @@ export function Workspace({
           </div>
         </header>
         <div className="fio">
-          {mensagens.length ? (
+          {abrindo ? (
+            <EsqueletoFio rotulo="Carregando a conversa" />
+          ) : mensagens.length ? (
             mensagens.map((mensagem, index) => {
               const id = mensagem.quando === "agora" ? "pendente" : chave(index);
               const chega = id === destaque ? " chega" : "";
@@ -544,23 +567,21 @@ export function Workspace({
               <p>Escolha o tribunal e escreva, dite ou anexe uma petição. A sua mensagem fica à direita e a resposta chega à esquerda.</p>
             </div>
           )}
-          {enviando ? (
-            <div className="fala">
-              <Retrato />
-              <p className="espera" role="status">
-                <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
-                Consultando o tribunal
-              </p>
-            </div>
-          ) : null}
+          {enviando ? <EsqueletoResposta /> : null}
           <div ref={fimRef} />
         </div>
         <form className="compositor" onSubmit={enviar}>
-          {assinatura === null ? (
+          {assinatura === undefined ? (
+            <div className="aviso-plano" role="status">
+              <span className="sr">Carregando o plano</span>
+              <Esqueleto className="esqueleto-linha" />
+              <Esqueleto className="esqueleto-botao" />
+            </div>
+          ) : assinatura === null ? (
             <div className="aviso-plano">
               <p>O plano Teste custa R$ 1 por mês e libera mensagens ilimitadas.</p>
-              <button type="button" className="acao" onClick={() => assinar(setErro)}>
-                Assinar
+              <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={() => assinarPlano(setErro, setAssinando)}>
+                {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
               </button>
             </div>
           ) : null}
@@ -601,7 +622,14 @@ export function Workspace({
               </button>
               <label className="anexo" htmlFor="arquivo">
                 <Icon nome="clipe" />
-                {extraindo ? "Lendo…" : arquivo || "Anexar"}
+                {extraindo ? (
+                  <>
+                    <span className="sr">Lendo o arquivo</span>
+                    <Esqueleto className="esqueleto-linha curta" />
+                  </>
+                ) : (
+                  arquivo || "Anexar"
+                )}
               </label>
               <input
                 ref={arquivoRef}
@@ -611,9 +639,18 @@ export function Workspace({
                 onChange={onFile}
               />
             </div>
-            <button type="submit" disabled={ocupado || !podeEnviar}>
-              <Icon nome="enviar" />
-              {enviando ? "Enviando" : "Enviar"}
+            <button type="submit" disabled={ocupado || !podeEnviar} aria-busy={enviando}>
+              {enviando ? (
+                <>
+                  <span className="sr">Enviando</span>
+                  <Esqueleto className="esqueleto-no-botao" />
+                </>
+              ) : (
+                <>
+                  <Icon nome="enviar" />
+                  Enviar
+                </>
+              )}
             </button>
           </div>
         </form>
@@ -628,6 +665,7 @@ function PainelPlano({
   renovando,
   aviso,
   falha,
+  assinando,
   onFechar,
   onAssinar,
   onRenovar,
@@ -637,6 +675,7 @@ function PainelPlano({
   renovando: "" | "manter" | "cancelar";
   aviso: string;
   falha: string;
+  assinando: boolean;
   onFechar: () => void;
   onAssinar: () => void;
   onRenovar: (manter: boolean) => void;
@@ -653,8 +692,21 @@ function PainelPlano({
         onClick={(event) => event.stopPropagation()}
       >
         <p className="olho">Seu plano</p>
-        <h2 id="plano-titulo">{assinatura ? assinatura.nome : "Sem plano"}</h2>
-        {assinatura ? (
+        <h2 id="plano-titulo">
+          {assinatura === undefined ? (
+            <>
+              <span className="sr">Carregando o plano</span>
+              <Esqueleto className="esqueleto-titulo" />
+            </>
+          ) : assinatura ? (
+            assinatura.nome
+          ) : (
+            "Sem plano"
+          )}
+        </h2>
+        {assinatura === undefined ? (
+          <EsqueletoPainel />
+        ) : assinatura ? (
           <>
             {assinatura.gerenciavel === false ? (
               <p>{assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`} O plano segue até {ate}.</p>
@@ -664,17 +716,22 @@ function PainelPlano({
                 <p>{assinatura.renova ? `A renovação é em ${ate}.` : `A renovação está cancelada. O plano segue até ${ate}.`}</p>
               </>
             )}
-            {andamento ? <p className="painel-status" role="status">{andamento}</p> : null}
+            {andamento ? (
+              <p className="painel-status" role="status">
+                <span className="sr">{andamento}</span>
+                <Esqueleto className="esqueleto-linha media" />
+              </p>
+            ) : null}
             {falha ? <p className="erro" role="alert">{falha}</p> : null}
             {!andamento && !falha && aviso ? <p className="painel-status" role="status">{aviso}</p> : null}
             <div className="painel-acoes">
               {assinatura.gerenciavel === false ? null : assinatura.renova ? (
-                <button type="button" className={confirmar ? "acao" : "texto"} disabled={renovando !== ""} onClick={() => onRenovar(false)}>
-                  {renovando === "cancelar" ? "Cancelando…" : confirmar ? "Confirmar cancelamento" : "Cancelar renovação"}
+                <button type="button" className={confirmar ? "acao" : "texto"} disabled={renovando !== ""} aria-busy={renovando === "cancelar"} onClick={() => onRenovar(false)}>
+                  {renovando === "cancelar" ? <Esqueleto className="esqueleto-no-botao" /> : confirmar ? "Confirmar cancelamento" : "Cancelar renovação"}
                 </button>
               ) : (
-                <button type="button" className="acao" disabled={renovando !== ""} onClick={() => onRenovar(true)}>
-                  {renovando === "manter" ? "Mantendo…" : "Manter renovação"}
+                <button type="button" className="acao" disabled={renovando !== ""} aria-busy={renovando === "manter"} onClick={() => onRenovar(true)}>
+                  {renovando === "manter" ? <Esqueleto className="esqueleto-no-botao" /> : "Manter renovação"}
                 </button>
               )}
               <button type="button" className="texto" disabled={renovando !== ""} onClick={onFechar}>Fechar</button>
@@ -684,7 +741,9 @@ function PainelPlano({
           <>
             <p>O plano Teste custa R$ 1 por mês e libera mensagens ilimitadas.</p>
             <div className="painel-acoes">
-              <button type="button" className="acao" onClick={onAssinar}>Assinar</button>
+              <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={onAssinar}>
+                {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
+              </button>
               <button type="button" className="texto" onClick={onFechar}>Fechar</button>
             </div>
           </>
@@ -702,11 +761,14 @@ function dataPorExtenso(iso: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(data);
 }
 
-function assinar(setErro: (value: string) => void) {
+function assinarPlano(setErro: (value: string) => void, setAssinando: (value: boolean) => void) {
   setErro("");
-  abrirCheckout().catch((error) => {
-    setErro(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
-  });
+  setAssinando(true);
+  abrirCheckout()
+    .catch((error) => {
+      setErro(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
+    })
+    .finally(() => setAssinando(false));
 }
 
 function chave(index: number) {

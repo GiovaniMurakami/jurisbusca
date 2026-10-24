@@ -1,5 +1,5 @@
 import { Fragment, ReactNode } from "react";
-import { ehCampo, prepararResposta, urlDeCampo } from "./formatAnswer";
+import { ehCampo, ehFechamento, prepararResposta, urlDeCampo } from "./formatAnswer";
 import { Icon } from "./icons";
 
 const INLINE =
@@ -107,7 +107,14 @@ export function Answer({ text }: { text: string }) {
       const processo = /^(?:\d{1,2}\.\s*)?(?:n[úu]mero do processo|processo)\s*:/i.test(line.replace(/\*\*/g, ""));
       blocks.push(
         <p className={processo ? "campo processo" : "campo"} key={blocks.length}>
-          {url ? <DecisionLink href={url} /> : inline(line)}
+          {url ? (
+            <>
+              Link:
+              <DecisionLink href={url} />
+            </>
+          ) : (
+            inline(line)
+          )}
         </p>,
       );
       index += 1;
@@ -209,7 +216,7 @@ function Ementa({ texto }: { texto: string }) {
 }
 
 function segueEmenta(line: string): boolean {
-  if (!line || line.startsWith("Ementa:") || ehCampo(line)) {
+  if (!line || line.startsWith("Ementa:") || ehCampo(line) || ehFechamento(line)) {
     return false;
   }
   if (/^#{1,3}\s+/.test(line) || /^[-*]\s+/.test(line)) {

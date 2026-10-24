@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { api } from "./api";
 import { Wordmark } from "./brand";
 import { Icon } from "./icons";
+import { Esqueleto } from "./Skeleton";
 
 export function Login({
   onEnter,
@@ -59,9 +60,18 @@ export function Login({
           required
         />
         {erro ? <p className="erro">{erro}</p> : null}
-        <button type="submit" disabled={enviando}>
-          <Icon nome={criar ? "mais" : "entrada"} />
-          {enviando ? "Aguarde…" : criar ? "Criar conta" : "Entrar"}
+        <button type="submit" disabled={enviando} aria-busy={enviando}>
+          {enviando ? (
+            <>
+              <span className="sr">Aguarde</span>
+              <Esqueleto className="esqueleto-no-botao" />
+            </>
+          ) : (
+            <>
+              <Icon nome={criar ? "mais" : "entrada"} />
+              {criar ? "Criar conta" : "Entrar"}
+            </>
+          )}
         </button>
         <button
           type="button"

@@ -12,3 +12,7 @@ aws = ["boto3>=1.35"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+addopts = "-m 'not e2e'"
+markers = [
+    "e2e: consulta a função de chat de homologação e não entra no pytest da suíte",
+]
