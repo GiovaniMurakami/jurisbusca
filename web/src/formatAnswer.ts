@@ -1,19 +1,28 @@
 const CNJ = /\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}/;
 
+const ROTULO =
+  /(?:n[úu]mero do processo|processo|classe|órgão julgador|orgao julgador|data do julgamento|data de registro|relator(?:\s*\(a\))?|link)\s*:/gi;
+
 const CAMPO =
-  /^(?:n[úu]mero do processo|processo|classe|órgão julgador|orgao julgador|data do julgamento|data de registro|relator(?:\s*\(a\))?|link)\s*:/i;
+  /^(?:(?:\d{1,2}\.\s*)?(?:n[úu]mero do processo|processo)|classe|órgão julgador|orgao julgador|data do julgamento|data de registro|relator(?:\s*\(a\))?|link)\s*:/i;
 
 const PROCESSO = /^(?:\d{1,2}\.\s*)?(?:n[úu]mero do processo|processo)\s*:/i;
 
+// "do " impede cortar "Número do Processo" no espaço antes de Processo.
 const QUEBRA_CAMPO =
-  /(?<![;:.?])[ \t]+(?=(?:\*\*)?(?:N[úu]mero do [Pp]rocesso|Processo|Classe|Órgão [Jj]ulgador|Orgao [Jj]ulgador|Data do [Jj]ulgamento|Data de [Rr]egistro|Relator(?:\s*\(a\))?|Link)(?:\*\*)?\s*:)/g;
+  /(?<!do)(?<![;:.?])[ \t]+(?=(?:\*\*)?(?:N[úu]mero do [Pp]rocesso|Processo|Classe|Órgão [Jj]ulgador|Orgao [Jj]ulgador|Data do [Jj]ulgamento|Data de [Rr]egistro|Relator(?:\s*\(a\))?|Link)(?:\*\*)?\s*:)/g;
 
 export function semMarcacao(linha: string): string {
   return linha.replace(/\*\*/g, "").trim();
 }
 
 export function ehCampo(linha: string): boolean {
-  return CAMPO.test(semMarcacao(linha));
+  const limpa = semMarcacao(linha);
+  if (!CAMPO.test(limpa)) {
+    return false;
+  }
+  // A citação no fim da ementa junta vários rótulos na mesma linha.
+  return rotulos(limpa) === 1;
 }
 
 export function urlDeCampo(linha: string): string | null {
@@ -25,7 +34,7 @@ export function urlDeCampo(linha: string): string | null {
 }
 
 export function prepararResposta(texto: string): string {
-  const linhas = quebrarCampos(texto);
+  const linhas = colarCitacao(quebrarCampos(limparMarcacao(texto)));
   const processos = linhas.flatMap((linha, indice) => {
     const numero = numeroDeProcesso(linha);
     return numero ? [{ indice, numero }] : [];
@@ -94,26 +103,147 @@ export function prepararResposta(texto: string): string {
       if (escolhidas.has(corpo) || [...escolhidas].some((inteira) => trecho(corpo, inteira))) {
         return;
       }
-      if ([...faixa.values()].some((intervalo) => indice > intervalo.inicio && indice < intervalo.fim)) {
-        return;
-      }
       saida.push(`Ementa: ${corpo}`);
       return;
     }
     saida.push(linha);
   });
-  return limpar(saida);
+  return limpar(numerarProcessos(recolherSoltos(saida)));
+}
+
+function colarCitacao(linhas: string[]): string[] {
+  const saida: string[] = [];
+  for (const linha of linhas) {
+    const limpa = semMarcacao(linha).replace(/\s+/g, " ").trim();
+    const indice = ultimoPreenchido(saida);
+    const anterior = indice < 0 ? "" : saida[indice];
+    const anteriorLimpa = semMarcacao(anterior).replace(/\s+/g, " ").trim();
+    const continuaNumero = /n[úu]mero do$/i.test(anteriorLimpa) && /^processo\s*:/i.test(limpa);
+    const repeteCitacao = ehCitacao(limpa) && anteriorLimpa.length > 0 && !ehCampo(anterior) && !ehFechamento(anteriorLimpa);
+    if (indice >= 0 && (continuaNumero || repeteCitacao)) {
+      const numero = limpa.match(CNJ)?.[0];
+      if (repeteCitacao && numero && anteriorLimpa.includes(numero)) {
+        continue;
+      }
+      if (!anteriorLimpa.includes(limpa)) {
+        saida[indice] = `${anterior.replace(/\s+$/, "")} ${limpa}`.replace(/[ \t]+/g, " ");
+      }
+      continue;
+    }
+    saida.push(linha);
+  }
+  return saida;
+}
+
+function ultimoPreenchido(linhas: string[]): number {
+  for (let indice = linhas.length - 1; indice >= 0; indice -= 1) {
+    if (linhas[indice].trim()) {
+      return indice;
+    }
+  }
+  return -1;
+}
+
+function numerarProcessos(linhas: string[]): string[] {
+  let ordem = 0;
+  return linhas.map((linha) => {
+    const limpa = semMarcacao(linha);
+    if (!PROCESSO.test(limpa) || rotulos(limpa) !== 1) {
+      return linha;
+    }
+    ordem += 1;
+    const semNumero = linha.replace(/^\s*\d{1,2}\.\s*/, "");
+    return `${ordem}. ${semNumero.trimStart()}`;
+  });
 }
 
 function quebrarCampos(texto: string): string[] {
+  return texto.split("\n").flatMap((linha) => {
+    if (/^\s*Ementa:/i.test(linha)) {
+      return [linha];
+    }
+    return linha.replace(QUEBRA_CAMPO, "\n").split("\n");
+  });
+}
+
+function limparMarcacao(texto: string): string {
   return texto
-    .split("\n")
-    .flatMap((linha) => linha.replace(QUEBRA_CAMPO, "\n").split("\n"));
+    .replace(/<\/?[a-z][^>\n]*>/gi, "")
+    .replace(/<\/(?:em|strong|b|i|span|div|p|br)>/gi, "")
+    .replace(/(^|[\s(])(?:em|strong|b|i|span|div|br)>/gi, "$1");
+}
+
+function rotulos(linha: string): number {
+  return linha.match(ROTULO)?.length ?? 0;
+}
+
+function recolherSoltos(linhas: string[]): string[] {
+  const saida: string[] = [];
+  let ementaIndice = -1;
+  for (const linha of linhas) {
+    const limpa = semMarcacao(linha).replace(/\s+/g, " ").trim();
+    if (/^ementa:\s*$/i.test(limpa)) {
+      continue;
+    }
+    if (/^ementa:/i.test(limpa)) {
+      saida.push(`Ementa: ${limpa.slice("Ementa:".length).trim()}`);
+      ementaIndice = saida.length - 1;
+      continue;
+    }
+    if (PROCESSO.test(limpa) && ehCampo(linha)) {
+      saida.push(linha);
+      ementaIndice = -1;
+      continue;
+    }
+    if (!limpa || ehCampo(linha) || /^(?:https:\/\/|link:)/i.test(limpa)) {
+      saida.push(linha);
+      continue;
+    }
+    if (ehFechamento(limpa)) {
+      saida.push(linha);
+      ementaIndice = -1;
+      continue;
+    }
+    if (ementaIndice < 0) {
+      saida.push(linha);
+      continue;
+    }
+    const atual = saida[ementaIndice].slice("Ementa:".length).trim();
+    if (ehCitacao(limpa)) {
+      const numero = limpa.match(CNJ)?.[0];
+      if (numero && atual.includes(numero)) {
+        const resto = limpa.match(/\)\s*(.+)$/)?.[1]?.trim() ?? "";
+        if (resto && !atual.includes(resto)) {
+          saida[ementaIndice] = `Ementa: ${atual} ${resto}`.replace(/\s+/g, " ");
+        }
+        continue;
+      }
+    }
+    if (ehRoteiro(limpa) && limpa.length < 80) {
+      continue;
+    }
+    if (!atual.includes(limpa)) {
+      saida[ementaIndice] = `Ementa: ${atual} ${limpa}`.replace(/\s+/g, " ");
+    }
+  }
+  return saida;
+}
+
+function ehCitacao(linha: string): boolean {
+  const limpa = semMarcacao(linha).replace(/\s+/g, " ").trim();
+  if (/^ementa:/i.test(limpa)) {
+    return false;
+  }
+  return /^processo\s*:/i.test(limpa) && rotulos(limpa) >= 2;
+}
+
+function ehFechamento(linha: string): boolean {
+  return /^(?:próximos passos|para (?:refinar|reduzir|pedir|continuar)|se quiser|a busca é ampla)\b/i.test(linha);
 }
 
 function numeroDeProcesso(linha: string): string | null {
   const limpa = semMarcacao(linha);
-  if (!PROCESSO.test(limpa)) {
+  if (!PROCESSO.test(limpa) || rotulos(limpa) !== 1) {
     return null;
   }
   return limpa.match(CNJ)?.[0] ?? null;
@@ -154,7 +284,7 @@ function trecho(fragmento: string, inteira: string): boolean {
 }
 
 function ehRoteiro(texto: string): boolean {
-  return /Caso em Exame|Questão em Discussão|Razões de Decidir/.test(texto) && texto.length < 400 && !CNJ.test(texto);
+  return /caso em exame|questão em discussão|razões de decidir/i.test(texto) && texto.length < 400 && !CNJ.test(texto);
 }
 
 function limpar(linhas: string[]): string {
