@@ -187,6 +187,42 @@ def test_search_quotes_the_free_text_when_asked():
     assert ("dados.buscaInteiroTeor", '"erro médico"') in client.fields
 
 
+def test_search_keeps_a_plain_word_in_the_ementa():
+    page_one = "https://esaj.tjac.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=1"
+    page_two = "https://esaj.tjac.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=2"
+    client = FakeEsaj({page_one: FIXTURE, page_two: "<html></html>"})
+
+    payload = search(
+        SearchParams(livre="teste", tribunal="TJAC"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert ("dados.buscaEmenta", "teste") in client.fields
+    assert ("dados.buscaInteiroTeor", "") in client.fields
+    assert ("dados.buscaInteiroTeor", "teste") not in client.fields
+    assert payload["filtros"]["ementa"] == "teste"
+    assert "livre" not in payload["filtros"]
+
+
+def test_search_drops_unquoted_livre_when_the_ementa_is_set():
+    page_one = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=1"
+    page_two = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=2"
+    client = FakeEsaj({page_one: FIXTURE, page_two: "<html></html>"})
+
+    search(
+        SearchParams(ementa="dano moral", livre="teste"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert ("dados.buscaEmenta", "dano moral") in client.fields
+    assert ("dados.buscaInteiroTeor", "") in client.fields
+    assert ("dados.buscaInteiroTeor", "teste") not in client.fields
+
+
 def test_search_stops_when_the_page_is_a_captcha():
     page_one = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=1"
     page_two = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=2"
@@ -432,6 +468,21 @@ def test_incluir_ementas_drops_the_copy_written_in_the_paragraph():
 
     assert texto.count(ementa) == 1
     assert texto.split("\n")[0] == "Processo: 1"
+
+
+def test_ultimos_filtros_keep_the_class_from_the_tool():
+    from tjsp_cjsg.chat import _limpar_filtros, _ultimos_filtros
+
+    payload = json.dumps(
+        {
+            "filtros": {"classe": "417", "classe_nome": "Apelação Criminal"},
+            "decisoes": [{"processo": "1", "ementa": "ROUBO."}],
+        }
+    )
+
+    filtros = _limpar_filtros(_ultimos_filtros({0: [payload]}, []))
+
+    assert filtros == {"classe": "Apelação Criminal"}
 
 
 def test_ultimas_decisoes_read_the_tool_result():

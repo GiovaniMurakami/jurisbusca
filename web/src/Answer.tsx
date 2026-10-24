@@ -100,6 +100,19 @@ export function Answer({ text }: { text: string }) {
       index += 1;
       continue;
     }
+    if (ehCampo(line)) {
+      flushParagraph();
+      flushList();
+      const url = urlDeCampo(line);
+      const processo = /^(?:\d{1,2}\.\s*)?(?:n[úu]mero do processo|processo)\s*:/i.test(line.replace(/\*\*/g, ""));
+      blocks.push(
+        <p className={processo ? "campo processo" : "campo"} key={blocks.length}>
+          {url ? <DecisionLink href={url} /> : inline(line)}
+        </p>,
+      );
+      index += 1;
+      continue;
+    }
     const passo = line.match(/^\d{1,2}\.\s+(.+)$/);
     if (passo && !pareceEmentaNumerada(line) && line.length < 220) {
       flushParagraph();
@@ -109,18 +122,6 @@ export function Answer({ text }: { text: string }) {
       continue;
     }
     flushList();
-    if (ehCampo(line)) {
-      flushParagraph();
-      const url = urlDeCampo(line);
-      const processo = /^processo\s*:/i.test(line.replace(/\*\*/g, ""));
-      blocks.push(
-        <p className={processo ? "campo processo" : "campo"} key={blocks.length}>
-          {url ? <DecisionLink href={url} /> : inline(line)}
-        </p>,
-      );
-      index += 1;
-      continue;
-    }
     const endereco = line.match(/^(?:link:\s*)?(https:\/\/\S+)$/i);
     if (endereco && decisaoUrl(endereco[1])) {
       flushParagraph();
@@ -164,12 +165,6 @@ export function Answer({ text }: { text: string }) {
       }
       blocks.push(<Ementa key={blocks.length} texto={partes.join(" ")} />);
       continue;
-    }
-    if (paragraph.length > 0) {
-      const anterior = paragraph[paragraph.length - 1];
-      if (anterior.length < 40 && !/[.!?…,:;]$/.test(anterior)) {
-        flushParagraph();
-      }
     }
     paragraph.push(line);
     index += 1;

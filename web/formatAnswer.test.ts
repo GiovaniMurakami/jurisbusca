@@ -40,9 +40,9 @@ const quebrada = [
 const texto = prepararResposta(quebrada);
 const linhas = texto.split("\n");
 
-const criminalLinha = linhas.indexOf(`Processo: ${criminal}`);
-const civelLinha = linhas.indexOf(`Processo: ${civel}`);
-const acidenteLinha = linhas.indexOf(`Processo: ${acidente}`);
+const criminalLinha = linhas.indexOf(`1. Processo: ${criminal}`);
+const civelLinha = linhas.indexOf(`2. Processo: ${civel}`);
+const acidenteLinha = linhas.indexOf(`3. Processo: ${acidente}`);
 
 assert.ok(criminalLinha < civelLinha && civelLinha < acidenteLinha);
 assert.equal(linhas[criminalLinha + 1], `Ementa: ${ementaCriminal}`);
@@ -60,5 +60,64 @@ assert.ok(!linhas.some((linha) => linha.includes("Caso em Exame II. Questão")))
 
 const limpa = prepararResposta(texto);
 assert.equal(limpa, texto);
+
+const tjac = "0701831-95.2024.8.01.0002";
+const mostrada = [
+  "**Resultados da busca no TJAC**",
+  "",
+  'A consulta retornou 19.940 julgados com a ementa contendo a expressão "direito civil".',
+  "Segue o recorte com os primeiros 5 julgados:",
+  "",
+  `1. **Número do Processo:** ${tjac}`,
+  `Ementa: em>CIVIL. PROCESSUAL CIVIL. AÇÃO REGRESSIVA. I. CASO EM EXAME O recurso cabe. (TJAC; Processo: ${tjac}; Órgão julgador: Segunda Câmara Cível; Data do julgamento: 20/10/2026)`,
+  `Processo:${tjac};Órgão julgador: Segunda Câmara Cível;Data do julgamento: 20/10/2026) Cível 2ª Vara Cível`,
+  "**Classe:** Apelação Cível",
+  "**Órgão Julgador:** Segunda Câmara Cível",
+  "**Data do Julgamento:** 20/10/2026",
+  "Ementa:",
+  "I. CASO EM EXAME",
+  "",
+  "Cível 2ª Vara Cível",
+  "https://esaj.tjac.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+].join("\n");
+
+const revista = prepararResposta(mostrada);
+const linhasTjac = revista.split("\n");
+assert.equal(linhasTjac.find((linha) => linha.includes(tjac) && /processo/i.test(linha)), `1. **Número do Processo:** ${tjac}`);
+assert.equal(linhasTjac.filter((linha) => linha.startsWith("Ementa:")).length, 1);
+const ementaTjac = linhasTjac.find((linha) => linha.startsWith("Ementa:")) ?? "";
+assert.ok(ementaTjac.startsWith("Ementa: CIVIL. PROCESSUAL CIVIL."));
+assert.ok(!ementaTjac.includes("em>"));
+assert.ok(ementaTjac.includes("Cível 2ª Vara Cível"));
+assert.ok(!linhasTjac.some((linha) => linha === "I. CASO EM EXAME"));
+assert.ok(!linhasTjac.some((linha) => linha.startsWith("Processo:0701831")));
+assert.equal(linhasTjac.filter((linha) => linha.startsWith("**Classe:**")).length, 1);
+assert.equal(prepararResposta(revista), revista);
+
+const primeiro = "0707781-88.2024.8.01.0001";
+const segundo = "0703232-35.2024.8.01.0001";
+const repetida = [
+  "1. **Processo:** " + primeiro,
+  "Ementa: ADMINISTRATIVO. PROCESSUAL CIVIL. (Relator (a): Ana; Comarca: Rio Branco;Número do",
+  `Processo:${primeiro};Órgão julgador: Segunda Câmara Cível;Data do julgamento: 19/05/2026; Data de registro: 24/05/2026) Cível 5ª Vara Cível`,
+  "Ementa: PROCESSUAL CIVIL. EMBARGOS DE DECLARAÇÃO. (Relator (a): Ana; Comarca: Rio Branco;Número do",
+  `Processo:${primeiro};Órgão julgador: Segunda Câmara Cível;Data do julgamento: 16/09/2026; Data de registro: 24/09/2026) Cível 5ª Vara Cível`,
+  "**Classe:** Apelação Cível",
+  "**Órgão julgador:** Segunda Câmara Cível",
+  "**Data do julgamento:** 16/09/2026",
+  "1. **Processo:** " + segundo,
+  "Ementa: DIREITO ADMINISTRATIVO E PROCESSUAL CIVIL.",
+  "**Classe:** Apelação Cível",
+  "**Data do julgamento:** 08/09/2026",
+].join("\n");
+const seguida = prepararResposta(repetida);
+const linhasSeguidas = seguida.split("\n");
+assert.ok(linhasSeguidas.some((linha) => linha.startsWith(`1. **Processo:** ${primeiro}`)));
+assert.ok(linhasSeguidas.some((linha) => linha.startsWith(`2. **Processo:** ${segundo}`)));
+assert.equal(linhasSeguidas.filter((linha) => linha.startsWith("Ementa:") && linha.includes(primeiro)).length, 2);
+assert.ok(!linhasSeguidas.some((linha) => linha.startsWith(`Processo:${primeiro}`)));
+assert.ok(linhasSeguidas.includes("**Classe:** Apelação Cível"));
+assert.ok(linhasSeguidas.includes("**Data do julgamento:** 16/09/2026"));
+assert.equal(prepararResposta(seguida), seguida);
 
 console.log("formatAnswer ok");

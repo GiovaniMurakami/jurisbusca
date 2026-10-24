@@ -47,8 +47,8 @@ _COMUM = (
 _LIVRE = {
     "type": "string",
     "description": (
-        "Texto buscado no acórdão inteiro. Só use para uma expressão literal. "
-        "Para o tema do caso, use ementa."
+        "Não use para o tema. Só para uma expressão literal no acórdão inteiro, "
+        "com aspas verdadeiro. O tema, mesmo uma palavra, vai em ementa."
     ),
 }
 _EMENTA = {
@@ -56,7 +56,8 @@ _EMENTA = {
     "description": (
         "Tema jurídico buscado na ementa. Na primeira busca, duas a quatro "
         "palavras, por exemplo erro médico oftalmológico. Se a pessoa só "
-        "acrescentar um filtro na mesma conversa, repita a ementa anterior inteira."
+        "acrescentar um filtro na mesma conversa, repita a ementa anterior inteira. "
+        "Não coloque período aqui: semana passada, mês passado e datas vão em inicio e fim."
     ),
 }
 _PROCESSO = {

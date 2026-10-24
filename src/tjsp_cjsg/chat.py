@@ -1,6 +1,7 @@
 """Entrada da função de chat. A rota fica em infra.api e os casos de uso na composição."""
 
 from tjsp_cjsg.infra.api.chat import (
+    anotar_filtros,
     com_tribunal,
     erro_publico,
     handler,
@@ -10,9 +11,10 @@ from tjsp_cjsg.infra.api.chat import (
     perguntar,
     tribunal_informado,
 )
-from tjsp_cjsg.infra.api.chat import _ultimas_decisoes
+from tjsp_cjsg.infra.api.chat import _limpar_filtros, _ultimas_decisoes, _ultimos_filtros
 
 __all__ = [
+    "anotar_filtros",
     "com_tribunal",
     "erro_publico",
     "handler",
@@ -21,5 +23,7 @@ __all__ = [
     "parse_body",
     "perguntar",
     "tribunal_informado",
+    "_limpar_filtros",
     "_ultimas_decisoes",
+    "_ultimos_filtros",
 ]
