@@ -111,8 +111,26 @@ export function prepararResposta(texto: string): string {
   return fechar(numerarProcessos(recolherSoltos(saida)));
 }
 
+const FECHAMENTO = [
+  "Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema.",
+  "",
+  "Próximos passos",
+  "1. Período",
+  "2. Classe",
+  "3. Comarca",
+  "4. Expressão mais específica",
+].join("\n");
+
 function fechar(linhas: string[]): string {
-  return limpar(juntarLink(linhas));
+  return garantirPassos(limpar(juntarLink(linhas)));
+}
+
+function garantirPassos(texto: string): string {
+  const temProcesso = texto.split("\n").some((linha) => PROCESSO.test(semMarcacao(linha)));
+  if (/próximos passos/i.test(texto) || !temProcesso) {
+    return texto;
+  }
+  return `${texto}\n\n${FECHAMENTO}`;
 }
 
 function juntarLink(linhas: string[]): string[] {

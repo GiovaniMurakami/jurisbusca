@@ -54,8 +54,20 @@ def test_build_response_flags_a_broad_search():
 
     assert payload["busca_ampla"] is True
     assert payload["total"] == 12108
-    assert "aviso" in payload
+    assert "12108" in payload["aviso"]
+    assert "Não diga que a consulta encontrou 1" in payload["aviso"]
+    assert "Cite somente as que ficaram" in payload["aviso"]
     assert len(payload["decisoes"]) == 1
+
+
+def test_build_response_names_the_total_when_every_shown_decision_is_a_sample():
+    payload = build_response(SearchParams(ementa="recurso"), FIXTURE)
+
+    assert payload["total"] == 12108
+    assert len(payload["decisoes"]) == 2
+    assert "12108" in payload["aviso"]
+    assert "Não diga que a consulta encontrou 2" in payload["aviso"]
+    assert "amostra" in payload["aviso"]
     assert payload["decisoes"][0]["processo"] == "1015366-43.2020.8.26.0008"
 
 
@@ -537,6 +549,75 @@ def test_incluir_ementas_drops_a_summary_left_after_the_next_steps():
     assert "Resumo que não é o texto do tribunal." not in texto
     assert "Próximos passos" in linhas
     assert linhas.index("Próximos passos") > linhas.index(f"Ementa: {oficial}")
+
+
+def test_incluir_ementas_says_the_court_total_instead_of_the_sample():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        f"Encontrei 5 decisões para o termo.\n\nProcesso: {numero}\nClasse: Apelação Criminal",
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
+        total=12108,
+        mostradas=5,
+    )
+
+    assert "Encontrei 12.108 decisões para o termo." in texto
+    assert "Encontrei 5 decisões" not in texto
+    assert "As 5 decisões abaixo são uma amostra." in texto
+    assert texto.index("12.108") < texto.index("Processo:")
+
+
+def test_incluir_ementas_keeps_a_total_the_model_already_wrote():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        "\n".join(
+            [
+                "A consulta encontrou 12.108 julgados. As 5 decisões abaixo são uma amostra.",
+                f"Processo: {numero}",
+            ]
+        ),
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
+        total=12108,
+        mostradas=5,
+    )
+
+    assert texto.count("12.108") == 1
+    assert texto.count("amostra") == 1
+
+
+def test_incluir_ementas_leaves_a_complete_page_alone():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        f"Encontrei 1 decisão.\n\nProcesso: {numero}",
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
+        total=1,
+        mostradas=1,
+    )
+
+    assert texto.startswith("Encontrei 1 decisão.")
+    assert "amostra" not in texto
+
+
+def test_incluir_ementas_writes_the_next_steps_when_the_model_stops():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        f"Processo: {numero}\nClasse: Apelação Criminal",
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
+    )
+
+    assert texto.endswith(
+        "\n".join(
+            [
+                "Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema.",
+                "",
+                "Próximos passos",
+                "1. Período",
+                "2. Classe",
+                "3. Comarca",
+                "4. Expressão mais específica",
+            ]
+        )
+    )
+    assert texto.count("Próximos passos") == 1
 
 
 def test_incluir_ementas_does_not_stack_an_uncited_summary_at_the_end():

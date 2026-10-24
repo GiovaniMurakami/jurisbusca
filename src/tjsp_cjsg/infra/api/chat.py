@@ -353,7 +353,13 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
             raise RuntimeError(str(error))
     resposta = "".join(parts).strip()
     anotar_filtros(_ultimos_filtros(tool_blocks, tool_json))
-    return incluir_ementas(resposta, _ultimas_decisoes(tool_blocks, tool_json))
+    consulta = _ultima_consulta(tool_blocks, tool_json)
+    return incluir_ementas(
+        resposta,
+        consulta["decisoes"],
+        total=consulta["total"],
+        mostradas=consulta["mostradas"],
+    )
 
 
 _CNJ = re.compile(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}")
@@ -363,7 +369,13 @@ _PROCESSO_CAMPO = re.compile(
 )
 
 
-def incluir_ementas(texto: str, decisoes: list[dict]) -> str:
+def incluir_ementas(
+    texto: str,
+    decisoes: list[dict],
+    *,
+    total: int | None = None,
+    mostradas: int | None = None,
+) -> str:
     """Coloca a ementa inteira de cada processo citado, uma vez só, junto dele."""
     linhas = texto.split("\n")
     oficiais = [
@@ -385,7 +397,86 @@ def incluir_ementas(texto: str, decisoes: list[dict]) -> str:
             for linha in linhas
             if not linha.strip().startswith("Ementa:") or _corpo_ementa(linha) in oficiais_texto
         ]
-    return "\n".join(linhas).strip()
+    fechado = _com_fechamento("\n".join(linhas).strip())
+    quantidade = mostradas if mostradas is not None else len(decisoes)
+    return _com_total(fechado, total, quantidade)
+
+
+_FECHAMENTO = (
+    "Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema.\n"
+    "\n"
+    "Próximos passos\n"
+    "1. Período\n"
+    "2. Classe\n"
+    "3. Comarca\n"
+    "4. Expressão mais específica"
+)
+
+
+def _com_fechamento(texto: str) -> str:
+    """A conversa continua no recorte. O modelo às vezes encerra na última decisão."""
+    if re.search(r"próximos passos", texto, re.I):
+        return texto
+    if not any(_PROCESSO_CAMPO.match(linha.replace("**", "")) for linha in texto.split("\n")):
+        return texto
+    return f"{texto.rstrip()}\n\n{_FECHAMENTO}"
+
+
+_ACHADO = re.compile(
+    r"(encontr\w*|retorn\w*|ach(?:ou|ei)|localiz\w*|total(?:\s+de)?)"
+    r"([^.\n]{0,40}?)"
+    r"(\d{1,3}(?:\.\d{3})+|\d+)",
+    re.I,
+)
+
+
+def _com_total(texto: str, total: int | None, mostradas: int) -> str:
+    """A quantidade é o total do tribunal. A lista devolvida pode ser só uma amostra."""
+    if not isinstance(total, int) or mostradas <= 0 or total == mostradas:
+        return texto
+    linhas = texto.split("\n")
+    corte = next(
+        (i for i, linha in enumerate(linhas) if _PROCESSO_CAMPO.match(linha.replace("**", ""))),
+        len(linhas),
+    )
+    intro = [_trocar_contagem(linha, total, mostradas) for linha in linhas[:corte]]
+    if not _tem_total("\n".join(intro), total):
+        frase = f"A consulta encontrou {_milhar(total)} {'julgado' if total == 1 else 'julgados'}."
+        if mostradas < total:
+            frase += f" As {_milhar(mostradas)} decisões abaixo são uma amostra."
+        intro = [frase, "", *intro]
+    elif mostradas < total and not re.search(r"amostra", "\n".join(intro), re.I):
+        intro = _acrescentar_amostra(intro, mostradas)
+    return "\n".join(intro + linhas[corte:]).strip()
+
+
+def _trocar_contagem(linha: str, total: int, mostradas: int) -> str:
+    def trocar(achado: re.Match[str]) -> str:
+        valor = int(achado.group(3).replace(".", ""))
+        if valor != mostradas or valor == total:
+            return achado.group(0)
+        return f"{achado.group(1)}{achado.group(2)}{_milhar(total)}"
+
+    return _ACHADO.sub(trocar, linha)
+
+
+def _tem_total(texto: str, total: int) -> bool:
+    if _milhar(total) in texto:
+        return True
+    return re.search(rf"(?<!\d){total}(?!\d)", texto) is not None
+
+
+def _acrescentar_amostra(linhas: list[str], mostradas: int) -> list[str]:
+    frase = f"As {_milhar(mostradas)} decisões abaixo são uma amostra."
+    for indice, linha in enumerate(linhas):
+        if linha.strip():
+            linhas[indice] = f"{linha.rstrip()} {frase}"
+            return linhas
+    return [frase, *linhas]
+
+
+def _milhar(valor: int) -> str:
+    return f"{valor:,}".replace(",", ".")
 
 
 def _colocar_ementa(
@@ -507,6 +598,54 @@ def _achar_filtros(value: object) -> dict:
             filtros = item.get("filtros")
             if isinstance(filtros, dict) and filtros:
                 found = filtros
+            for child in item.values():
+                visitar(child)
+            return
+        if isinstance(item, list):
+            for child in item:
+                visitar(child)
+            return
+        if isinstance(item, str):
+            text = item.strip()
+            if text.startswith("{") or text.startswith("["):
+                try:
+                    parsed = json.loads(text)
+                except json.JSONDecodeError:
+                    return
+                visitar(parsed)
+
+    visitar(value)
+    return found
+
+
+def _ultima_consulta(tool_blocks: dict[int, list[str]], tool_json: list[object]) -> dict:
+    bruto: dict = {}
+    for index in sorted(tool_blocks):
+        achado = _achar_consulta("".join(tool_blocks[index]))
+        if achado:
+            bruto = achado
+    for payload in tool_json:
+        achado = _achar_consulta(payload)
+        if achado:
+            bruto = achado
+    decisoes = _ultimas_decisoes(tool_blocks, tool_json)
+    lista = bruto.get("decisoes")
+    total = bruto.get("total")
+    return {
+        "decisoes": decisoes,
+        "total": total if isinstance(total, int) else None,
+        "mostradas": len(lista) if isinstance(lista, list) else len(decisoes),
+    }
+
+
+def _achar_consulta(value: object) -> dict:
+    found: dict = {}
+
+    def visitar(item: object) -> None:
+        nonlocal found
+        if isinstance(item, dict):
+            if isinstance(item.get("decisoes"), list) and "total" in item:
+                found = item
             for child in item.values():
                 visitar(child)
             return

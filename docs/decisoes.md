@@ -14,7 +14,7 @@ Cada corte com leitura tem a própria ferramenta, no formato `tjsp-cjsg___buscar
 
 O tema vai no campo `ementa`, com duas a quatro palavras. O campo `livre` é uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca.
 
-A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. Se o total passa de 40, a resposta leva no máximo cinco e pede um recorte: período, classe, comarca ou uma expressão mais específica.
+A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. Se o total passa de 40, a resposta leva no máximo cinco e pede um recorte: período, classe, comarca ou uma expressão mais específica. O número que a resposta diz ter encontrado é o campo `total`. Não é a quantidade de decisões dessa amostra. Se o modelo contar a amostra, a função troca pelo total e diz que as decisões listadas são uma amostra.
 
 Datas vão no formato `DD/MM/AAAA`, as duas juntas. No TJSP elas filtram a data do julgamento. No TRT-15 e a data mostrada no TJES são a de juntada. No TJSC o período filtra a data da decisão. TJDFT, TJES e TJPA não recebem período nesta leitura, e a resposta repete esse aviso.
 
@@ -38,7 +38,23 @@ O site corta a espera por volta de 30 segundos. A resposta precisa voltar antes 
 
 No e-SAJ o link é `getArquivo.do` do host daquele tribunal, com `cdAcordao`, `cdForo` e `casChecked=true`. Sem `cdForo`, o e-SAJ diz que não conseguiu exibir a decisão. No TRT-15 o link é a consulta do processo no PJe. Nas outras cortes o link é a URL que a ferramenta devolveu. O endereço não é encurtado e o host não é trocado.
 
-Quando a resposta traz decisões, ela fecha com o título Próximos passos e as linhas 1. Período, 2. Classe, 3. Comarca e 4. Expressão mais específica. Esse fechamento permanece. A página não o apaga e não o esconde dentro da ementa.
+Quando a resposta traz decisões, a conversa continua. O texto abaixo é o fechamento. Ele fica depois da última decisão, fora da ementa:
+
+```text
+Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema.
+
+Próximos passos
+1. Período
+2. Classe
+3. Comarca
+4. Expressão mais específica
+```
+
+O modelo escreve esse fechamento. Se ele encerrar na última decisão, `incluir_ementas` grava o mesmo texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Se o título `Próximos passos` já está na resposta, ninguém escreve um segundo bloco. Uma consulta sem decisão não ganha esse fechamento.
+
+Não tire o bloco para encurtar a resposta e não o esconda dentro da ementa. A frase não vira uma pergunta aberta. O recorte seguinte continua a mesma consulta.
+
+`tests/test_fechamento.py` trava esse texto na função, na página, no prompt e no aviso da busca ampla. `pytest` não chama a API. `pytest -m e2e` fala com a função de chat de homologação, em `https://dmi5slbphzus6s5i6euxu5cpxa0eltlo.lambda-url.us-east-1.on.aws/`. O e2e lê `ASSESSOR_E2E_EMAIL` e `ASSESSOR_E2E_SENHA` do ambiente ou do `.env`. A senha não entra no repositório. Ele entra, abre uma conversa, pede um processo e confere o fechamento. No fim, apaga a conversa.
 
 ## Conta, sessão e assinatura
 

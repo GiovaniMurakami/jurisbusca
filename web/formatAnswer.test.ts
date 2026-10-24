@@ -143,6 +143,15 @@ const junto = prepararResposta(
 assert.ok(junto.includes(`Link: ${link}`));
 assert.ok(!junto.includes("**Link:**"));
 assert.equal(junto.split("\n").filter((linha) => linha.startsWith("Link:")).length, 1);
+assert.deepEqual(junto.trim().split("\n").slice(-5), [
+  "Próximos passos",
+  "1. Período",
+  "2. Classe",
+  "3. Comarca",
+  "4. Expressão mais específica",
+]);
+assert.equal(junto.split("\n").filter((linha) => linha === "Próximos passos").length, 1);
+assert.equal(prepararResposta(junto), junto);
 
 assert.deepEqual(linhasPassos.slice(-5), [
   "Próximos passos",
