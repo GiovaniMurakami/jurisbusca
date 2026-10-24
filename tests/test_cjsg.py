@@ -6,7 +6,7 @@ import pytest
 
 from tjsp_cjsg.billing import conceder_plano
 from tjsp_cjsg.chat import handler as chat_handler
-from tjsp_cjsg.chat import erro_publico, incluir_ementas, mensagem, parse_body
+from tjsp_cjsg.chat import erro_publico, incluir_ementas, mensagem, parse_body, perguntar
 from tjsp_cjsg.handler import handler
 from tjsp_cjsg.parse import parse_decision, parse_page
 from tjsp_cjsg.classes import resolve_classe
@@ -745,21 +745,24 @@ def test_incluir_ementas_writes_the_next_steps_when_the_model_stops():
     assert texto.count("Próximos passos") == 1
 
 
-def test_incluir_ementas_does_not_stack_an_uncited_summary_at_the_end():
+def test_incluir_ementas_keeps_the_official_summary_when_the_model_omits_it():
+    numero = "1532139-23.2023.8.26.0228"
+    ementa = "APELAÇÃO CRIMINAL. Roubo tentado."
     texto = incluir_ementas(
         "A consulta não citou processo.\n\nPróximos passos\n1. Período",
         [
             {
-                "processo": "1532139-23.2023.8.26.0228",
-                "ementa": "APELAÇÃO CRIMINAL. Roubo tentado.",
+                "processo": numero,
+                "ementa": ementa,
                 "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1",
             }
         ],
     )
 
-    assert "Ementa:" not in texto
-    assert "getArquivo" not in texto
-    assert texto.endswith("1. Período")
+    assert f"Ementa: {ementa}" in texto
+    assert f"Processo: {numero}" in texto
+    assert texto.count("Próximos passos") == 1
+    assert texto.index(f"Ementa: {ementa}") < texto.index("Próximos passos")
 
 
 def test_incluir_ementas_drops_the_copy_written_in_the_paragraph():
@@ -825,6 +828,125 @@ def test_erro_publico_hides_the_token_limit():
 
     assert "longa demais" in message
     assert "http" not in message
+    assert "longa demais" in erro_publico(RuntimeError("max_output_tokens_exceeded"))
+
+
+def test_a_cut_tool_payload_still_keeps_the_finished_decisions():
+    from tjsp_cjsg.infra.api.chat import _ultima_consulta
+
+    numero = "1532139-23.2023.8.26.0228"
+    payload = json.dumps(
+        {
+            "total": 12108,
+            "busca_ampla": True,
+            "filtros": {"ementa": "roubo"},
+            "decisoes": [
+                {
+                    "processo": numero,
+                    "ementa": "APELAÇÃO CRIMINAL. Roubo tentado.",
+                    "classe": "Apelação Criminal",
+                },
+                {
+                    "processo": "0000000-00.2024.8.26.0000",
+                    "ementa": "SEGUNDA que será cortada no meio da frase",
+                },
+            ],
+        },
+        ensure_ascii=False,
+    )
+    parcial = payload[: payload.rfind("SEGUNDA") + 3]
+
+    consulta = _ultima_consulta({0: [parcial[:400], parcial[400:]]}, [])
+
+    assert consulta["total"] == 12108
+    assert consulta["busca_ampla"] is True
+    assert consulta["filtros"]["ementa"] == "roubo"
+    assert len(consulta["decisoes"]) == 1
+    assert consulta["decisoes"][0]["ementa"] == "APELAÇÃO CRIMINAL. Roubo tentado."
+
+
+def test_perguntar_builds_the_answer_when_generation_hits_the_limit(monkeypatch):
+    numero = "1532139-23.2023.8.26.0228"
+    payload = json.dumps(
+        {
+            "total": 12108,
+            "filtros": {"ementa": "roubo"},
+            "decisoes": [
+                {
+                    "processo": numero,
+                    "ementa": "APELAÇÃO CRIMINAL. Roubo tentado.",
+                    "classe": "Apelação Criminal",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"toolResult": [{"text": payload[:500]}, {"text": payload[500:]}]},
+                        }
+                    },
+                    {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"text": "corta no meio"}}},
+                    {"messageStop": {"stopReason": "max_tokens"}},
+                ]
+            }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("roubo", "s" * 33, client=Client())
+
+    assert "longa demais" not in texto
+    assert "corta no meio" not in texto
+    assert f"Processo: {numero}" in texto
+    assert "Ementa: APELAÇÃO CRIMINAL. Roubo tentado." in texto
+    assert "A consulta encontrou 12.108 julgados." in texto
+
+
+def test_perguntar_recovers_when_the_stream_breaks_the_tool_json(monkeypatch):
+    numero = "1532139-23.2023.8.26.0228"
+    payload = json.dumps(
+        {
+            "total": 80,
+            "busca_ampla": True,
+            "filtros": {"ementa": "roubo"},
+            "decisoes": [
+                {"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."},
+                {"processo": "0000000-00.2024.8.26.0000", "ementa": "SEGUNDA cortada"},
+            ],
+        },
+        ensure_ascii=False,
+    )
+    parcial = payload[: payload.rfind("SEGUNDA") + 4]
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+
+            def stream():
+                yield {
+                    "contentBlockDelta": {
+                        "contentBlockIndex": 0,
+                        "delta": {"toolResult": [{"text": parcial}]},
+                    }
+                }
+                raise RuntimeError("The maximum token limit was reached")
+
+            return {"stream": stream()}
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("roubo", "s" * 33, client=Client())
+
+    assert "longa demais" not in texto
+    assert f"Ementa: APELAÇÃO CRIMINAL. Roubo tentado." in texto
+    assert "A busca é ampla." in texto
+    assert texto.count("Próximos passos") == 1
 
 
 def _conta() -> str:

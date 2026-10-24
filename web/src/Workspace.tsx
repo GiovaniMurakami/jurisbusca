@@ -344,10 +344,14 @@ export function Workspace({
             <Icon nome="mais" />
             Nova conversa
           </button>
-          <button type="button" className="filtro" aria-pressed={arquivadas} onClick={() => setArquivadas((atual) => !atual)}>
-            <Icon nome={arquivadas ? "mensagem" : "arquivo"} />
-            {arquivadas ? "Conversas" : "Arquivadas"}
-          </button>
+          <div className="pilulas" role="tablist" aria-label="Lista de conversas" data-selecao={arquivadas ? "arquivadas" : "conversas"}>
+            <button type="button" role="tab" aria-selected={!arquivadas} onClick={() => setArquivadas(false)}>
+              Conversas
+            </button>
+            <button type="button" role="tab" aria-selected={arquivadas} onClick={() => setArquivadas(true)}>
+              Arquivadas
+            </button>
+          </div>
         </div>
         <ul className="lista">
           {carregando ? (
@@ -572,7 +576,7 @@ export function Workspace({
               <Retrato />
               <p className="espera" role="status">
                 <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
-                {consultaEmAndamento(pendente, tribunal)}
+                {consultaEmAndamento(tribunal)}
               </p>
             </div>
           ) : null}
@@ -662,14 +666,8 @@ export function Workspace({
   );
 }
 
-function consultaEmAndamento(mensagem: Mensagem | null, tribunal: string): string {
-  const corte = tribunal || "TJSP";
-  const tema = mensagem?.texto.trim() ?? "";
-  if (!tema || tema === "Arquivo anexado") {
-    return `Consultando a petição no ${corte}`;
-  }
-  const curto = tema.length > 72 ? `${tema.slice(0, 69).trimEnd()}…` : tema;
-  return `Consultando “${curto}” no ${corte}`;
+function consultaEmAndamento(tribunal: string): string {
+  return `Consultando no ${tribunal || "TJSP"}`;
 }
 
 function PainelPlano({

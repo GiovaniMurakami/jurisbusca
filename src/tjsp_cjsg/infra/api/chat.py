@@ -190,10 +190,16 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
     try:
         resposta = _perguntar(com_tribunal(pedido, tribunal), sessao, documento)
     except Exception as exc:
-        message = erro_publico(exc)
-        if "longa demais" in message:
-            casos.trocar_sessao_do_agente().executar(email, conversation_id)
-        raise
+        if "longa demais" not in erro_publico(exc):
+            raise
+        casos.trocar_sessao_do_agente().executar(email, conversation_id)
+        sessao = casos.sessao_do_agente().executar(email, conversation_id)
+        try:
+            resposta = _perguntar(com_tribunal(pedido, tribunal), sessao, documento)
+        except Exception as segunda:
+            if "longa demais" in erro_publico(segunda):
+                casos.trocar_sessao_do_agente().executar(email, conversation_id)
+            raise segunda
     saved = casos.registrar_troca().executar(
         email,
         conversation_id,
@@ -351,7 +357,14 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
                     tool_blocks.setdefault(index, []).append(str(piece["text"]))
                 if piece.get("json") is not None:
                     tool_json.append(piece["json"])
-            error = event.get("validationException") or event.get("internalServerException")
+            parada = (event.get("messageStop") or {}).get("stopReason")
+            if parada and _limite_de_geracao(parada):
+                estourou = True
+            error = (
+                event.get("validationException")
+                or event.get("internalServerException")
+                or event.get("runtimeClientError")
+            )
             if error:
                 if _estouro(error):
                     estourou = True
@@ -415,6 +428,7 @@ def incluir_ementas(
             for linha in linhas
             if not linha.strip().startswith("Ementa:") or _corpo_ementa(linha) in oficiais_texto
         ]
+    linhas = _garantir_ementas(linhas, decisoes)
     fechado = _com_fechamento("\n".join(linhas).strip(), decisoes, filtros or {})
     quantidade = mostradas if mostradas is not None else len(decisoes)
     if quantidade > 5:
@@ -448,66 +462,13 @@ _FECHAMENTO = "\n".join(
         _DESPEDIDA,
     ]
 )
-_LINHA_PASSO = re.compile(
-    r"^\s*(?:[-*]|\d{1,2}\.)\s+(?:Período|Classe|Comarca|Expressão)\b",
-    re.I,
-)
-_FALA_DO_FECHO = re.compile(
-    r"caso queira explorar mais julgados|se precisar de outro recorte|"
-    r"se quiser continuar nesta consulta",
-    re.I,
-)
-
-
 def _com_fechamento(texto: str, decisoes: list[dict] | None = None, filtros: dict | None = None) -> str:
-    """A conversa continua no recorte, no tom de quem ajuda a refinar a busca."""
+    """Se o modelo já fechou a conversa, o bloco fica. A função só escreve quando ele falta."""
     if not any(_PROCESSO_CAMPO.match(linha.replace("**", "")) for linha in texto.split("\n")):
         return texto
-    if _fechamento_caloroso(texto):
+    if re.search(r"próximos passos", texto, re.I):
         return texto
-    base = _tirar_fechamento(texto) if re.search(r"próximos passos", texto, re.I) else texto
-    return f"{base.rstrip()}\n\n{_montar_fechamento(decisoes or [], filtros or {})}"
-
-
-def _fechamento_caloroso(texto: str) -> bool:
-    """Um parágrafo de verdade fica. A lista seca de rótulos não."""
-    partes = re.split(r"(?im)^\s*próximos passos\b.*$", texto)
-    if len(partes) < 2:
-        return False
-    for linha in partes[-1].split("\n"):
-        limpa = linha.strip()
-        if not limpa or _LINHA_PASSO.match(limpa) or _FALA_DO_FECHO.search(limpa):
-            continue
-        if re.match(r"^(?:processo|ementa|classe|órgão|orgao|data|link)\b", limpa, re.I):
-            return False
-        if len(limpa) >= 70:
-            return True
-    return False
-
-
-def _tirar_fechamento(texto: str) -> str:
-    linhas = texto.split("\n")
-    saida: list[str] = []
-    indice = 0
-    while indice < len(linhas):
-        if re.match(r"^\s*próximos passos\b", linhas[indice], re.I):
-            while saida and not saida[-1].strip():
-                saida.pop()
-            if saida and _FALA_DO_FECHO.search(saida[-1]):
-                saida.pop()
-                while saida and not saida[-1].strip():
-                    saida.pop()
-            indice += 1
-            while indice < len(linhas) and (
-                not linhas[indice].strip()
-                or _LINHA_PASSO.match(linhas[indice])
-                or _FALA_DO_FECHO.search(linhas[indice])
-            ):
-                indice += 1
-            continue
-        saida.append(linhas[indice])
-        indice += 1
-    return "\n".join(saida).strip()
+    return f"{texto.rstrip()}\n\n{_montar_fechamento(decisoes or [], filtros or {})}"
 
 
 def _montar_fechamento(decisoes: list[dict], filtros: dict) -> str:
@@ -688,8 +649,19 @@ def _texto_da_consulta(consulta: dict) -> str:
 
 
 def _estouro(valor: object) -> bool:
-    texto = str(valor).lower()
-    return "maximum token" in texto or "maxtokens" in texto or "token limit" in texto
+    return _limite_de_geracao(valor)
+
+
+def _limite_de_geracao(valor: object) -> bool:
+    texto = str(valor).lower().replace("_", "")
+    return (
+        "maximum token" in texto
+        or "maxtoken" in texto
+        or "token limit" in texto
+        or "outputtoken" in texto
+        or "context window" in texto
+        or "contextwindow" in texto
+    )
 
 
 _ACHADO = re.compile(
@@ -787,6 +759,47 @@ def _acrescentar_amostra(linhas: list[str], mostradas: int) -> list[str]:
 
 def _milhar(valor: int) -> str:
     return f"{valor:,}".replace(",", ".")
+
+
+def _garantir_ementas(linhas: list[str], decisoes: list[dict]) -> list[str]:
+    """A ementa oficial de cada decisão entra na resposta. Ela não é omitida."""
+    texto = "\n".join(linhas)
+    faltantes: list[str] = []
+    for item in decisoes:
+        ementa = " ".join(str(item.get("ementa") or "").split())
+        processo = str(item.get("processo") or "").strip()
+        if not ementa or _ementa_presente(texto, ementa):
+            continue
+        indice = _indice_processo(linhas, processo)
+        if indice is not None:
+            linhas.insert(indice + 1, f"Ementa: {ementa}")
+            texto = "\n".join(linhas)
+            continue
+        if processo:
+            faltantes.append(f"Processo: {processo}")
+        faltantes.append(f"Ementa: {ementa}")
+        if item.get("classe"):
+            faltantes.append(f"Classe: {item['classe']}")
+        if item.get("orgao_julgador"):
+            faltantes.append(f"Órgão Julgador: {item['orgao_julgador']}")
+        if item.get("data_julgamento"):
+            faltantes.append(f"Data do Julgamento: {item['data_julgamento']}")
+        if item.get("link"):
+            faltantes.append(f"Link: {item['link']}")
+        faltantes.append("")
+    if not faltantes:
+        return linhas
+    extra = "\n".join(faltantes).strip()
+    junto = "\n".join(linhas).strip()
+    titulo = re.search(r"(?im)^[ \t]*próximos passos\b", junto)
+    if titulo is None:
+        return f"{junto}\n\n{extra}".split("\n")
+    antes = junto[: titulo.start()].rstrip()
+    return f"{antes}\n\n{extra}\n\n{junto[titulo.start():].lstrip()}".split("\n")
+
+
+def _ementa_presente(texto: str, ementa: str) -> bool:
+    return ementa in " ".join(texto.split())
 
 
 def _colocar_ementa(
@@ -967,12 +980,13 @@ def _achar_consulta(value: object) -> dict:
             return
         if isinstance(item, str):
             text = item.strip()
-            if text.startswith("{") or text.startswith("["):
-                try:
-                    parsed = json.loads(text)
-                except json.JSONDecodeError:
-                    return
-                visitar(parsed)
+            parsed = _ler_json(text)
+            if parsed is None:
+                recuperado = _recuperar_consulta(text)
+                if recuperado:
+                    found = recuperado
+                return
+            visitar(parsed)
 
     visitar(value)
     return found
@@ -1007,17 +1021,77 @@ def _coletar(value: object, found: list[dict]) -> None:
         return
     if isinstance(value, str):
         text = value.strip()
-        if text.startswith("{") or text.startswith("["):
+        parsed = _ler_json(text)
+        if parsed is None:
+            found.extend(item for item in _objetos_de_decisao(text) if item.get("ementa"))
+            return
+        _coletar(parsed, found)
+
+
+def _ler_json(text: str) -> object | None:
+    if not text.startswith("{") and not text.startswith("["):
+        return None
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return None
+
+
+def _recuperar_consulta(text: str) -> dict:
+    """Lê total, filtros e decisões de um JSON cortado no meio."""
+    decisoes = [item for item in _objetos_de_decisao(text) if item.get("ementa")]
+    total = re.search(r'"total"\s*:\s*(\d+)', text)
+    if not decisoes and not total:
+        return {}
+    filtros: dict = {}
+    marca = text.find('"filtros"')
+    if marca >= 0:
+        abre = text.find("{", marca)
+        if abre >= 0:
             try:
-                parsed = json.loads(text)
+                lido, _fim = json.JSONDecoder().raw_decode(text, abre)
             except json.JSONDecodeError:
-                return
-            _coletar(parsed, found)
+                lido = {}
+            if isinstance(lido, dict):
+                filtros = lido
+    consulta = {
+        "decisoes": decisoes,
+        "busca_ampla": bool(re.search(r'"busca_ampla"\s*:\s*true', text)),
+        "filtros": filtros,
+    }
+    if total:
+        consulta["total"] = int(total.group(1))
+    return consulta
+
+
+def _objetos_de_decisao(text: str) -> list[dict]:
+    marca = text.find('"decisoes"')
+    if marca < 0:
+        return []
+    abre = text.find("[", marca)
+    if abre < 0:
+        return []
+    decoder = json.JSONDecoder()
+    indice = abre + 1
+    limite = len(text)
+    achados: list[dict] = []
+    while indice < limite:
+        while indice < limite and text[indice] in " \n\r\t,":
+            indice += 1
+        if indice >= limite or text[indice] != "{":
+            break
+        try:
+            objeto, fim = decoder.raw_decode(text, indice)
+        except json.JSONDecodeError:
+            break
+        if isinstance(objeto, dict):
+            achados.append(objeto)
+        indice = fim
+    return achados
 
 
 def erro_publico(exc: Exception) -> str:
-    text = str(exc).lower()
-    if "maximum token" in text or "maxtokens" in text:
+    if _limite_de_geracao(exc):
         return (
             "A consulta ficou longa demais para esta página. "
             "Envie de novo ou peça um recorte, como um período ou uma classe."

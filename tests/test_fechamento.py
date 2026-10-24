@@ -38,8 +38,8 @@ def test_the_function_keeps_a_close_the_model_already_wrote():
     )
 
     assert texto.count("Próximos passos") == 1
-    assert texto.count(FRASE) == 1
-    assert texto.endswith(BLOCO)
+    assert texto.endswith("2. Classe")
+    assert "Caso queira explorar mais julgados" not in texto
     assert texto.index("Próximos passos") > texto.index("Ementa:")
 
 

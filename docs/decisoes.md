@@ -28,11 +28,11 @@ A mensagem seguinte continua a mesma consulta. O recorte mantém a ementa, a cla
 
 Semana passada, mês passado, ontem, hoje e um intervalo de datas são período. Entram em `inicio` e `fim`. Não viram texto de ementa nem de `livre`. A função grava os filtros da última ferramenta na conversa e os recoloca na mensagem seguinte, junto com a data de hoje em `America/Sao_Paulo`. O texto que a pessoa escreveu continua o que aparece na bolha. Uma consulta nova só começa quando o assunto muda.
 
-A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Esse id permanece na conversa. Ele só troca se a consulta ficar longa demais, e a troca que falha não entra no histórico. A mensagem seguinte não abre outra sessão e não reenvia as ementas já citadas.
+A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Esse id permanece na conversa. Se a ferramenta já devolveu as decisões, mesmo com o JSON cortado ou a geração no teto de tokens, a função monta a resposta com o total, no máximo cinco ementas e o fechamento, e a sessão permanece. Se a ferramenta não chegou, a função troca o id e tenta a mesma pergunta mais uma vez. A tentativa que falha não entra no histórico. A mensagem seguinte não abre outra sessão e não reenvia as ementas já citadas.
 
 ## O que a resposta contém
 
-Cada decisão citada leva processo, classe, órgão, data, ementa e o campo `link` inteiro. O modelo escreve a citação curta, numa linha que começa com `Processo:`, e não escreve nem resume a ementa. A função cola, logo depois dessa linha, o texto inteiro que a ferramenta devolveu. A página mostra essa ementa recolhida. A ementa que não achou o processo citado não vai para o fim da mensagem. A geração do modelo para em 2048 tokens. O teto do harness continua em 24000, para a ementa da ferramenta caber no retorno.
+Cada decisão citada leva processo, classe, órgão, data, ementa e o campo `link` inteiro. O modelo escreve a citação curta, numa linha que começa com `Processo:`, e não escreve nem resume a ementa. A função cola, logo depois dessa linha, o texto inteiro que a ferramenta devolveu. A página mostra essa ementa por completo. Se o modelo não escrever a ementa, a função ainda coloca o texto inteiro da ferramenta, junto do processo. A ementa oficial não é omitida. A geração do modelo para em 2048 tokens. O teto do harness continua em 24000, para a ementa da ferramenta caber no retorno.
 
 O site corta a espera por volta de 30 segundos. A resposta precisa voltar antes disso. Copiar cinco ementas na geração passava desse tempo e a página recebia 504, mesmo com a função ainda trabalhando.
 
@@ -53,7 +53,7 @@ Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recort
 Se precisar de outro recorte, é só dizer.
 ```
 
-O modelo escreve esse fechamento, com uma sugestão concreta em cada linha quando as decisões trouxerem ano, classe, comarca ou termo. Se ele encerrar na última decisão, ou deixar só os rótulos, `incluir_ementas` grava o mesmo texto. Um parágrafo que já conversa fica como está. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Se o título `Próximos passos` já está na resposta, ninguém escreve um segundo bloco. Uma consulta sem decisão não ganha esse fechamento.
+O modelo escreve esse fechamento, com uma sugestão concreta em cada linha quando as decisões trouxerem ano, classe, comarca ou termo. Se o título `Próximos passos` já está na resposta, ele fica como o modelo escreveu e ninguém grava um segundo bloco. Se o modelo encerrar na última decisão, `incluir_ementas` grava o texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Uma consulta sem decisão não ganha esse fechamento.
 
 Não tire o bloco para encurtar a resposta e não o esconda dentro da ementa. A frase não vira uma pergunta aberta. O recorte seguinte continua a mesma consulta.
 

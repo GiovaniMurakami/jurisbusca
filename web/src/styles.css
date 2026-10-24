@@ -135,16 +135,66 @@ aside {
 
 .lado-topo button { width: 100%; }
 
-.lado-topo button.filtro {
+.lado-topo .pilulas {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.lado-topo .pilulas::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 5px);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  transition: transform 280ms cubic-bezier(0.2, 0.9, 0.2, 1);
+  pointer-events: none;
+}
+
+.lado-topo .pilulas[data-selecao="arquivadas"]::before {
+  transform: translateX(calc(100% + 4px));
+}
+
+.lado-topo .pilulas button {
+  position: relative;
+  z-index: 1;
   width: auto;
-  align-self: flex-start;
-  margin-top: 10px;
+  margin: 0;
   min-height: 32px;
-  padding: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
   background: transparent;
   color: #6e6e73;
   font-size: 13px;
-  font-weight: 510;
+  font-weight: 590;
+  transition: color 180ms ease, background 180ms ease, transform 140ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.lado-topo .pilulas button:hover:not([aria-selected="true"]) {
+  background: rgba(255, 255, 255, 0.55);
+  color: #1d1d1f;
+}
+
+.lado-topo .pilulas button:active {
+  transform: scale(0.96);
+}
+
+.lado-topo .pilulas button[aria-selected="true"] {
+  color: #1d1d1f;
+}
+
+.lado-topo .pilulas button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.16);
 }
 
 .lista {
@@ -748,6 +798,8 @@ button.menu { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .eu.chega, .fala.chega, .pontos i, .microfone.ativo { animation: none; }
+  .lado-topo .pilulas::before,
+  .lado-topo .pilulas button { transition: none; }
 }
 
 .compositor {
@@ -1212,7 +1264,22 @@ button.menu { display: none; }
     background-size: 220% 100%;
   }
 
-  .lado-topo button.filtro,
+  .lado-topo .pilulas { background: rgba(255, 255, 255, 0.08); }
+
+  .lado-topo .pilulas::before {
+    background: #3a3a3c;
+    box-shadow: none;
+  }
+
+  .lado-topo .pilulas button { color: #98989d; }
+
+  .lado-topo .pilulas button:hover:not([aria-selected="true"]) {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f5f5f7;
+  }
+
+  .lado-topo .pilulas button[aria-selected="true"] { color: #f5f5f7; }
+
   .item-acoes > button:not(.apagar),
   .item-acoes > button:not(.apagar) .icone-svg { color: #98989d; }
 

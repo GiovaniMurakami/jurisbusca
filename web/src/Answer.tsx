@@ -184,34 +184,11 @@ export function Answer({ text }: { text: string }) {
 
 function Ementa({ texto }: { texto: string }) {
   const limpo = texto.replace(/\s+/g, " ").trim();
-  const previa = previaDaEmenta(limpo);
-  if (!previa) {
-    return (
-      <blockquote>
-        <span className="rotulo">Ementa</span>
-        {inline(limpo)}
-      </blockquote>
-    );
-  }
-  const umaLinha = limpo.length > 480;
   return (
-    <details className={umaLinha ? "ementa linha" : "ementa"}>
-      <summary>
-        <span className="ementa-topo">
-          <span className="rotulo">Ementa</span>
-          <span className="mostrar">
-            Mostrar
-            <Icon nome="seta" />
-          </span>
-          <span className="recolher">
-            Recolher
-            <Icon nome="seta" />
-          </span>
-        </span>
-        <span className="recorte">{umaLinha ? limpo : previa}</span>
-      </summary>
-      <div className="corpo">{inline(limpo)}</div>
-    </details>
+    <blockquote className="ementa">
+      <span className="rotulo">Ementa</span>
+      {inline(limpo)}
+    </blockquote>
   );
 }
 
@@ -270,17 +247,6 @@ function pareceCorpo(line: string): boolean {
 
 function linhaLonga(line: string): boolean {
   return line.replace(/\s+/g, " ").trim().length > 480;
-}
-
-function previaDaEmenta(texto: string): string | null {
-  const limpo = texto.replace(/\s+/g, " ").trim();
-  if (limpo.length <= 160) {
-    return null;
-  }
-  const corte = limpo.slice(0, 140);
-  const espaco = corte.lastIndexOf(" ");
-  const base = (espaco > 80 ? corte.slice(0, espaco) : corte).replace(/[ ,;:]+$/, "");
-  return `${base}…`;
 }
 
 function DecisionLink({ href }: { href: string }) {
