@@ -1,27 +1,6 @@
-const CHAVE = "assessor-som";
-
 let contexto: AudioContext | null = null;
 
-export function somAtivo(): boolean {
-  try {
-    return localStorage.getItem(CHAVE) !== "0";
-  } catch {
-    return true;
-  }
-}
-
-export function definirSom(ativo: boolean) {
-  try {
-    localStorage.setItem(CHAVE, ativo ? "1" : "0");
-  } catch {
-    // A preferência fica só nesta visita se o navegador recusar o armazenamento.
-  }
-}
-
 export function tocar(tipo: "sai" | "chega") {
-  if (!somAtivo()) {
-    return;
-  }
   const audio = audioContext();
   if (!audio) {
     return;

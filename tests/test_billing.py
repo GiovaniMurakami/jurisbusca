@@ -69,18 +69,13 @@ def test_the_only_published_plan_is_one_real_and_unlimited():
 
 def test_a_message_without_a_plan_asks_for_the_subscription():
     token = _conta()
+
     created = _request("POST", "/conversations", cookie=token)
-    conversation_id = json.loads(created["body"])["id"]
+    listed = _request("GET", "/conversations", cookie=token)
 
-    response = _request(
-        "POST",
-        f"/conversations/{conversation_id}/messages",
-        {"pergunta": "erro médico"},
-        cookie=token,
-    )
-
-    assert response["statusCode"] == 402
-    assert "R$ 1" in json.loads(response["body"])["erro"]
+    assert created["statusCode"] == 402
+    assert "R$ 1" in json.loads(created["body"])["erro"]
+    assert json.loads(listed["body"])["conversas"] == []
 
 
 def test_checkout_uses_the_account_and_known_origin():

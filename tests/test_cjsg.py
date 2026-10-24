@@ -219,6 +219,66 @@ def test_handler_accepts_arguments_wrapped_by_the_gateway(monkeypatch):
     assert payload == {"total": 1, "termo": "erro médico"}
 
 
+class _GatewayContext:
+    def __init__(self, tool_name: str) -> None:
+        self.client_context = type(
+            "Client",
+            (),
+            {"custom": {"bedrockAgentCoreToolName": tool_name}},
+        )()
+
+
+def test_handler_reads_the_court_from_the_gateway_tool(monkeypatch):
+    seen = {}
+
+    def fake(params):
+        seen["tribunal"] = params.tribunal
+        return {"total": 0}
+
+    monkeypatch.setattr("tjsp_cjsg.handler.search", fake)
+
+    payload = handler(
+        {"ementa": "dano moral", "tribunal": "TJSP"},
+        _GatewayContext("tjsp-cjsg___buscar_tjba"),
+    )
+
+    assert payload == {"total": 0}
+    assert seen["tribunal"] == "TJBA"
+
+
+def test_handler_rejects_an_unknown_gateway_tool():
+    payload = handler({"ementa": "dano moral"}, _GatewayContext("tjsp-cjsg___buscar_tjrj"))
+
+    assert "buscar_tjsp" in payload["erro"]
+    assert "buscar_trt15" in payload["erro"]
+
+
+def test_each_readable_site_is_its_own_tool():
+    from tjsp_cjsg.schema import FERRAMENTAS
+
+    codigos = [ferramenta.codigo for ferramenta in FERRAMENTAS]
+    assert codigos == [
+        "TJSP",
+        "TJAC",
+        "TJAL",
+        "TJAM",
+        "TJMS",
+        "TJBA",
+        "TJDFT",
+        "TJES",
+        "TJPA",
+        "TJSC",
+        "TRT15",
+    ]
+    assert all("tribunal" not in ferramenta.esquema["properties"] for ferramenta in FERRAMENTAS)
+    tjsp = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TJSP")
+    tjdft = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TJDFT")
+    trt = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TRT15")
+    assert "classe" in tjsp.esquema["properties"]
+    assert "inicio" not in tjdft.esquema["properties"]
+    assert "10" in trt.esquema["properties"]["pagina"]["description"]
+
+
 def test_chat_rejects_an_empty_question():
     response = _chat({"pergunta": "  "}, cookie=_conta())
 
@@ -297,6 +357,22 @@ def test_incluir_ementas_keeps_a_summary_already_present():
     )
 
     assert texto.count("Roubo tentado.") == 1
+
+
+def test_incluir_ementas_keeps_the_long_text_on_one_line_after_the_summary():
+    resumo = "DIREITO PENAL. APELAÇÃO CRIMINAL. Embriaguez ao volante."
+    corpo = "1. CASO EM EXAME: " + ("Apelação criminal interposta pelo réu. " * 30)
+    ementa = f"{resumo} {corpo}"
+    texto = incluir_ementas(
+        f"Processo: 0002026-05.2016.8.01.0002\nEmenta: {resumo}\n{corpo}",
+        [{"processo": "0002026-05.2016.8.01.0002", "ementa": ementa}],
+    )
+
+    linhas = [linha for linha in texto.split("\n") if linha.startswith("Ementa:")]
+    assert linhas[0] == f"Ementa: {resumo}"
+    assert linhas[1] == f"Ementa: {corpo.strip()}"
+    assert "\n" not in linhas[1]
+    assert texto.count("CASO EM EXAME") == 1
 
 
 def test_incluir_ementas_drops_the_copy_written_in_the_paragraph():

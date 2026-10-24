@@ -12,6 +12,7 @@ export type Conversa = {
   titulo: string;
   previa: string;
   atualizado: string;
+  arquivada?: boolean;
 };
 
 export type Mensagem = {

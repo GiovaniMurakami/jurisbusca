@@ -91,7 +91,7 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
     )
 
     assert response["statusCode"] == 200
-    assert "TRT15" in recebidas[0]
+    assert "tjsp-cjsg___buscar_trt15" in recebidas[0]
     assert "horas extras" in recebidas[0]
     mensagem = json.loads(response["body"])["mensagens"][0]
     assert mensagem["texto"] == "horas extras"
@@ -101,6 +101,13 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
 def test_an_unknown_court_is_refused(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
     token = _token(_request("POST", "/signup", {"email": "dio@example.com", "password": "senha-forte"})["cookies"][0])
+    conceder_plano(
+        "dio@example.com",
+        "teste",
+        customer_id="cus",
+        subscription_id="sub",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
     created = _request("POST", "/conversations", cookie=token)
     conversation_id = json.loads(created["body"])["id"]
 
@@ -115,11 +122,96 @@ def test_an_unknown_court_is_refused(monkeypatch):
     assert "TRT15" in json.loads(response["body"])["erro"]
 
 
+def test_a_court_without_a_reader_has_no_tool(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    recebidas = []
+    monkeypatch.setattr(
+        "tjsp_cjsg.chat.perguntar",
+        lambda pergunta, sessao, documento="": recebidas.append(pergunta) or "sem leitura",
+    )
+    token = _conta("elio@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+
+    response = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "dano moral", "tribunal": "TJRJ"},
+        cookie=token,
+    )
+
+    assert response["statusCode"] == 200
+    assert "Não há ferramenta" in recebidas[0]
+    assert "fora da leitura automática" in recebidas[0]
+
+
 def test_me_without_a_cookie_asks_for_login():
     response = _request("GET", "/me")
 
     assert response["statusCode"] == 401
     assert "Entre" in json.loads(response["body"])["erro"]
+
+
+def test_archive_hides_the_conversation_until_it_is_restored(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    token = _conta("lia@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+
+    archived = _request("POST", f"/conversations/{conversation_id}/arquivo", {"arquivada": True}, cookie=token)
+    listed = _request("GET", "/conversations", cookie=token)
+    stored = _request("GET", "/conversations/arquivadas", cookie=token)
+
+    assert archived["statusCode"] == 200
+    assert json.loads(archived["body"])["arquivada"] is True
+    assert json.loads(listed["body"])["conversas"] == []
+    assert json.loads(stored["body"])["conversas"][0]["id"] == conversation_id
+
+    restored = _request("POST", f"/conversations/{conversation_id}/arquivo", {"arquivada": False}, cookie=token)
+    back = _request("GET", "/conversations", cookie=token)
+
+    assert json.loads(restored["body"])["arquivada"] is False
+    assert json.loads(back["body"])["conversas"][0]["id"] == conversation_id
+
+
+def test_a_share_link_reads_the_thread_without_a_session(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda pergunta, sessao, documento="": "achei o julgado")
+    token = _conta("nara@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "dano moral"},
+        cookie=token,
+    )
+
+    shared = _request("POST", f"/conversations/{conversation_id}/compartilhar", cookie=token)
+    again = _request("POST", f"/conversations/{conversation_id}/compartilhar", cookie=token)
+    link = json.loads(shared["body"])["token"]
+    public = _request("GET", f"/compartilhamentos/{link}")
+
+    assert shared["statusCode"] == 200
+    assert json.loads(again["body"])["token"] == link
+    body = json.loads(public["body"])
+    assert public["statusCode"] == 200
+    assert body["titulo"] == "dano moral"
+    assert body["mensagens"][1]["texto"] == "achei o julgado"
+    assert "email" not in body
+
+    _request("DELETE", f"/conversations/{conversation_id}", cookie=token)
+    missing = _request("GET", f"/compartilhamentos/{link}")
+    assert missing["statusCode"] == 404
+
+
+def _conta(email: str) -> str:
+    token = _token(_request("POST", "/signup", {"email": email, "password": "senha-forte"})["cookies"][0])
+    conceder_plano(
+        email,
+        "teste",
+        customer_id="cus",
+        subscription_id="sub",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
+    return token
 
 
 def test_cookie_header_is_httponly():

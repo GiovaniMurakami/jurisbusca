@@ -244,7 +244,7 @@ paths:
           $ref: "#/components/responses/SemSessao"
     post:
       tags: [conversas]
-      summary: Abre uma conversa vazia
+      summary: Abre uma conversa quando a conta tem assinatura vigente
       operationId: criarConversa
       responses:
         "201":
@@ -255,6 +255,116 @@ paths:
                 $ref: "#/components/schemas/Conversa"
         "401":
           $ref: "#/components/responses/SemSessao"
+        "402":
+          description: A conta não tem assinatura vigente, então a conversa não é criada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+  /conversations/arquivadas:
+    get:
+      tags: [conversas]
+      summary: Lista as conversas arquivadas
+      operationId: listarConversasArquivadas
+      responses:
+        "200":
+          description: Arquivadas, as mais recentes primeiro.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversas]
+                properties:
+                  conversas:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Conversa"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+  /conversations/{id}/arquivo:
+    parameters:
+      - $ref: "#/components/parameters/ConversaId"
+    post:
+      tags: [conversas]
+      summary: Arquiva ou restaura a conversa
+      operationId: arquivarConversa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [arquivada]
+              properties:
+                arquivada:
+                  type: boolean
+      responses:
+        "200":
+          description: Conversa com o estado novo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversa"
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+        "404":
+          $ref: "#/components/responses/NaoEncontrada"
+  /conversations/{id}/compartilhar:
+    parameters:
+      - $ref: "#/components/parameters/ConversaId"
+    post:
+      tags: [conversas]
+      summary: Abre um link de leitura da conversa
+      operationId: compartilharConversa
+      description: |
+        O mesmo link volta nas chamadas seguintes. Quem abre o link lê o fio
+        sem entrar na conta. Apagar a conversa invalida o link.
+      responses:
+        "200":
+          description: Token do endereço `/c/{token}`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token:
+                    type: string
+        "401":
+          $ref: "#/components/responses/SemSessao"
+        "404":
+          $ref: "#/components/responses/NaoEncontrada"
+  /compartilhamentos/{token}:
+    get:
+      tags: [conversas]
+      summary: Lê uma conversa compartilhada
+      operationId: lerCompartilhamento
+      description: Não exige sessão. Devolve o título e as mensagens, sem a conta.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Fio publicado pelo dono da conversa.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [titulo, mensagens]
+                properties:
+                  titulo:
+                    type: string
+                  mensagens:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Mensagem"
+        "404":
+          $ref: "#/components/responses/NaoEncontrada"
   /conversations/{id}:
     parameters:
       - $ref: "#/components/parameters/ConversaId"
@@ -507,6 +617,9 @@ components:
         atualizado:
           type: string
           format: date-time
+        arquivada:
+          type: boolean
+          description: A conversa saiu da lista principal e permanece no histórico.
     Mensagem:
       type: object
       required: [papel, texto, quando]

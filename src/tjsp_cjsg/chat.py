@@ -17,16 +17,20 @@ from tjsp_cjsg.billing import (
     registrar_mensagem,
     resumo,
 )
-from tjsp_cjsg.tribunais import codigo_tribunal, nome_tribunal, tribunais_aceitos
+from tjsp_cjsg.schema import instrucao_da_corte
+from tjsp_cjsg.tribunais import codigo_tribunal, tribunais_aceitos
 from tjsp_cjsg.accounts import (
     AuthError,
     add_exchange,
     clear_cookie,
     cookie_header,
+    arquivar_conversa,
+    compartilhar_conversa,
     create_conversation,
     delete_conversation,
     email_from_token,
     get_conversation,
+    ler_compartilhamento,
     harness_session_id,
     list_conversations,
     login,
@@ -93,6 +97,9 @@ def _route(event: dict, method: str, path: str) -> dict:
         return _http(204, "", [clear_cookie(secure=secure)])
     if path == "/planos" and method == "GET":
         return _http(200, {"planos": listar_planos()})
+    share_token = _share_path(path)
+    if share_token and method == "GET":
+        return _http(200, ler_compartilhamento(share_token))
     email = email_from_token(read_cookie(event))
     if email is None:
         raise AuthError("Entre para continuar.", 401)
@@ -107,9 +114,18 @@ def _route(event: dict, method: str, path: str) -> dict:
         return _http(200, {"assinatura": alterar_renovacao(email, body["manter"])})
     if path == "/conversations" and method == "GET":
         return _http(200, {"conversas": list_conversations(email)})
+    if path == "/conversations/arquivadas" and method == "GET":
+        return _http(200, {"conversas": list_conversations(email, arquivadas=True)})
     if path == "/conversations" and method == "POST":
+        exigir_mensagem(email)
         return _http(201, create_conversation(email))
     conversation_id, action = _conversation_path(path)
+    if conversation_id and action == "arquivo" and method == "POST":
+        if not isinstance(body.get("arquivada"), bool):
+            raise ValueError("Diga se a conversa fica arquivada.")
+        return _http(200, arquivar_conversa(email, conversation_id, body["arquivada"]))
+    if conversation_id and action == "compartilhar" and method == "POST":
+        return _http(200, {"token": compartilhar_conversa(email, conversation_id)})
     if conversation_id and action == "" and method == "GET":
         return _http(200, get_conversation(email, conversation_id))
     if conversation_id and action == "" and method == "DELETE":
@@ -201,10 +217,7 @@ def tribunal_informado(value: object) -> str:
 def com_tribunal(pergunta: str, tribunal: str) -> str:
     if not tribunal:
         return pergunta
-    linha = (
-        f"Busque no tribunal {tribunal} ({nome_tribunal(tribunal)}). "
-        f"Use o campo tribunal com o código {tribunal}."
-    )
+    linha = instrucao_da_corte(tribunal)
     if not pergunta:
         return linha
     return f"{linha}\n\n{pergunta}"
@@ -260,62 +273,92 @@ def incluir_ementas(texto: str, decisoes: list[dict]) -> str:
     """Coloca a ementa inteira de cada processo citado, uma vez só."""
     linhas = texto.split("\n")
     for item in decisoes:
-        ementa = str(item.get("ementa") or "").strip()
+        ementa = " ".join(str(item.get("ementa") or "").split())
         processo = str(item.get("processo") or "").strip()
         if not ementa:
             continue
-        if not _ja_tem("\n".join(linhas), ementa):
-            bloco = f"Ementa: {ementa}"
-            if processo and any(processo in linha for linha in linhas):
-                novas: list[str] = []
-                colocado = False
-                for linha in linhas:
-                    novas.append(linha)
-                    if not colocado and processo in linha:
-                        novas.append(bloco)
-                        colocado = True
-                linhas = novas
-            else:
-                if linhas and linhas[-1] != "":
-                    linhas.append("")
-                if processo:
-                    linhas.append(f"Processo: {processo}")
-                linhas.append(bloco)
-                link = str(item.get("link") or "").strip()
-                if link and link not in "\n".join(linhas):
-                    linhas.append(link)
         linhas = _sem_copia(linhas, ementa)
+        resto = _falta_corpo(linhas, ementa)
+        if resto:
+            bloco = f"Ementa: {resto}"
+            linhas = _inserir_ementa(linhas, bloco, processo, str(item.get("link") or "").strip())
     return "\n".join(linhas).strip()
 
 
+def _inserir_ementa(linhas: list[str], bloco: str, processo: str, link: str) -> list[str]:
+    if processo and any(processo in linha for linha in linhas):
+        novas: list[str] = []
+        colocado = False
+        for linha in linhas:
+            novas.append(linha)
+            if not colocado and linha.strip().startswith("Ementa:"):
+                novas.append(bloco)
+                colocado = True
+        if not colocado:
+            novas = []
+            for linha in linhas:
+                novas.append(linha)
+                if not colocado and processo in linha:
+                    novas.append(bloco)
+                    colocado = True
+        linhas = novas
+    else:
+        if linhas and linhas[-1] != "":
+            linhas.append("")
+        if processo:
+            linhas.append(f"Processo: {processo}")
+        linhas.append(bloco)
+        if link and link not in "\n".join(linhas):
+            linhas.append(link)
+    return linhas
+
+
+def _falta_corpo(linhas: list[str], ementa: str) -> str:
+    """Devolve o trecho da ementa que ainda não está numa linha Ementa."""
+    corpos = [_corpo_ementa(linha) for linha in linhas if linha.strip().startswith("Ementa:")]
+    corpos = [corpo for corpo in corpos if corpo]
+    if ementa in corpos:
+        return ""
+    prefixo = max((corpo for corpo in corpos if ementa.startswith(corpo)), key=len, default="")
+    resto = ementa[len(prefixo) :].strip()
+    if any(resto == corpo or (resto and resto in corpo) for corpo in corpos):
+        return ""
+    return resto
+
+
+def _corpo_ementa(linha: str) -> str:
+    return " ".join(linha.strip().removeprefix("Ementa:").split())
+
+
 def _sem_copia(linhas: list[str], ementa: str) -> list[str]:
-    """Mantém uma linha Ementa e tira o mesmo texto do restante da resposta."""
+    """Mantém a linha Ementa e tira o mesmo texto do restante da resposta."""
     chave = " ".join(ementa.split())
-    palavras = ementa.split()
+    palavras = chave.split()
     padrao = re.compile(r"\s+".join(re.escape(palavra) for palavra in palavras))
     viu = False
     novas: list[str] = []
     for linha in linhas:
         limpa = linha.strip()
         if limpa.startswith("Ementa:"):
-            corpo = " ".join(limpa.removeprefix("Ementa:").split())
+            corpo = _corpo_ementa(limpa)
             if corpo == chave:
                 if viu:
                     continue
                 viu = True
-                novas.append(f"Ementa: {ementa}")
+                novas.append(f"Ementa: {chave}")
                 continue
-        if len(palavras) >= 3 and not limpa.startswith("Ementa:") and padrao.search(linha):
+            novas.append(f"Ementa: {corpo}")
+            continue
+        normalizada = " ".join(limpa.split())
+        if len(normalizada) >= 80 and normalizada in chave:
+            continue
+        if len(palavras) >= 3 and padrao.search(linha):
             resto = re.sub(r"\s+", " ", padrao.sub(" ", linha)).strip(" ,;.:-–—")
             if resto:
                 novas.append(resto)
             continue
         novas.append(linha)
     return novas
-
-
-def _ja_tem(texto: str, ementa: str) -> bool:
-    return " ".join(ementa.split()) in " ".join(texto.split())
 
 
 def _ultimas_decisoes(tool_blocks: dict[int, list[str]], tool_json: list[object]) -> list[dict]:
@@ -428,6 +471,13 @@ def _json(event: dict) -> dict:
     if not isinstance(payload, dict):
         raise ValueError("O pedido precisa ser um objeto.")
     return payload
+
+
+def _share_path(path: str) -> str:
+    parts = [piece for piece in path.split("/") if piece]
+    if len(parts) == 2 and parts[0] == "compartilhamentos":
+        return parts[1]
+    return ""
 
 
 def _conversation_path(path: str) -> tuple[str, str]:

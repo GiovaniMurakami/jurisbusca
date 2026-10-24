@@ -2,7 +2,7 @@ import { Fragment, ReactNode } from "react";
 import { Icon } from "./icons";
 
 const INLINE =
-  /\*\*(.+?)\*\*|\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|(https:\/\/(?:[a-z0-9-]+\.)+jus\.br\/[^\s)>\]]+)|\*(.+?)\*/g;
+  /`([^`\n]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|(https:\/\/(?:[a-z0-9-]+\.)+jus\.br\/[^\s)>\]]+)|\*(.+?)\*/g;
 
 export function openDecision(url: string): string {
   try {
@@ -23,9 +23,10 @@ export function openDecision(url: string): string {
 
 export function Answer({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
-  text = semEmentaRepetida(text);
+  text = comQuebras(semEmentaRepetida(text));
   let paragraph: string[] = [];
   let list: string[] = [];
+  let numerada = false;
 
   function flushParagraph() {
     if (paragraph.length === 0) {
@@ -40,34 +41,64 @@ export function Answer({ text }: { text: string }) {
     if (list.length === 0) {
       return;
     }
+    const Tag = numerada ? "ol" : "ul";
     blocks.push(
-      <ul key={blocks.length}>
+      <Tag key={blocks.length}>
         {list.map((item, index) => (
           <li key={index}>{inline(item)}</li>
         ))}
-      </ul>,
+      </Tag>,
     );
     list = [];
+    numerada = false;
   }
 
-  for (const raw of text.split("\n")) {
-    const line = raw.trim();
+  function abrirLista(ordenada: boolean) {
+    if (list.length > 0 && numerada !== ordenada) {
+      flushList();
+    }
+    numerada = ordenada;
+  }
+
+  const lines = text.split("\n");
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index].trim();
     if (!line) {
       flushParagraph();
       flushList();
+      index += 1;
+      continue;
+    }
+    if (/^([-*_])\1{2,}$/.test(line)) {
+      flushParagraph();
+      flushList();
+      index += 1;
       continue;
     }
     const heading = line.match(/^#{1,3}\s+(.+)$/);
-    if (heading) {
+    const titulo = line.match(/^\*\*([^*]+)\*\*$/);
+    if (heading || titulo) {
       flushParagraph();
       flushList();
-      blocks.push(<h2 key={blocks.length}>{inline(heading[1])}</h2>);
+      blocks.push(<h2 key={blocks.length}>{inline((heading ?? titulo)![1])}</h2>);
+      index += 1;
       continue;
     }
     const item = line.match(/^[-*]\s+(.+)$/);
     if (item) {
       flushParagraph();
+      abrirLista(false);
       list.push(item[1]);
+      index += 1;
+      continue;
+    }
+    const passo = line.match(/^\d{1,2}\.\s+(.+)$/);
+    if (passo && !pareceEmentaNumerada(line)) {
+      flushParagraph();
+      abrirLista(true);
+      list.push(passo[1]);
+      index += 1;
       continue;
     }
     flushList();
@@ -79,14 +110,40 @@ export function Answer({ text }: { text: string }) {
           <DecisionLink href={endereco[1]} />
         </p>,
       );
+      index += 1;
       continue;
     }
     if (line.startsWith("Ementa:")) {
       flushParagraph();
-      blocks.push(<Ementa key={blocks.length} texto={line.slice("Ementa:".length).trim()} />);
+      const partes = [line.slice("Ementa:".length).trim()];
+      index += 1;
+      while (index < lines.length && segueEmenta(lines[index].trim())) {
+        partes.push(lines[index].trim());
+        index += 1;
+      }
+      for (const pedaco of separarEmenta(partes)) {
+        blocks.push(<Ementa key={blocks.length} texto={pedaco} />);
+      }
+      const corpo = lerCorpoSolto(lines, index);
+      if (corpo) {
+        blocks.push(<Ementa key={blocks.length} texto={corpo.texto} />);
+        index = corpo.proximo;
+      }
+      continue;
+    }
+    if (pareceCorpo(line) && linhaLonga(line)) {
+      flushParagraph();
+      const partes = [line];
+      index += 1;
+      while (index < lines.length && segueEmenta(lines[index].trim())) {
+        partes.push(lines[index].trim());
+        index += 1;
+      }
+      blocks.push(<Ementa key={blocks.length} texto={partes.join(" ")} />);
       continue;
     }
     paragraph.push(line);
+    index += 1;
   }
   flushParagraph();
   flushList();
@@ -95,17 +152,19 @@ export function Answer({ text }: { text: string }) {
 }
 
 function Ementa({ texto }: { texto: string }) {
-  const previa = previaDaEmenta(texto);
+  const limpo = texto.replace(/\s+/g, " ").trim();
+  const previa = previaDaEmenta(limpo);
   if (!previa) {
     return (
       <blockquote>
         <span className="rotulo">Ementa</span>
-        {inline(texto)}
+        {inline(limpo)}
       </blockquote>
     );
   }
+  const umaLinha = limpo.length > 480;
   return (
-    <details className="ementa">
+    <details className={umaLinha ? "ementa linha" : "ementa"}>
       <summary>
         <span className="ementa-topo">
           <span className="rotulo">Ementa</span>
@@ -118,11 +177,87 @@ function Ementa({ texto }: { texto: string }) {
             <Icon nome="seta" />
           </span>
         </span>
-        <span className="recorte">{previa}</span>
+        <span className="recorte">{umaLinha ? limpo : previa}</span>
       </summary>
-      <div className="corpo">{inline(texto)}</div>
+      <div className="corpo">{inline(limpo)}</div>
     </details>
   );
+}
+
+function separarEmenta(partes: string[]): string[] {
+  const linhas = partes.map((parte) => parte.trim()).filter(Boolean);
+  if (linhas.length <= 1) {
+    return linhas;
+  }
+  const primeira = linhas[0];
+  const resto = linhas.slice(1).join(" ");
+  if (primeira.length <= 480 && resto.length > 200) {
+    return [primeira, resto];
+  }
+  return [linhas.join(" ")];
+}
+
+function segueEmenta(line: string): boolean {
+  if (!line || line.startsWith("Ementa:")) {
+    return false;
+  }
+  if (/^#{1,3}\s+/.test(line) || /^[-*]\s+/.test(line)) {
+    return false;
+  }
+  if (/^(?:link:\s*)?https:\/\/\S+$/i.test(line)) {
+    return false;
+  }
+  if (/^(?:processo|número do processo|classe|órgão julgador|orgao julgador)\b/i.test(line)) {
+    return false;
+  }
+  if (/^\d+\.\s+Número do Processo\b/i.test(line)) {
+    return false;
+  }
+  return true;
+}
+
+function lerCorpoSolto(lines: string[], inicio: number): { texto: string; proximo: number } | null {
+  let cursor = inicio;
+  while (cursor < lines.length && !lines[cursor].trim()) {
+    cursor += 1;
+  }
+  if (cursor >= lines.length || !pareceCorpo(lines[cursor].trim())) {
+    return null;
+  }
+  const partes = [lines[cursor].trim()];
+  cursor += 1;
+  while (cursor < lines.length && segueEmenta(lines[cursor].trim())) {
+    partes.push(lines[cursor].trim());
+    cursor += 1;
+  }
+  const texto = partes.join(" ");
+  if (texto.length <= 200) {
+    return null;
+  }
+  return { texto, proximo: cursor };
+}
+
+function comQuebras(text: string): string {
+  return text
+    .split("\n")
+    .map((linha) => (linha.trim().startsWith("Ementa:") || pareceEmentaNumerada(linha) ? linha : quebrarEnumeracao(linha)))
+    .join("\n");
+}
+
+function quebrarEnumeracao(linha: string): string {
+  return linha.replace(/\s+(?=\d{1,2}\.\s+(?:\*\*)?[A-Za-zÁÉÍÓÚÂÊÔÃÕÇ])/g, "\n");
+}
+
+function pareceEmentaNumerada(linha: string): boolean {
+  return /CASO EM EXAME|QUESTÕES EM DISCUSSÃO|RAZÕES DE DECIDIR|DISPOSITIVO E TESE|DISPOSITIVOS RELEVANTES|JURISPRUDÊNCIA RELEVANTE/.test(linha);
+}
+
+function pareceCorpo(line: string): boolean {
+  return /^\d+\.\s+\S/.test(line) && line.length > 80;
+}
+
+function linhaLonga(line: string): boolean {
+  return line.replace(/\s+/g, " ").trim().length > 480;
 }
 
 function previaDaEmenta(texto: string): string | null {
@@ -170,9 +305,21 @@ function semEmentaRepetida(text: string): string {
   }
   let resultado = filtradas.join("\n");
   for (const corpo of [...corpos].sort((a, b) => b.length - a.length)) {
+    resultado = tirarTrecho(resultado, corpo);
     resultado = tirarCopia(resultado, corpo);
   }
   return resultado;
+}
+
+function tirarTrecho(texto: string, ementa: string): string {
+  const saida: string[] = [];
+  for (const linha of texto.split("\n")) {
+    const limpa = linha.trim().replace(/\s+/g, " ");
+    if (limpa.startsWith("Ementa:") || limpa.length < 80 || !ementa.includes(limpa)) {
+      saida.push(linha);
+    }
+  }
+  return saida.join("\n");
 }
 
 function tirarCopia(texto: string, ementa: string): string {
@@ -220,20 +367,22 @@ function inline(text: string): ReactNode[] {
       nodes.push(text.slice(cursor, start));
     }
     if (match[1]) {
-      nodes.push(<strong key={start}>{match[1]}</strong>);
-    } else if (match[2] && match[3]) {
-      const href = openDecision(match[3]);
-      const label = decisaoUrl(match[2]) ? "Abrir acórdão" : match[2];
+      nodes.push(match[1]);
+    } else if (match[2]) {
+      nodes.push(<strong key={start}>{match[2]}</strong>);
+    } else if (match[3] && match[4]) {
+      const href = openDecision(match[4]);
+      const label = decisaoUrl(match[3]) ? "Abrir acórdão" : match[3];
       nodes.push(
         <a key={start} className="atalho" href={href} target="_blank" rel="noreferrer">
           {label}
           <Icon nome="externo" />
         </a>,
       );
-    } else if (match[4]) {
-      nodes.push(<DecisionLink key={start} href={match[4]} />);
     } else if (match[5]) {
-      nodes.push(<em key={start}>{match[5]}</em>);
+      nodes.push(<DecisionLink key={start} href={match[5]} />);
+    } else if (match[6]) {
+      nodes.push(<em key={start}>{match[6]}</em>);
     }
     cursor = start + match[0].length;
   }

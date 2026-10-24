@@ -80,6 +80,6 @@ python scripts/recommend.py --region us-east-1 --wait \
   --evaluator-arn "$EVALUATOR_ARN"
 ```
 
-`--type ferramenta` sugere a descrição de `buscar_jurisprudencia` e não usa o avaliador.
+`--type ferramenta` sugere a descrição de `buscar_tjsp` e não usa o avaliador.
 
 Isto devolve pesquisa dos julgados publicados. Não é parecer jurídico.

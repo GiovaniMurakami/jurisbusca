@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { abrirCheckout, Plano } from "./billing";
+import { Compartilhada } from "./Compartilhada";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
 import { Workspace } from "./Workspace";
@@ -41,6 +42,7 @@ export function App() {
     { id: "teste", nome: "Teste", preco: "R$ 1,00", intervalo: "mês", ilimitado: true, mensagens: null },
   ]);
   const aplicativo = path === "/entrar" || path === "/app";
+  const compartilhada = path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : "";
 
   useEffect(() => {
     api<{ planos: Plano[] }>("/planos")
@@ -84,6 +86,9 @@ export function App() {
     });
   }, [estado, go]);
 
+  if (compartilhada) {
+    return <Compartilhada token={compartilhada} onHome={() => go("/")} />;
+  }
   if (!aplicativo) {
     return (
       <Landing

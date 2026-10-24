@@ -6,9 +6,9 @@ Uma pergunta percorre quatro lugares. O navegador mostra a conversa. A função 
 navegador  /api
     →  função Chat
         →  AgentCore Harness
-            →  Gateway  buscar_jurisprudencia
+            →  Gateway  buscar_tjsp, buscar_tjac, …
                 →  função Search
-                    →  e-SAJ resultadoCompleta.do
+                    →  o site da ferramenta chamada
 ```
 
 O MCP do Claude Code entra no mesmo agente por `POST /`, com o cookie da conta. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
@@ -22,8 +22,9 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 | Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim` e os ids do Stripe |
 | Evento Stripe | `STRIPE#id` | `EVENT` | marca do webhook já aplicado, com `ttl` |
 | Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |
-| Conversa | `USER#email` | `CONV#uuid` | título, prévia e `harnessSessionId` |
+| Conversa | `USER#email` | `CONV#uuid` | título, prévia, `harnessSessionId`, `archivedAt` e `shareToken` |
 | Mensagem | `CONV#uuid` | `MSG#` + nanossegundos | papel, texto e a marca de anexo |
+| Compartilhamento | `SHARE#token` | `SHARE` | e-mail e id da conversa. Some quando a conversa é apagada |
 
 O hash da senha usa scrypt com `n=2**14`, `r=8`, `p=1`. O cookie guarda o token cru. A tabela guarda o SHA-256.
 
@@ -31,7 +32,9 @@ Há duas memórias. O DynamoDB é o histórico que a pessoa relê. O `harnessSes
 
 ## A busca
 
-`SearchParams` aceita `livre`, `ementa`, `processo`, `aspas`, `classe`, `assunto`, `orgao_julgador`, `comarca`, `inicio`, `fim`, `tipo`, `pagina` e `tribunal`. Sem `tribunal`, a busca é o TJSP. `TJAC`, `TJAL`, `TJAM` e `TJMS` usam o mesmo formulário do e-SAJ, cada um no próprio host. `TJBA`, `TJDFT`, `TJES`, `TJPA` e `TJSC` leem a consulta pública da própria corte. As outras siglas estaduais entram na lista e a busca explica o limite da página. `TRT15` usa a consulta pública em `jurisprudencia.jt.jus.br`, filtrada para o TRT-15. Datas são `DD/MM/AAAA`, as duas juntas. No TRT-15 elas filtram a data de juntada. No TJES a data exibida é a de juntada. No TJDFT, no TJES e no TJPA esta leitura não envia o período. `tipo` é `A` para acórdão ou `D` para decisão monocrática. `comarca`, `orgao_julgador`, `assunto` e `classe` por código valem no TJSP. A resposta traz `filtros` com o que foi consultado, para o recorte seguinte repetir a ementa e o tribunal.
+Cada site com leitura automática é uma ferramenta do gateway: `buscar_tjsp`, `buscar_tjac`, `buscar_tjal`, `buscar_tjam`, `buscar_tjms`, `buscar_tjba`, `buscar_tjdft`, `buscar_tjes`, `buscar_tjpa`, `buscar_tjsc` e `buscar_trt15`. O nome visível ao agente leva o prefixo do alvo, `tjsp-cjsg___`. A função lê `bedrockAgentCoreToolName` no contexto e fixa a corte. Uma chamada direta, sem esse nome, continua aceitando `tribunal` no corpo; vazio é o TJSP. Corte sem leitura não vira ferramenta. O chat, quando a pessoa escolhe uma delas, manda o agente explicar o limite da página.
+
+`SearchParams` aceita `livre`, `ementa`, `processo`, `aspas`, `classe`, `assunto`, `orgao_julgador`, `comarca`, `inicio`, `fim`, `tipo`, `pagina` e `tribunal`. `TJAC`, `TJAL`, `TJAM` e `TJMS` usam o mesmo formulário do e-SAJ, cada um no próprio host. `TJBA`, `TJDFT`, `TJES`, `TJPA` e `TJSC` leem a consulta pública da própria corte. `TRT15` usa a consulta pública em `jurisprudencia.jt.jus.br`, filtrada para o TRT-15. Datas são `DD/MM/AAAA`, as duas juntas. No TRT-15 elas filtram a data de juntada. No TJES a data exibida é a de juntada. No TJDFT, no TJES e no TJPA esta leitura não envia o período. `tipo` é `A` para acórdão ou `D` para decisão monocrática. `comarca`, `orgao_julgador`, `assunto` e `classe` por código valem no TJSP e só existem na ferramenta `buscar_tjsp`. A resposta traz `filtros` com o que foi consultado, para o recorte seguinte repetir a ementa na mesma ferramenta.
 
 A resposta da ferramenta traz `total`, `busca_ampla`, `pagina` e `decisoes`. Cada decisão tem processo, classe, assunto, relator, comarca, órgão, datas, a ementa inteira e o link. Se a ementa não repete os termos, ela sai da lista e o campo `aviso` diz para não citá-la.
 

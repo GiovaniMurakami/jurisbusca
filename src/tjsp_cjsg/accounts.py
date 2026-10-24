@@ -72,11 +72,12 @@ def email_from_token(token: str, store: Store | None = None) -> str | None:
     return str(session["email"])
 
 
-def list_conversations(email: str, store: Store | None = None) -> list[dict]:
+def list_conversations(email: str, *, arquivadas: bool = False, store: Store | None = None) -> list[dict]:
     table = store or get_store()
     rows = table.query_pk(f"USER#{email}", "CONV#")
-    rows.sort(key=lambda item: item.get("updatedAt", ""), reverse=True)
-    return [_conversation_view(item) for item in rows]
+    chosen = [item for item in rows if bool(item.get("archivedAt")) == arquivadas]
+    chosen.sort(key=lambda item: item.get("updatedAt", ""), reverse=True)
+    return [_conversation_view(item) for item in chosen]
 
 
 def create_conversation(email: str, store: Store | None = None) -> dict:
@@ -106,10 +107,65 @@ def get_conversation(email: str, conversation_id: str, store: Store | None = Non
 
 def delete_conversation(email: str, conversation_id: str, store: Store | None = None) -> None:
     table = store or get_store()
-    _owned(table, email, conversation_id)
+    item = _owned(table, email, conversation_id)
+    token = str(item.get("shareToken") or "")
+    if token:
+        table.delete(f"SHARE#{token}", "SHARE")
     table.delete(f"USER#{email}", f"CONV#{conversation_id}")
     for message in table.query_pk(f"CONV#{conversation_id}", "MSG#"):
         table.delete(message["pk"], message["sk"])
+
+
+def arquivar_conversa(
+    email: str,
+    conversation_id: str,
+    arquivada: bool,
+    store: Store | None = None,
+) -> dict:
+    table = store or get_store()
+    item = _owned(table, email, conversation_id)
+    if arquivada:
+        item["archivedAt"] = _now()
+    else:
+        item.pop("archivedAt", None)
+    table.put(item)
+    return _conversation_view(item)
+
+
+def compartilhar_conversa(email: str, conversation_id: str, store: Store | None = None) -> str:
+    table = store or get_store()
+    item = _owned(table, email, conversation_id)
+    token = str(item.get("shareToken") or "")
+    if token and table.get(f"SHARE#{token}", "SHARE"):
+        return token
+    token = secrets.token_urlsafe(18)
+    table.put(
+        {
+            "pk": f"SHARE#{token}",
+            "sk": "SHARE",
+            "email": email,
+            "conversationId": conversation_id,
+            "createdAt": _now(),
+        }
+    )
+    item["shareToken"] = token
+    table.put(item)
+    return token
+
+
+def ler_compartilhamento(token: str, store: Store | None = None) -> dict:
+    table = store or get_store()
+    share = table.get(f"SHARE#{token}", "SHARE")
+    if share is None:
+        raise AuthError("Este link não está mais disponível.", 404)
+    try:
+        item = _owned(table, str(share["email"]), str(share["conversationId"]))
+    except AuthError as exc:
+        raise AuthError("Este link não está mais disponível.", 404) from exc
+    return {
+        "titulo": item.get("title") or "Nova conversa",
+        "mensagens": _messages(table, str(share["conversationId"])),
+    }
 
 
 def add_exchange(
@@ -226,6 +282,7 @@ def _conversation_view(item: dict) -> dict:
         "titulo": item.get("title") or "Nova conversa",
         "previa": item.get("preview") or "",
         "atualizado": item.get("updatedAt") or item.get("createdAt") or "",
+        "arquivada": bool(item.get("archivedAt")),
     }
 
 

@@ -8,13 +8,13 @@ O pacote R `tjsp` não entra em execução. A busca fala direto com o tribunal.
 
 - `src/tjsp_cjsg/search.py` e `parse.py` leem uma página do e-SAJ. `trt.py` lê o TRT-15. `tribunais.py` lista as cortes.
 - `src/tjsp_cjsg/handler.py` é a Lambda que o Gateway chama.
-- `src/tjsp_cjsg/schema.py` é o contrato dessa ferramenta.
+- `src/tjsp_cjsg/schema.py` é o contrato das ferramentas. Cada site com leitura é uma: `buscar_` e a sigla em minúsculas.
 - `agent/system_prompt.txt` é a instrução do harness.
 - A avaliação online fica na stack: avaliador `CitacaoFiel` e configuração `TjspQualidade`, amostra de 10%. `scripts/recommend.py` pede a otimização e não aplica o texto.
 - `src/tjsp_cjsg/chat.py` é a API HTTP da página e do MCP.
 - `src/tjsp_cjsg/accounts.py` e `store.py` guardam conta, cookie e histórico.
 - `src/tjsp_cjsg/billing.py` é o catálogo de planos e a conversa com o Stripe. `scripts/criar_plano_stripe.py` cria o preço na conta.
-- `web/` é o site. A página pública fica em `/`. A aplicação fica em `/entrar` e `/app`.
+- `web/` é o site. A página pública fica em `/`. A aplicação fica em `/entrar` e `/app`. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
 - `src/tjsp_cjsg/mcp_server.py` é o servidor MCP local. A skill está em `.claude/skills/tjsp-jurisprudencia/`.
 - `openapi.yaml` descreve a API HTTP. `docs/arquitetura.md` descreve o caminho de uma consulta.
 
@@ -24,7 +24,7 @@ A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisõe
 
 Cada decisão citada leva processo, classe, órgão, data, ementa e o campo `link` inteiro. No e-SAJ o link é `getArquivo.do` do host daquele tribunal, com `cdAcordao`, `cdForo` e `casChecked=true`. Sem `cdForo`, o e-SAJ diz que não conseguiu exibir a decisão. No TRT-15 o link é a consulta do processo no PJe.
 
-A sessão da pessoa é o cookie `tjsp_sessao`, HttpOnly. O token não vai no JSON nem no `localStorage`. A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `assessor-tribunal`. O texto de uma petição segue uma vez para a consulta e não é gravado; o histórico guarda só a marca de anexo.
+A sessão da pessoa é o cookie `tjsp_sessao`, HttpOnly. O token não vai no JSON nem no `localStorage`. A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `assessor-tribunal`. O texto de uma petição segue uma vez para a consulta e não é gravado; o histórico guarda só a marca de anexo. Arquivar tira a conversa da lista e mantém o fio. Compartilhar grava um token e a leitura pública devolve título e mensagens. Apagar a conversa apaga o token.
 
 `POST /` exige o cookie `tjsp_sessao`, o mesmo da página. É o caminho do MCP. Sem sessão a função responde 401 e não chama o agente.
 
@@ -36,7 +36,7 @@ Entre uma página e outra do e-SAJ há uma pausa de um segundo. A consulta do TR
 
 ## Modelo e deploy
 
-A região é `us-east-1`. O modelo no ar é `us.amazon.nova-2-lite-v1:0`. O Nova Pro desta conta quebra no nome da ferramenta, que contém `___`. A conta AWS é `164704185653`. Dentro de `infra/`, com o profile `default`, `npx aws-cdk deploy TjspJurisprudencia` publica produção e `npx aws-cdk deploy TjspJurisprudenciaHomolog` publica homologação. Os nomes físicos de produção não levam sufixo. Homologação usa o sufixo `homolog` na função, na tabela, no gateway e no harness, e não cria a avaliação online.
+A região é `us-east-1`. O modelo no ar é `us.amazon.nova-2-lite-v1:0`. O Nova Pro desta conta quebra no nome da ferramenta, que contém `___`. Cada ferramenta do gateway continua nesse formato, `tjsp-cjsg___buscar_` e a sigla. A conta AWS é `164704185653`. Dentro de `infra/`, com o profile `default`, `npx aws-cdk deploy TjspJurisprudencia` publica produção e `npx aws-cdk deploy TjspJurisprudenciaHomolog` publica homologação. Os nomes físicos de produção não levam sufixo. Homologação usa o sufixo `homolog` na função, na tabela, no gateway e no harness, e não cria a avaliação online.
 
 O site de produção é `https://main.d34vbamn1fgnay.amplifyapp.com` e acompanha a branch `main`. Homologação fica em `https://homolog.d34vbamn1fgnay.amplifyapp.com`, na branch `homolog` do mesmo app. Essa branch define `VITE_API_BASE=/homolog-api`. A regra `/api/<*>` encaminha para a função de chat de produção e `/homolog-api/<*>` para a de homologação. As duas tiram o prefixo.
 

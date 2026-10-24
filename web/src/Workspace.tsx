@@ -5,7 +5,7 @@ import { abrirCheckout, alterarRenovacao, type Assinatura } from "./billing";
 import { Retrato, Wordmark } from "./brand";
 import { extractFile } from "./extract";
 import { Icon } from "./icons";
-import { definirSom, somAtivo, tocar } from "./sounds";
+import { tocar } from "./sounds";
 import { useDitado } from "./speech";
 import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTribunal } from "./tribunais";
 
@@ -21,6 +21,8 @@ export function Workspace({
   onUnauthorized: () => void;
 }) {
   const [conversas, setConversas] = useState<Conversa[]>([]);
+  const [arquivadas, setArquivadas] = useState(false);
+  const [copiado, setCopiado] = useState("");
   const [aberta, setAberta] = useState<ConversaAberta | null>(null);
   const [pergunta, setPergunta] = useState("");
   const [documento, setDocumento] = useState("");
@@ -34,7 +36,6 @@ export function Workspace({
   const [progresso, setProgresso] = useState(0);
   const [pendente, setPendente] = useState<Mensagem | null>(null);
   const [destaque, setDestaque] = useState("");
-  const [som, setSom] = useState(somAtivo);
   const [assinatura, setAssinatura] = useState<Assinatura | null | undefined>(undefined);
   const [painel, setPainel] = useState(false);
   const [confirmarRenovacao, setConfirmarRenovacao] = useState(false);
@@ -88,11 +89,29 @@ export function Workspace({
   }, []);
 
   useEffect(() => {
-    api<{ conversas: Conversa[] }>("/conversations")
-      .then((payload) => setConversas(payload.conversas))
-      .catch((error) => fail(error, onUnauthorized, setErro))
-      .finally(() => setCarregando(false));
-  }, [onUnauthorized]);
+    let ativo = true;
+    setCarregando(true);
+    const caminho = arquivadas ? "/conversations/arquivadas" : "/conversations";
+    api<{ conversas: Conversa[] }>(caminho)
+      .then((payload) => {
+        if (ativo) {
+          setConversas(payload.conversas);
+        }
+      })
+      .catch((error) => {
+        if (ativo) {
+          fail(error, onUnauthorized, setErro);
+        }
+      })
+      .finally(() => {
+        if (ativo) {
+          setCarregando(false);
+        }
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [arquivadas, onUnauthorized]);
 
   useEffect(() => {
     const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -158,6 +177,10 @@ export function Workspace({
       return;
     }
     parar();
+    if (assinatura === null) {
+      setErro("Assine o plano Teste para enviar mensagens. Ele custa R$ 1 por mês e não tem limite.");
+      return;
+    }
     setEnviando(true);
     setErro("");
     setPergunta("");
@@ -170,12 +193,13 @@ export function Workspace({
     });
     setDestaque("pendente");
     tocar("sai");
+    let novaId = "";
     try {
       let id = aberta?.id;
       if (!id) {
         const created = await api<Conversa>("/conversations", { method: "POST" });
         id = created.id;
-        setConversas((current) => [created, ...current.filter((item) => item.id !== created.id)]);
+        novaId = created.id;
       }
       const saved = await api<ConversaAberta>(`/conversations/${id}/messages`, {
         method: "POST",
@@ -192,6 +216,9 @@ export function Workspace({
         arquivoRef.current.value = "";
       }
     } catch (error) {
+      if (novaId) {
+        await api(`/conversations/${novaId}`, { method: "DELETE" }).catch(() => undefined);
+      }
       setPendente(null);
       setDestaque("");
       setPergunta(texto);
@@ -253,6 +280,39 @@ export function Workspace({
     }
   }
 
+  async function mudarArquivo(id: string) {
+    const arquivar = !arquivadas;
+    try {
+      await api(`/conversations/${id}/arquivo`, {
+        method: "POST",
+        body: JSON.stringify({ arquivada: arquivar }),
+      });
+      setConversas((current) => current.filter((item) => item.id !== id));
+      if (arquivar && aberta?.id === id) {
+        nova();
+      }
+    } catch (error) {
+      fail(error, onUnauthorized, setErro);
+    }
+  }
+
+  async function compartilhar(id: string) {
+    try {
+      const payload = await api<{ token: string }>(`/conversations/${id}/compartilhar`, { method: "POST" });
+      const url = `${window.location.origin}/c/${payload.token}`;
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        setErro(`O link é ${url}`);
+        return;
+      }
+      setCopiado(id);
+      window.setTimeout(() => setCopiado((atual) => (atual === id ? "" : atual)), 2000);
+    } catch (error) {
+      fail(error, onUnauthorized, setErro);
+    }
+  }
+
   async function sair() {
     await api("/logout", { method: "POST" }).catch(() => undefined);
     onLeave();
@@ -264,12 +324,19 @@ export function Workspace({
 
   return (
     <div className="aplicacao">
+      {menu ? (
+        <button type="button" className="cortina" aria-label="Fechar conversas" onClick={() => setMenu(false)} />
+      ) : null}
       <aside className={menu ? "aberta" : ""}>
         <div className="lado-topo">
           <Wordmark />
           <button type="button" onClick={nova}>
             <Icon nome="mais" />
             Nova conversa
+          </button>
+          <button type="button" className="filtro" aria-pressed={arquivadas} onClick={() => setArquivadas((atual) => !atual)}>
+            <Icon nome={arquivadas ? "mensagem" : "arquivo"} />
+            {arquivadas ? "Conversas" : "Arquivadas"}
           </button>
         </div>
         <ul className="lista">
@@ -278,6 +345,8 @@ export function Workspace({
               <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
               Carregando conversas
             </li>
+          ) : conversas.length === 0 ? (
+            <li className="lista-espera">{arquivadas ? "Nenhuma conversa arquivada." : "Nenhuma conversa ainda."}</li>
           ) : (
             conversas.map((conversa) => (
               <li key={conversa.id} className={aberta?.id === conversa.id ? "item ativo" : "item"}>
@@ -288,6 +357,21 @@ export function Workspace({
                     <span>{conversa.previa || "Sem mensagens"}</span>
                   </span>
                 </button>
+                <div className="item-acoes">
+                <button
+                  type="button"
+                  aria-label={arquivadas ? `Restaurar ${conversa.titulo}` : `Arquivar ${conversa.titulo}`}
+                  onClick={() => mudarArquivo(conversa.id)}
+                >
+                  <Icon nome={arquivadas ? "restaurar" : "arquivo"} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={copiado === conversa.id ? `Link copiado de ${conversa.titulo}` : `Compartilhar ${conversa.titulo}`}
+                  onClick={() => compartilhar(conversa.id)}
+                >
+                  <Icon nome="compartilhar" />
+                </button>
                 <button
                   type="button"
                   className={segurando === conversa.id ? "apagar segurando" : "apagar"}
@@ -296,8 +380,12 @@ export function Workspace({
                     if (event.button !== 0) {
                       return;
                     }
-                    event.currentTarget.setPointerCapture(event.pointerId);
                     segurarExclusao(conversa.id);
+                    try {
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                    } catch {
+                      // O segurar segue pelo pointerup quando o navegador não entrega o ponteiro.
+                    }
                   }}
                   onPointerUp={soltarExclusao}
                   onPointerCancel={soltarExclusao}
@@ -322,6 +410,7 @@ export function Workspace({
                   />
                   <Icon nome="lixeira" />
                 </button>
+                </div>
               </li>
             ))
           )}
@@ -365,28 +454,31 @@ export function Workspace({
       ) : null}
       <section className="conversa">
         <header className="barra">
-          <button type="button" className="texto menu" onClick={() => setMenu((value) => !value)}>
+          <button type="button" className="texto menu" aria-label="Conversas" onClick={() => setMenu((value) => !value)}>
             <Icon nome="menu" />
-            Conversas
+            <span>Conversas</span>
           </button>
           <h1>{aberta?.titulo || "Assessor"}</h1>
           <div className="barra-acoes">
-            <button
-              type="button"
-              className="texto"
-              aria-pressed={som}
-              aria-label={som ? "Desligar o som" : "Ligar o som"}
-              onClick={() => {
-                const proximo = !som;
-                definirSom(proximo);
-                setSom(proximo);
-                if (proximo) {
-                  tocar("chega");
-                }
-              }}
-            >
-              <Icon nome={som ? "som" : "mudo"} />
-            </button>
+            <label className="tribunal">
+              <span className="sr">Tribunal</span>
+              <select
+                aria-label="Tribunal"
+                value={tribunal}
+                disabled={enviando}
+                onChange={(event) => {
+                  const codigo = event.target.value as CodigoTribunal;
+                  setTribunal(codigo);
+                  definirTribunal(codigo);
+                }}
+              >
+                {TRIBUNAIS.map((item) => (
+                  <option key={item.codigo} value={item.codigo}>
+                    {item.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         </header>
         <div className="fio">
@@ -456,25 +548,6 @@ export function Workspace({
           {ouvindo ? <p className="ouvindo" role="status">Ouvindo… fale a pergunta</p> : null}
           <div className="acoes">
             <div className="ferramentas">
-              <label className="tribunal">
-                <span className="sr">Tribunal</span>
-                <select
-                  aria-label="Tribunal"
-                  value={tribunal}
-                  disabled={enviando}
-                  onChange={(event) => {
-                    const codigo = event.target.value as CodigoTribunal;
-                    setTribunal(codigo);
-                    definirTribunal(codigo);
-                  }}
-                >
-                  {TRIBUNAIS.map((item) => (
-                    <option key={item.codigo} value={item.codigo}>
-                      {item.nome}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <button
                 type="button"
                 className={ouvindo ? "microfone ativo" : "microfone"}

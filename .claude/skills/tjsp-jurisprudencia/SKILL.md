@@ -2,15 +2,16 @@
 name: tjsp-jurisprudencia
 description: >-
   Consulta jurisprudência publicada de segundo grau no e-SAJ, no TJBA, no
-  TJDFT, no TJES, no TJPA, no TJSC e no TRT-15. As outras siglas estaduais
-  entram na ferramenta e a resposta explica o limite da página pública. Use
-  quando a pessoa pedir acórdão, ementa, jurisprudência, julgado, número de
-  processo, ou quiser cruzar uma petição com decisões de segundo grau.
+  TJDFT, no TJES, no TJPA, no TJSC e no TRT-15. O agente tem uma ferramenta
+  por site. As outras siglas estaduais não têm ferramenta e a resposta
+  explica o limite da página pública. Use quando a pessoa pedir acórdão,
+  ementa, jurisprudência, julgado, número de processo, ou quiser cruzar uma
+  petição com decisões de segundo grau.
 ---
 
 # Jurisprudência do TJSP
 
-A consulta é a ferramenta MCP `consultar_jurisprudencia` do servidor `tjsp-jurisprudencia`. Ela chama a API do projeto. A API pesquisa o tribunal e devolve o que encontrou. Sem tribunal na pergunta, a busca é o TJSP. O campo é a sigla, como TJSP ou TJBA. Código desconhecido devolve a lista aceita.
+A consulta é a ferramenta MCP `consultar_jurisprudencia` do servidor `tjsp-jurisprudencia`. Ela chama a API do projeto. A API pede ao agente a ferramenta do site da corte. Sem tribunal na pergunta, a busca é o TJSP, na ferramenta `buscar_tjsp`. O campo da mensagem é a sigla, como TJSP ou TJBA. Código desconhecido devolve a lista aceita.
 
 Não busque o julgado na web e não invente processo, relator, data, órgão ou ementa. Se a ferramenta falhar, diga a falha. Isto não é parecer jurídico.
 

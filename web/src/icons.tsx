@@ -23,6 +23,30 @@ const TRACOS: Record<string, ReactNode> = {
       <path d="M7 7l1 13h8l1-13" />
     </>
   ),
+  arquivo: (
+    <>
+      <path d="M3 8h18v11H3z" />
+      <path d="M2 8l2.5-3h15L22 8" />
+      <path d="M10 12h4" />
+    </>
+  ),
+  restaurar: (
+    <>
+      <path d="M3 8h18v11H3z" />
+      <path d="M2 8l2.5-3h15L22 8" />
+      <path d="M12 16V10" />
+      <path d="M9 12l3-3 3 3" />
+    </>
+  ),
+  compartilhar: (
+    <>
+      <circle cx="6" cy="12" r="2" />
+      <circle cx="17" cy="7" r="2" />
+      <circle cx="17" cy="17" r="2" />
+      <path d="M8 11.2 15 8.2" />
+      <path d="M8 12.8 15 15.8" />
+    </>
+  ),
   clipe: <path d="M20 11.5 11.2 20.3a5.2 5.2 0 0 1-7.4-7.4l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6" />,
   enviar: (
     <>

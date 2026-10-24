@@ -26,12 +26,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from tjsp_cjsg.schema import (  # noqa: E402
     ALLOWED_TOOLS,
-    GATEWAY_TOOL_NAME,
+    FERRAMENTAS,
     HARNESS_TOOL_NAME,
-    INPUT_SCHEMA,
     TARGET_NAME,
-    TOOL_DESCRIPTION,
-    TOOL_NAME,
 )
 
 PROMPT_PATH = ROOT / "agent" / "system_prompt.txt"
@@ -95,15 +92,16 @@ class TjspJurisprudenciaStack(Stack):
             type="AWS::BedrockAgentCore::Gateway",
             properties={
                 "Name": service,
-                "Description": "Ferramenta de consulta de jurisprudência dos tribunais de justiça e do TRT-15.",
+                "Description": "Consulta de jurisprudência. Cada site com leitura automática é uma ferramenta.",
                 "RoleArn": gateway_role.role_arn,
                 "AuthorizerType": "AWS_IAM",
                 "ProtocolType": "MCP",
                 "ProtocolConfiguration": {
                     "Mcp": {
                         "Instructions": (
-                            "Chame buscar_jurisprudencia com o tema, o processo ou o "
-                            "período. tribunal recebe a sigla da corte; código desconhecido devolve a lista. "
+                            "Cada corte com leitura automática é uma ferramenta: "
+                            + ", ".join(ferramenta.nome for ferramenta in FERRAMENTAS)
+                            + ". Sem corte na pergunta, chame buscar_tjsp. "
                             "Cada chamada devolve uma página."
                         )
                     }
@@ -129,7 +127,7 @@ class TjspJurisprudenciaStack(Stack):
             properties={
                 "GatewayIdentifier": gateway.ref,
                 "Name": TARGET_NAME,
-                "Description": "Busca de julgados de segundo grau no e-SAJ.",
+                "Description": "Busca de julgados de segundo grau. Cada site é uma ferramenta.",
                 "CredentialProviderConfigurations": [
                     {"CredentialProviderType": "GATEWAY_IAM_ROLE"}
                 ],
@@ -140,10 +138,11 @@ class TjspJurisprudenciaStack(Stack):
                             "ToolSchema": {
                                 "InlinePayload": [
                                     {
-                                        "Name": TOOL_NAME,
-                                        "Description": TOOL_DESCRIPTION,
-                                        "InputSchema": _cfn_schema(INPUT_SCHEMA),
+                                        "Name": ferramenta.nome,
+                                        "Description": ferramenta.descricao,
+                                        "InputSchema": _cfn_schema(ferramenta.esquema),
                                     }
+                                    for ferramenta in FERRAMENTAS
                                 ]
                             },
                         }
