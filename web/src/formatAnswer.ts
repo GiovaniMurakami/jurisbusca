@@ -100,12 +100,9 @@ export function prepararResposta(texto: string): string {
       saida.push(`Ementa: ${corpo}`);
       return;
     }
-    if (ehTituloDeEmenta(linha) || ehTraco(linha)) {
-      return;
-    }
     saida.push(linha);
   });
-  return limpar(separarPassos(saida));
+  return limpar(saida);
 }
 
 function quebrarCampos(texto: string): string[] {
@@ -141,7 +138,7 @@ function donoDaEmenta(corpo: string, numeros: Set<string>): string | null {
 function completar(base: string, fragmentos: string[]): string {
   const extras = fragmentos.filter(
     (fragmento) =>
-      fragmento.length <= 60 &&
+      fragmento.length <= 180 &&
       !ehRoteiro(fragmento) &&
       !base.includes(fragmento) &&
       !base.startsWith(fragmento),
@@ -157,28 +154,7 @@ function trecho(fragmento: string, inteira: string): boolean {
 }
 
 function ehRoteiro(texto: string): boolean {
-  return /Caso em Exame|Questão em Discussão|Razões de Decidir|Dispositivo/.test(texto) && texto.length < 400 && !CNJ.test(texto);
-}
-
-function ehTituloDeEmenta(linha: string): boolean {
-  const limpa = semMarcacao(linha).replace(/^ementa:\s*/i, "").trim();
-  if (!limpa) {
-    return /^ementa:\s*$/i.test(linha.trim());
-  }
-  return /^(?:[IVXLC]{1,6}\.\s*)?(?:Caso em Exame|Quest(?:ão|ões) em Discussão|Razões de Decidir|Dispositivo(?: e Tese)?|Dispositivos Relevantes|Jurisprudência Relevante)\s*:?$/i.test(limpa);
-}
-
-function ehTraco(linha: string): boolean {
-  return /^[-–—_]{1,3}$/.test(linha.trim());
-}
-
-const PASSO = /\d{1,2}\.\s+(?:período|periodo|classe|comarca|expressão mais específica|expressao mais especifica)\b/i;
-
-function separarPassos(linhas: string[]): string[] {
-  return linhas.flatMap((linha) => {
-    const partes = linha.split(new RegExp(`(?=${PASSO.source})`, "i")).map((parte) => parte.trim()).filter(Boolean);
-    return partes.length > 1 ? partes : [linha];
-  });
+  return /Caso em Exame|Questão em Discussão|Razões de Decidir/.test(texto) && texto.length < 400 && !CNJ.test(texto);
 }
 
 function limpar(linhas: string[]): string {

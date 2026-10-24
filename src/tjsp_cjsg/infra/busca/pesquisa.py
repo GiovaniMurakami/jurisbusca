@@ -218,12 +218,7 @@ def build_response(
         payload["aviso"] = (
             "A consulta encontrou mais de 40 julgados. Cite no máximo estas "
             f"{len(shown)} decisões, com a ementa inteira e o link. "
-            "Não transcreva a ementa: cite processo, classe, órgão, data e o link. "
-            "A função cola a ementa. "
-            "Depois sugira um recorte com o que estas decisões mostram: "
-            "o período entre as datas de julgamento, o nome da classe, "
-            "a comarca ou o órgão, e duas ou três palavras mais estreitas tiradas das ementas. "
-            "Uma sugestão por linha. Omita o filtro que não apareceu. Não invente. "
+            "Depois peça um período, uma classe ou uma expressão menor. "
             "Se a pessoa responder com um desses recortes, repita a ementa "
             "e os demais campos de filtros e acrescente só o recorte. "
             "Não transcreva mais decisões do que estas."

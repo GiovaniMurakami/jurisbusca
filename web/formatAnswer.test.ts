@@ -54,9 +54,7 @@ assert.equal(linhas[criminalLinha + 3], "**Órgão Julgador:** 14ª Câmara de D
 assert.ok(linhas[criminalLinha + 5].includes(link));
 assert.equal(linhas[civelLinha + 2], "Classe: Apelação Cível");
 assert.equal(linhas[civelLinha + 3], "Órgão Julgador: 13ª Câmara de Direito Público");
-assert.ok(texto.includes("1. Período: informe uma data."));
-assert.ok(texto.includes("2. Classe: escolha uma classe."));
-assert.ok(!texto.includes("Para reduzir o resultado:"));
+assert.ok(texto.includes("Para refinar: 1. Período: informe uma data. 2. Classe: escolha uma classe."));
 assert.ok(!linhas.some((linha) => linha === "Ementa: APELAÇÃO CRIMINAL."));
 assert.ok(!linhas.some((linha) => linha.includes("Caso em Exame II. Questão")));
 

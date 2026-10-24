@@ -27,13 +27,12 @@ def test_login_sets_an_httponly_cookie(monkeypatch):
     assert json.loads(me["body"])["email"] == "ana@example.com"
 
 
-def test_a_follow_up_drops_the_previous_summaries(monkeypatch):
+def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
-    recebidas = []
+    sessions = []
     monkeypatch.setattr(
         "tjsp_cjsg.chat.perguntar",
-        lambda pergunta, sessao, documento="": recebidas.append((sessao, pergunta))
-        or f"Ementa: {'palavra ' * 2000}\nachei {pergunta}",
+        lambda pergunta, sessao, documento="": sessions.append(sessao) or f"achei {pergunta}",
     )
     token = _token(_request("POST", "/signup", {"email": "bia@example.com", "password": "senha-forte"})["cookies"][0])
     conceder_plano(
@@ -60,10 +59,7 @@ def test_a_follow_up_drops_the_previous_summaries(monkeypatch):
     )
 
     assert first["statusCode"] == 200
-    assert recebidas[0][0] != recebidas[1][0]
-    assert "erro médico oftalmológico" in recebidas[1][1]
-    assert "dano moral" in recebidas[1][1]
-    assert "palavra palavra" not in recebidas[1][1]
+    assert sessions[0] == sessions[1]
     body = json.loads(second["body"])
     assert [item["papel"] for item in body["mensagens"]] == ["user", "assistant", "user", "assistant"]
     assert body["titulo"] == "erro médico oftalmológico"
