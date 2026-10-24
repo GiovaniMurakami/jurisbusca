@@ -55,6 +55,7 @@ assert.ok(linhas[criminalLinha + 5].includes(link));
 assert.equal(linhas[civelLinha + 2], "Classe: Apelação Cível");
 assert.equal(linhas[civelLinha + 3], "Órgão Julgador: 13ª Câmara de Direito Público");
 assert.ok(texto.includes("Para refinar: 1. Período: informe uma data. 2. Classe: escolha uma classe."));
+assert.ok(linhas.includes("Próximos passos"));
 assert.ok(!linhas.some((linha) => linha === "Ementa: APELAÇÃO CRIMINAL."));
 assert.ok(!linhas.some((linha) => linha.includes("Caso em Exame II. Questão")));
 
@@ -119,5 +120,61 @@ assert.ok(!linhasSeguidas.some((linha) => linha.startsWith(`Processo:${primeiro}
 assert.ok(linhasSeguidas.includes("**Classe:** Apelação Cível"));
 assert.ok(linhasSeguidas.includes("**Data do julgamento:** 16/09/2026"));
 assert.equal(prepararResposta(seguida), seguida);
+
+const comPassos = prepararResposta(
+  [
+    `Processo: ${criminal}`,
+    `Ementa: ${ementaCriminal}`,
+    "Próximos passos",
+    "1. Período",
+    "2. Classe",
+    "3. Comarca",
+    "4. Expressão mais específica",
+  ].join("\n"),
+);
+const linhasPassos = comPassos.split("\n");
+const ementaUnica = linhasPassos.find((linha) => linha.startsWith("Ementa:")) ?? "";
+assert.equal(ementaUnica, `Ementa: ${ementaCriminal}`);
+assert.ok(!ementaUnica.includes("Próximos passos"));
+assert.ok(!ementaUnica.includes("1. Período"));
+const junto = prepararResposta(
+  [`Processo: ${criminal}`, `Ementa: ${ementaCriminal}`, "**Link:**", link, "Classe: Apelação Criminal"].join("\n"),
+);
+assert.ok(junto.includes(`Link: ${link}`));
+assert.ok(!junto.includes("**Link:**"));
+assert.equal(junto.split("\n").filter((linha) => linha.startsWith("Link:")).length, 1);
+assert.ok(junto.includes("Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema."));
+assert.ok(junto.includes("- Período: datas de início e fim do julgamento."));
+assert.ok(junto.includes("- Expressão mais específica: um termo mais estreito da ementa."));
+assert.equal(junto.includes("- Comarca"), false);
+assert.ok(junto.trim().endsWith("Se precisar de outro recorte, é só dizer."));
+assert.equal(junto.split("\n").filter((linha) => linha === "Próximos passos").length, 1);
+assert.equal(prepararResposta(junto), junto);
+
+assert.deepEqual(linhasPassos.slice(-5), [
+  "Próximos passos",
+  "1. Período",
+  "2. Classe",
+  "3. Comarca",
+  "4. Expressão mais específica",
+]);
+
+const comTitulo = prepararResposta(
+  [
+    `Processo: ${criminal}`,
+    `Ementa: ${ementaCriminal}`,
+    "---",
+    "### Próximos passos",
+    "",
+    "Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema.",
+    "",
+    "- **Período:** o ano de 2026",
+    "- **Classe:** Apelação Criminal",
+  ].join("\n"),
+);
+const ementaDoTitulo = comTitulo.split("\n").find((linha) => linha.startsWith("Ementa:")) ?? "";
+assert.equal(ementaDoTitulo.includes("Próximos passos"), false);
+assert.ok(comTitulo.split("\n").some((linha) => linha.trim() === "### Próximos passos"));
+assert.ok(comTitulo.includes("- **Período:** o ano de 2026"));
 
 console.log("formatAnswer ok");

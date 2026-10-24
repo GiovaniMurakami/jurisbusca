@@ -1,0 +1,97 @@
+# Decisões
+
+O Assessor pesquisa jurisprudência publicada de segundo grau. O registro abaixo é o que o código já cumpre. `docs/arquitetura.md` descreve o caminho de uma consulta.
+
+## O que a pesquisa é
+
+A resposta cita o que o tribunal publicou. Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado. O pacote R `tjsp` não entra em execução. A busca fala direto com o tribunal.
+
+Sem tribunal na pergunta, a busca é o TJSP. TJAC, TJAL, TJAM e TJMS usam o e-SAJ de cada estado. TJBA, TJDFT, TJES, TJPA e TJSC usam a consulta pública da corte. O TRT-15 entra pela consulta pública da jurisprudência nacional da Justiça do Trabalho, filtrada para esse tribunal. A página do próprio TRT-15 pede captcha e não recebe a consulta automática. As outras siglas estaduais aparecem no seletor, e a resposta explica o limite da página: captcha, recusa ou leitura ainda não disponível.
+
+Cada corte com leitura tem a própria ferramenta, no formato `tjsp-cjsg___buscar_` e a sigla. O Nova Pro desta conta quebra nesse nome, porque ele contém `___`. O modelo no ar é o Nova Lite, `us.amazon.nova-2-lite-v1:0`.
+
+## Como a busca filtra
+
+O tema vai no campo `ementa`, com duas a quatro palavras. Ou e não ditos na frase viram OU e NÃO na ementa, e o e-SAJ aplica esses operadores. O campo `livre` é uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca.
+
+A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. A resposta leva no máximo cinco decisões, também quando o total é menor que 40. Um recorte novo volta à página 1. Se a página consultada não tiver decisão e o total for maior que zero, a resposta usa a primeira página. Se o total passa de 40, a primeira frase diz que a busca é ampla, informa o total e sugere termos mais específicos tirados das ementas. A resposta pede um recorte: período, classe, comarca ou uma expressão mais específica. O número que a resposta diz ter encontrado é o campo `total`. Não é a quantidade de decisões dessa amostra. Se o modelo contar a amostra, ou se a geração estourar o limite, a função monta a resposta com o total, as cinco decisões e o fechamento.
+
+Datas vão no formato `DD/MM/AAAA`, as duas juntas. No TJSP elas filtram a data do julgamento. No TRT-15 e a data mostrada no TJES são a de juntada. No TJSC o período filtra a data da decisão. TJDFT, TJES e TJPA não recebem período nesta leitura, e a resposta repete esse aviso.
+
+No TJSP, `classe` aceita o nome, como Apelação Criminal, e a busca troca pelo código do e-SAJ. Qualquer classe, ou menos, exceto ou sem uma classe, não manda esse código: a amostra deixa a classe citada de fora e o total do tribunal continua o de todas as classes. Assunto, órgão e comarca por código também só existem nessa ferramenta. Nas outras, esses códigos ficam vazios. O nome da câmara, da comarca ou do relator, quando não há código, vai na ementa.
+
+A primeira página do e-SAJ sai na hora. A pausa de um segundo fica antes da página 2 e de novo antes da página 3. Se a ligação cai antes de qualquer resposta, a busca espera um segundo e tenta a mesma consulta mais uma vez. A consulta do TRT-15 também espera um segundo. O User-Agent leva `TJSP_CONTACT`. No TRT-15 ele segue o formato de um navegador, porque o portal recusa os outros. A função de busca reserva duas execuções ao mesmo tempo.
+
+## A mensagem seguinte
+
+A mensagem seguinte continua a mesma consulta. O recorte mantém a ementa, a classe e os demais filtros, e muda só o que a pessoa pediu. A ementa da busca fica como está, mesmo com mais de quatro palavras.
+
+Semana passada, mês passado, ontem, hoje, um ano e um intervalo de datas são período. Entram em `inicio` e `fim`. Não viram texto de ementa nem de `livre`. Um ano, como em 2024, substitui o período já usado e vai de 01/01 a 31/12. Primeiro de setembro, ou 1º de setembro, é só esse dia, com o ano dito na frase. A ementa dessa busca é a última que a pessoa nomeou no fio, não o termo gravado na última consulta. Se a frase disser o termo, a ementa passa a ser só esse termo. Quando a função lê esse período ou esse termo, ela mesma faz a busca e escreve a resposta. A função grava os filtros da última ferramenta na conversa e os recoloca na mensagem seguinte, junto com a data de hoje em `America/Sao_Paulo`. O texto que a pessoa escreveu continua o que aparece na bolha. Uma consulta nova só começa quando o assunto muda.
+
+A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Esse id permanece na conversa. Se a ferramenta já devolveu as decisões, mesmo com o JSON cortado ou a geração no teto de tokens, a função monta a resposta com o total, no máximo cinco ementas e o fechamento, e a sessão permanece. Se a ferramenta não chegou, a função troca o id e tenta a mesma pergunta mais uma vez. A tentativa que falha não entra no histórico. A mensagem seguinte não abre outra sessão e não reenvia as ementas já citadas.
+
+## O que a resposta contém
+
+Cada decisão citada leva processo, classe, órgão, data, ementa e o campo `link` inteiro. O modelo escreve a citação curta, numa linha que começa com `Processo:`, e não escreve nem resume a ementa. A função cola, logo depois dessa linha, o texto inteiro que a ferramenta devolveu. A página mostra essa ementa por completo. Se o modelo não escrever a ementa, a função ainda coloca o texto inteiro da ferramenta, junto do processo. A ementa oficial não é omitida. A geração do modelo para em 2048 tokens. O teto do harness continua em 24000, para a ementa da ferramenta caber no retorno.
+
+O site corta a espera por volta de 30 segundos. A resposta precisa voltar antes disso. Copiar cinco ementas na geração passava desse tempo e a página recebia 504, mesmo com a função ainda trabalhando.
+
+No e-SAJ o link é `getArquivo.do` do host daquele tribunal, com `cdAcordao`, `cdForo` e `casChecked=true`. Sem `cdForo`, o e-SAJ diz que não conseguiu exibir a decisão. No TRT-15 o link é a consulta do processo no PJe. Nas outras cortes o link é a URL que a ferramenta devolveu. O endereço não é encurtado e o host não é trocado.
+
+Quando a resposta traz decisões, a conversa continua. O texto abaixo é o fechamento. Ele fica depois da última decisão, fora da ementa:
+
+```text
+Próximos passos
+
+Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema.
+
+- Período: datas de início e fim do julgamento.
+- Classe: o tipo de processo, como uma apelação.
+- Expressão mais específica: um termo mais estreito da ementa.
+
+Se precisar de outro recorte, é só dizer.
+```
+
+Quando a ferramenta devolve decisões, a função escreve a resposta a partir delas: o total, no máximo cinco, a ementa inteira e esse fechamento. O texto do modelo não entra. A sugestão de cada linha sai do ano, da classe ou de um termo da ementa. Comarca e órgão julgador não entram no fechamento, porque a consulta não recorta por esses códigos. Se o título `Próximos passos` já está na resposta, ele fica como foi escrito e ninguém grava um segundo bloco. Se o modelo encerrar na última decisão e a ferramenta não trouxe decisões, `incluir_ementas` grava o texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Uma consulta sem decisão não ganha esse fechamento.
+
+Não tire o bloco para encurtar a resposta e não o esconda dentro da ementa. A frase não vira uma pergunta aberta. O recorte seguinte continua a mesma consulta.
+
+`tests/test_fechamento.py` trava esse texto na função, na página, no prompt e no aviso da busca ampla. `pytest` não chama a API. `pytest -m e2e` fala com a função de chat de homologação, em `https://dmi5slbphzus6s5i6euxu5cpxa0eltlo.lambda-url.us-east-1.on.aws/`. O e2e lê `ASSESSOR_E2E_EMAIL` e `ASSESSOR_E2E_SENHA` do ambiente ou do `.env`. A senha não entra no repositório. Ele entra, abre uma conversa, pede um processo e confere o fechamento. No fim, apaga a conversa.
+
+## Conta, sessão e assinatura
+
+A sessão é o cookie `tjsp_sessao`, HttpOnly, `SameSite=Lax` e `Secure` fora do desenvolvimento local. O token não vai no JSON nem no `localStorage`. A função recusa origem fora da lista, corta o corpo em 100 KB e tira marcação HTML e byte nulo do texto.
+
+Login e cadastro aceitam 60 tentativas em 15 minutos. Leitura, 120. Mutação, 72. Consulta ao agente, 48. O contador fica na tabela, em `RATE#`.
+
+A mensagem só segue para o agente se a conta tem assinatura vigente. O plano publicado é o Teste: R$ 1 por mês, mensagens ilimitadas, lookup `assessor_teste`. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
+
+O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `PROFILE` traz `plano` `bypass`, `franquia` `ilimitado` e `periodoFim` no futuro. O Stripe não grava nem substitui esse plano.
+
+O texto de uma petição segue uma vez para a consulta e não é gravado. O histórico guarda só a marca de anexo. Arquivar tira a conversa da lista e mantém o fio. Compartilhar grava um token, e a leitura pública devolve título e mensagens. Apagar a conversa apaga o token.
+
+`POST /` é o caminho do MCP e exige o mesmo cookie da página. Sem sessão a função responde 401 e não chama o agente.
+
+A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `assessor-tribunal`.
+
+## Página
+
+`/` é a apresentação. `/entrar` cria a conta ou entra. `/app` é o chat. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
+
+No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do Assessor é o assistente robô.
+
+## Código
+
+O domínio não importa o DynamoDB nem o Stripe. A composição entrega o repositório. A função HTTP só encaminha para `executar`. Cada ação de conta, conversa e assinatura é uma classe com `criar` e `executar`, no próprio arquivo. `composicao/casos.py` reúne as três composições.
+
+## Publicação
+
+A região é `us-east-1`. A conta AWS é `164704185653`. Pull request em `main` ou `homolog` só roda a suíte. Push em `homolog` publica a stack de homologação. Push em `main` publica a de produção e o site no Amplify. A branch `production` acompanha o mesmo commit, e o workflow que publica a stack escuta `main`.
+
+Os nomes físicos de produção não levam sufixo. Homologação usa o sufixo `homolog` na função, na tabela, no gateway e no harness, e não cria a avaliação online. A avaliação de produção é o avaliador `CitacaoFiel` e a configuração `TjspQualidade`, numa amostra de 10%. `scripts/recommend.py` pede uma sugestão e não aplica o texto.
+
+O site de produção é `https://main.d34vbamn1fgnay.amplifyapp.com`. Homologação fica em `https://homolog.d34vbamn1fgnay.amplifyapp.com` e define `VITE_API_BASE=/homolog-api`. A regra `/api/<*>` encaminha para a função de chat de produção e `/homolog-api/<*>` para a de homologação. As duas tiram o prefixo.
+
+O deploy pelo Actions repete o `cdk deploy`. Não muda modelo, teto de tokens nem prompt. No commit que criou os workflows, a URL da função de chat passou a aceitar só as origens do site e do localhost, com credencial, e o pacote da função passou a levar o pacote `tjsp_cjsg` inteiro. Sem `--context contact`, o User-Agent da busca fica `consulta-pontual`.
+
+A release `v0.2.0` está em `main`. O recorte que guarda os filtros da consulta anterior entrou no código depois dessa release e segue no próximo publish.

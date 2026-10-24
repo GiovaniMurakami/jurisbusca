@@ -21,6 +21,8 @@ python -m tjsp_cjsg --processo "1015366-43.2020.8.26.0008"
 pytest
 ```
 
+`pytest` não chama a API. O e2e de homologação é `pytest -m e2e`. Ele lê `ASSESSOR_E2E_EMAIL` e `ASSESSOR_E2E_SENHA` do ambiente ou do `.env`. A senha fica fora do repositório. O teste entra, pede um processo e confere o fechamento da conversa.
+
 ## Página
 
 O front em `web/` abre na página do Assessor. A aplicação, com cookie `HttpOnly`, histórico e conversa que continua, fica em `/entrar`. Em desenvolvimento o Vite encaminha `/api` para a função `Chat`. No Amplify, a regra `/api/*` faz o mesmo, para o cookie ficar no domínio da página.

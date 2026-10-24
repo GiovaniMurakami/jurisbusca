@@ -7,6 +7,7 @@ import { extractFile } from "./extract";
 import { Icon } from "./icons";
 import { tocar } from "./sounds";
 import { useDitado } from "./speech";
+import { Esqueleto, EsqueletoFio, EsqueletoLista, EsqueletoPainel } from "./Skeleton";
 import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTribunal } from "./tribunais";
 
 const SEGURAR_EXCLUSAO = 900;
@@ -22,6 +23,9 @@ export function Workspace({
 }) {
   const [conversas, setConversas] = useState<Conversa[]>([]);
   const [arquivadas, setArquivadas] = useState(false);
+  const [arquivoEstado, setArquivoEstado] = useState<Record<string, "andamento" | "feito">>({});
+  const [avisoLista, setAvisoLista] = useState("");
+  const [novaPronta, setNovaPronta] = useState(false);
   const [copiado, setCopiado] = useState("");
   const [aberta, setAberta] = useState<ConversaAberta | null>(null);
   const [pergunta, setPergunta] = useState("");
@@ -32,6 +36,8 @@ export function Workspace({
   const [extraindo, setExtraindo] = useState(false);
   const [menu, setMenu] = useState(false);
   const [carregando, setCarregando] = useState(true);
+  const [abrindo, setAbrindo] = useState(false);
+  const [assinando, setAssinando] = useState(false);
   const [segurando, setSegurando] = useState("");
   const [progresso, setProgresso] = useState(0);
   const [pendente, setPendente] = useState<Mensagem | null>(null);
@@ -44,8 +50,13 @@ export function Workspace({
   const [erroRenovacao, setErroRenovacao] = useState("");
   const [tribunal, setTribunal] = useState<CodigoTribunal>(tribunalSalvo);
   const arquivoRef = useRef<HTMLInputElement>(null);
+  const avisoListaTimer = useRef(0);
+  const novaTimer = useRef(0);
+  const perguntaRef = useRef<HTMLTextAreaElement>(null);
+  const listaArquivo = useRef(false);
   const fimRef = useRef<HTMLDivElement>(null);
   const renovandoRef = useRef(false);
+  const envioRef = useRef(0);
   const exclusaoRef = useRef<number | null>(null);
   const exclusaoConcluida = useRef(false);
   const { ouvindo, comecar, parar } = useDitado(setPergunta, setErro);
@@ -90,6 +101,8 @@ export function Workspace({
     if (exclusaoRef.current !== null) {
       window.cancelAnimationFrame(exclusaoRef.current);
     }
+    window.clearTimeout(avisoListaTimer.current);
+    window.clearTimeout(novaTimer.current);
   }, []);
 
   useEffect(() => {
@@ -122,20 +135,30 @@ export function Workspace({
     fimRef.current?.scrollIntoView({ block: "end", behavior: reduzido ? "auto" : "smooth" });
   }, [aberta, pendente, enviando]);
 
+  function deixarEnvio() {
+    envioRef.current += 1;
+    setEnviando(false);
+    setPendente(null);
+    setDestaque("");
+  }
+
   async function abrir(id: string) {
+    deixarEnvio();
     setErro("");
     soltarExclusao();
     setMenu(false);
-    setPendente(null);
-    setDestaque("");
+    setAbrindo(true);
     try {
       setAberta(await api<ConversaAberta>(`/conversations/${id}`));
     } catch (error) {
       fail(error, onUnauthorized, setErro);
+    } finally {
+      setAbrindo(false);
     }
   }
 
   function nova() {
+    deixarEnvio();
     parar();
     setAberta(null);
     setPergunta("");
@@ -144,11 +167,18 @@ export function Workspace({
     setErro("");
     soltarExclusao();
     setMenu(false);
-    setPendente(null);
-    setDestaque("");
     if (arquivoRef.current) {
       arquivoRef.current.value = "";
     }
+  }
+
+  function abrirNova() {
+    nova();
+    setNovaPronta(true);
+    mostrarAvisoLista("Nova conversa.");
+    window.clearTimeout(novaTimer.current);
+    novaTimer.current = window.setTimeout(() => setNovaPronta(false), 1400);
+    window.requestAnimationFrame(() => perguntaRef.current?.focus());
   }
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
@@ -185,6 +215,8 @@ export function Workspace({
       setErro("Assine o plano Teste para enviar mensagens. Ele custa R$ 1 por mês e não tem limite.");
       return;
     }
+    const envio = envioRef.current + 1;
+    envioRef.current = envio;
     setEnviando(true);
     setErro("");
     setPergunta("");
@@ -209,10 +241,13 @@ export function Workspace({
         method: "POST",
         body: JSON.stringify({ pergunta: texto, documento, tribunal }),
       });
+      setConversas((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+      if (envioRef.current !== envio) {
+        return;
+      }
       setAberta(saved);
       setPendente(null);
       setDestaque(chave(saved.mensagens.length - 1));
-      setConversas((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
       setDocumento("");
       setArquivo("");
       tocar("chega");
@@ -223,6 +258,9 @@ export function Workspace({
       if (novaId) {
         await api(`/conversations/${novaId}`, { method: "DELETE" }).catch(() => undefined);
       }
+      if (envioRef.current !== envio) {
+        return;
+      }
       setPendente(null);
       setDestaque("");
       setPergunta(texto);
@@ -231,7 +269,9 @@ export function Workspace({
       }
       fail(error, onUnauthorized, setErro);
     } finally {
-      setEnviando(false);
+      if (envioRef.current === envio) {
+        setEnviando(false);
+      }
     }
   }
 
@@ -284,18 +324,45 @@ export function Workspace({
     }
   }
 
+  function mostrarAvisoLista(texto: string) {
+    setAvisoLista(texto);
+    window.clearTimeout(avisoListaTimer.current);
+    avisoListaTimer.current = window.setTimeout(() => setAvisoLista(""), 4000);
+  }
+
   async function mudarArquivo(id: string) {
+    if (arquivoEstado[id]) {
+      return;
+    }
     const arquivar = !arquivadas;
+    const listaNaHora = arquivadas;
+    setArquivoEstado((atual) => ({ ...atual, [id]: "andamento" }));
     try {
       await api(`/conversations/${id}/arquivo`, {
         method: "POST",
         body: JSON.stringify({ arquivada: arquivar }),
       });
-      setConversas((current) => current.filter((item) => item.id !== id));
+      setArquivoEstado((atual) => ({ ...atual, [id]: "feito" }));
+      mostrarAvisoLista(arquivar ? "Conversa arquivada." : "Conversa restaurada.");
       if (arquivar && aberta?.id === id) {
         nova();
       }
+      window.setTimeout(() => {
+        if (listaArquivo.current === listaNaHora) {
+          setConversas((current) => current.filter((item) => item.id !== id));
+        }
+        setArquivoEstado((atual) => {
+          const seguinte = { ...atual };
+          delete seguinte[id];
+          return seguinte;
+        });
+      }, 1100);
     } catch (error) {
+      setArquivoEstado((atual) => {
+        const seguinte = { ...atual };
+        delete seguinte[id];
+        return seguinte;
+      });
       fail(error, onUnauthorized, setErro);
     }
   }
@@ -322,6 +389,7 @@ export function Workspace({
     onLeave();
   }
 
+  listaArquivo.current = arquivadas;
   const ocupado = enviando || extraindo;
   const podeEnviar = pergunta.trim().length > 0 || documento.length > 0;
   const mensagens = pendente ? [...(aberta?.mensagens ?? []), pendente] : (aberta?.mensagens ?? []);
@@ -334,40 +402,62 @@ export function Workspace({
       <aside className={menu ? "aberta" : ""}>
         <div className="lado-topo">
           <Wordmark />
-          <button type="button" onClick={nova}>
-            <Icon nome="mais" />
-            Nova conversa
+          <button
+            type="button"
+            className={novaPronta ? "confirmada" : undefined}
+            aria-label={novaPronta ? "Nova conversa aberta" : "Nova conversa"}
+            onClick={abrirNova}
+          >
+            <Icon nome={novaPronta ? "check" : "mais"} />
+            {novaPronta ? "Nova conversa aberta" : "Nova conversa"}
           </button>
-          <button type="button" className="filtro" aria-pressed={arquivadas} onClick={() => setArquivadas((atual) => !atual)}>
-            <Icon nome={arquivadas ? "mensagem" : "arquivo"} />
-            {arquivadas ? "Conversas" : "Arquivadas"}
-          </button>
+          <div className="pilulas" role="tablist" aria-label="Lista de conversas" data-selecao={arquivadas ? "arquivadas" : "conversas"}>
+            <button type="button" role="tab" aria-selected={!arquivadas} onClick={() => setArquivadas(false)}>
+              Conversas
+            </button>
+            <button type="button" role="tab" aria-selected={arquivadas} onClick={() => setArquivadas(true)}>
+              Arquivadas
+            </button>
+          </div>
+          {avisoLista ? <p className="lista-status" role="status">{avisoLista}</p> : null}
         </div>
         <ul className="lista">
           {carregando ? (
-            <li className="lista-espera" role="status">
-              <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
-              Carregando conversas
-            </li>
+            <EsqueletoLista />
           ) : conversas.length === 0 ? (
             <li className="lista-espera">{arquivadas ? "Nenhuma conversa arquivada." : "Nenhuma conversa ainda."}</li>
           ) : (
-            conversas.map((conversa) => (
+            conversas.map((conversa) => {
+              const estadoArquivo = arquivoEstado[conversa.id];
+              const rotuloArquivo = estadoArquivo === "feito"
+                ? (arquivadas ? "Restaurada" : "Arquivada")
+                : estadoArquivo === "andamento"
+                  ? (arquivadas ? "Restaurando…" : "Arquivando…")
+                  : (conversa.previa || "Sem mensagens");
+              const nomeArquivo = estadoArquivo === "feito"
+                ? (arquivadas ? `Restaurada ${conversa.titulo}` : `Arquivada ${conversa.titulo}`)
+                : estadoArquivo === "andamento"
+                  ? (arquivadas ? `Restaurando ${conversa.titulo}` : `Arquivando ${conversa.titulo}`)
+                  : (arquivadas ? `Restaurar ${conversa.titulo}` : `Arquivar ${conversa.titulo}`);
+              return (
               <li key={conversa.id} className={aberta?.id === conversa.id ? "item ativo" : "item"}>
                 <button type="button" className="item-abrir" onClick={() => abrir(conversa.id)}>
                   <Icon nome="mensagem" />
                   <span className="item-texto">
                     <strong>{conversa.titulo}</strong>
-                    <span>{conversa.previa || "Sem mensagens"}</span>
+                    <span className={estadoArquivo ? "item-aviso" : undefined}>{rotuloArquivo}</span>
                   </span>
                 </button>
                 <div className="item-acoes">
                 <button
                   type="button"
-                  aria-label={arquivadas ? `Restaurar ${conversa.titulo}` : `Arquivar ${conversa.titulo}`}
+                  className={estadoArquivo === "feito" ? "feito" : undefined}
+                  aria-busy={estadoArquivo === "andamento"}
+                  aria-label={nomeArquivo}
+                  disabled={Boolean(estadoArquivo)}
                   onClick={() => mudarArquivo(conversa.id)}
                 >
-                  <Icon nome={arquivadas ? "restaurar" : "arquivo"} />
+                  <Icon nome={estadoArquivo === "feito" ? "check" : arquivadas ? "restaurar" : "arquivo"} />
                 </button>
                 <button
                   type="button"
@@ -416,7 +506,8 @@ export function Workspace({
                 </button>
                 </div>
               </li>
-            ))
+              );
+            })
           )}
         </ul>
         <footer className="conta">
@@ -433,7 +524,15 @@ export function Workspace({
             <Icon nome="pessoa" />
             <span>
               <strong>{email}</strong>
-              <small>{assinatura ? `Plano ${assinatura.nome}` : "Sem plano"}</small>
+              <small>
+                {assinatura === undefined ? (
+                  <Esqueleto className="esqueleto-linha curta" />
+                ) : assinatura ? (
+                  `Plano ${assinatura.nome}`
+                ) : (
+                  "Sem plano"
+                )}
+              </small>
             </span>
           </button>
           <button type="button" className="texto" onClick={sair}>
@@ -455,7 +554,8 @@ export function Workspace({
             setAvisoRenovacao("");
             setErroRenovacao("");
           }}
-          onAssinar={() => assinar(setErro)}
+          assinando={assinando}
+          onAssinar={() => assinarPlano(setErro, setAssinando)}
           onRenovar={async (manter) => {
             if (renovandoRef.current) {
               return;
@@ -492,7 +592,16 @@ export function Workspace({
             <Icon nome="menu" />
             <span>Conversas</span>
           </button>
-          <h1>{aberta?.titulo || "Assessor"}</h1>
+          <h1>
+            {abrindo ? (
+              <>
+                <span className="sr">Carregando a conversa</span>
+                <Esqueleto className="esqueleto-titulo" />
+              </>
+            ) : (
+              aberta?.titulo || "Assessor"
+            )}
+          </h1>
           <div className="barra-acoes">
             <label className="tribunal">
               <span className="sr">Tribunal</span>
@@ -516,7 +625,9 @@ export function Workspace({
           </div>
         </header>
         <div className="fio">
-          {mensagens.length ? (
+          {abrindo ? (
+            <EsqueletoFio rotulo="Carregando a conversa" />
+          ) : mensagens.length ? (
             mensagens.map((mensagem, index) => {
               const id = mensagem.quando === "agora" ? "pendente" : chave(index);
               const chega = id === destaque ? " chega" : "";
@@ -549,23 +660,30 @@ export function Workspace({
               <Retrato />
               <p className="espera" role="status">
                 <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
-                Consultando o tribunal
+                {consultaEmAndamento(tribunal)}
               </p>
             </div>
           ) : null}
           <div ref={fimRef} />
         </div>
         <form className="compositor" onSubmit={enviar}>
-          {assinatura === null ? (
+          {assinatura === undefined ? (
+            <div className="aviso-plano" role="status">
+              <span className="sr">Carregando o plano</span>
+              <Esqueleto className="esqueleto-linha" />
+              <Esqueleto className="esqueleto-botao" />
+            </div>
+          ) : assinatura === null ? (
             <div className="aviso-plano">
               <p>O plano Teste custa R$ 1 por mês e libera mensagens ilimitadas.</p>
-              <button type="button" className="acao" onClick={() => assinar(setErro)}>
-                Assinar
+              <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={() => assinarPlano(setErro, setAssinando)}>
+                {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
               </button>
             </div>
           ) : null}
           {erro ? <p className="erro">{erro}</p> : null}
           <textarea
+            ref={perguntaRef}
             value={pergunta}
             onChange={(event) => setPergunta(event.target.value)}
             onKeyDown={(event) => {
@@ -601,7 +719,14 @@ export function Workspace({
               </button>
               <label className="anexo" htmlFor="arquivo">
                 <Icon nome="clipe" />
-                {extraindo ? "Lendo…" : arquivo || "Anexar"}
+                {extraindo ? (
+                  <>
+                    <span className="sr">Lendo o arquivo</span>
+                    <Esqueleto className="esqueleto-linha curta" />
+                  </>
+                ) : (
+                  arquivo || "Anexar"
+                )}
               </label>
               <input
                 ref={arquivoRef}
@@ -611,9 +736,13 @@ export function Workspace({
                 onChange={onFile}
               />
             </div>
-            <button type="submit" disabled={ocupado || !podeEnviar}>
-              <Icon nome="enviar" />
-              {enviando ? "Enviando" : "Enviar"}
+            <button type="submit" disabled={ocupado || !podeEnviar} aria-busy={enviando}>
+              {enviando ? "Enviando" : (
+                <>
+                  <Icon nome="enviar" />
+                  Enviar
+                </>
+              )}
             </button>
           </div>
         </form>
@@ -622,12 +751,17 @@ export function Workspace({
   );
 }
 
+function consultaEmAndamento(tribunal: string): string {
+  return `Consultando no ${tribunal || "TJSP"}`;
+}
+
 function PainelPlano({
   assinatura,
   confirmar,
   renovando,
   aviso,
   falha,
+  assinando,
   onFechar,
   onAssinar,
   onRenovar,
@@ -637,6 +771,7 @@ function PainelPlano({
   renovando: "" | "manter" | "cancelar";
   aviso: string;
   falha: string;
+  assinando: boolean;
   onFechar: () => void;
   onAssinar: () => void;
   onRenovar: (manter: boolean) => void;
@@ -653,8 +788,21 @@ function PainelPlano({
         onClick={(event) => event.stopPropagation()}
       >
         <p className="olho">Seu plano</p>
-        <h2 id="plano-titulo">{assinatura ? assinatura.nome : "Sem plano"}</h2>
-        {assinatura ? (
+        <h2 id="plano-titulo">
+          {assinatura === undefined ? (
+            <>
+              <span className="sr">Carregando o plano</span>
+              <Esqueleto className="esqueleto-titulo" />
+            </>
+          ) : assinatura ? (
+            assinatura.nome
+          ) : (
+            "Sem plano"
+          )}
+        </h2>
+        {assinatura === undefined ? (
+          <EsqueletoPainel />
+        ) : assinatura ? (
           <>
             {assinatura.gerenciavel === false ? (
               <p>{assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`} O plano segue até {ate}.</p>
@@ -664,28 +812,35 @@ function PainelPlano({
                 <p>{assinatura.renova ? `A renovação é em ${ate}.` : `A renovação está cancelada. O plano segue até ${ate}.`}</p>
               </>
             )}
-            {andamento ? <p className="painel-status" role="status">{andamento}</p> : null}
+            {andamento ? (
+              <p className="painel-status" role="status">
+                <span className="sr">{andamento}</span>
+                <Esqueleto className="esqueleto-linha media" />
+              </p>
+            ) : null}
             {falha ? <p className="erro" role="alert">{falha}</p> : null}
             {!andamento && !falha && aviso ? <p className="painel-status" role="status">{aviso}</p> : null}
             <div className="painel-acoes">
               {assinatura.gerenciavel === false ? null : assinatura.renova ? (
-                <button type="button" className={confirmar ? "acao" : "texto"} disabled={renovando !== ""} onClick={() => onRenovar(false)}>
-                  {renovando === "cancelar" ? "Cancelando…" : confirmar ? "Confirmar cancelamento" : "Cancelar renovação"}
+                <button type="button" className={confirmar ? "perigo confirma" : "perigo"} disabled={renovando !== ""} aria-busy={renovando === "cancelar"} onClick={() => onRenovar(false)}>
+                  {renovando === "cancelar" ? <Esqueleto className="esqueleto-no-botao" /> : confirmar ? "Confirmar cancelamento" : "Cancelar renovação"}
                 </button>
               ) : (
-                <button type="button" className="acao" disabled={renovando !== ""} onClick={() => onRenovar(true)}>
-                  {renovando === "manter" ? "Mantendo…" : "Manter renovação"}
+                <button type="button" className="acao" disabled={renovando !== ""} aria-busy={renovando === "manter"} onClick={() => onRenovar(true)}>
+                  {renovando === "manter" ? <Esqueleto className="esqueleto-no-botao" /> : "Manter renovação"}
                 </button>
               )}
-              <button type="button" className="texto" disabled={renovando !== ""} onClick={onFechar}>Fechar</button>
+              <button type="button" className="secundario" disabled={renovando !== ""} onClick={onFechar}>Fechar</button>
             </div>
           </>
         ) : (
           <>
             <p>O plano Teste custa R$ 1 por mês e libera mensagens ilimitadas.</p>
             <div className="painel-acoes">
-              <button type="button" className="acao" onClick={onAssinar}>Assinar</button>
-              <button type="button" className="texto" onClick={onFechar}>Fechar</button>
+              <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={onAssinar}>
+                {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
+              </button>
+              <button type="button" className="secundario" onClick={onFechar}>Fechar</button>
             </div>
           </>
         )}
@@ -702,11 +857,14 @@ function dataPorExtenso(iso: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(data);
 }
 
-function assinar(setErro: (value: string) => void) {
+function assinarPlano(setErro: (value: string) => void, setAssinando: (value: boolean) => void) {
   setErro("");
-  abrirCheckout().catch((error) => {
-    setErro(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
-  });
+  setAssinando(true);
+  abrirCheckout()
+    .catch((error) => {
+      setErro(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
+    })
+    .finally(() => setAssinando(false));
 }
 
 function chave(index: number) {

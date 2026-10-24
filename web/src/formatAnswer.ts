@@ -40,7 +40,7 @@ export function prepararResposta(texto: string): string {
     return numero ? [{ indice, numero }] : [];
   });
   if (processos.length === 0) {
-    return limpar(linhas);
+    return fechar(linhas);
   }
 
   const numeros = new Set(processos.map((item) => item.numero));
@@ -108,7 +108,49 @@ export function prepararResposta(texto: string): string {
     }
     saida.push(linha);
   }
-  return limpar(numerarProcessos(recolherSoltos(saida)));
+  return fechar(numerarProcessos(recolherSoltos(saida)));
+}
+
+const FECHAMENTO = [
+  "Próximos passos",
+  "",
+  "Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema.",
+  "",
+  "- Período: datas de início e fim do julgamento.",
+  "- Classe: o tipo de processo, como uma apelação.",
+  "- Expressão mais específica: um termo mais estreito da ementa.",
+  "",
+  "Se precisar de outro recorte, é só dizer.",
+].join("\n");
+
+function fechar(linhas: string[]): string {
+  return garantirPassos(limpar(juntarLink(linhas)));
+}
+
+function garantirPassos(texto: string): string {
+  const temProcesso = texto.split("\n").some((linha) => PROCESSO.test(semMarcacao(linha)));
+  if (/próximos passos/i.test(texto) || !temProcesso) {
+    return texto;
+  }
+  return `${texto}\n\n${FECHAMENTO}`;
+}
+
+function juntarLink(linhas: string[]): string[] {
+  const saida: string[] = [];
+  for (let indice = 0; indice < linhas.length; indice += 1) {
+    const limpa = semMarcacao(linhas[indice]);
+    if (/^link\s*:\s*$/i.test(limpa)) {
+      const seguinte = (linhas[indice + 1] ?? "").trim();
+      const url = seguinte.match(/^(?:\*\*)?(?:link:\s*)?(https:\/\/\S+?)(?:\*\*)?$/i);
+      if (url) {
+        saida.push(`Link: ${url[1]}`);
+        indice += 1;
+        continue;
+      }
+    }
+    saida.push(linhas[indice].replace(/^\*\*(Link:)\*\*$/i, "$1"));
+  }
+  return saida;
 }
 
 function colarCitacao(linhas: string[]): string[] {
@@ -159,7 +201,7 @@ function numerarProcessos(linhas: string[]): string[] {
 
 function quebrarCampos(texto: string): string[] {
   return texto.split("\n").flatMap((linha) => {
-    if (/^\s*Ementa:/i.test(linha)) {
+    if (/^\s*Ementa:/i.test(linha) || ehFechamento(semMarcacao(linha))) {
       return [linha];
     }
     return linha.replace(QUEBRA_CAMPO, "\n").split("\n");
@@ -231,14 +273,18 @@ function recolherSoltos(linhas: string[]): string[] {
 
 function ehCitacao(linha: string): boolean {
   const limpa = semMarcacao(linha).replace(/\s+/g, " ").trim();
-  if (/^ementa:/i.test(limpa)) {
+  if (/^ementa:/i.test(limpa) || ehFechamento(limpa)) {
     return false;
   }
   return /^processo\s*:/i.test(limpa) && rotulos(limpa) >= 2;
 }
 
-function ehFechamento(linha: string): boolean {
-  return /^(?:próximos passos|para (?:refinar|reduzir|pedir|continuar)|se quiser|a busca é ampla)\b/i.test(linha);
+export function ehFechamento(linha: string): boolean {
+  const limpa = semMarcacao(linha)
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return /^(?:próximos passos|caso queira|se precisar|para (?:refinar|reduzir|pedir|continuar)|se quiser|a busca é ampla|(?:[-*]|\d{1,2}\.)\s+(?:período|classe|comarca|expressão)\b)/i.test(limpa);
 }
 
 function numeroDeProcesso(linha: string): string | null {

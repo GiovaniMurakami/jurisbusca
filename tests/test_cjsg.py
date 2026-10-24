@@ -6,7 +6,7 @@ import pytest
 
 from tjsp_cjsg.billing import conceder_plano
 from tjsp_cjsg.chat import handler as chat_handler
-from tjsp_cjsg.chat import erro_publico, incluir_ementas, mensagem, parse_body
+from tjsp_cjsg.chat import erro_publico, incluir_ementas, mensagem, parse_body, perguntar
 from tjsp_cjsg.handler import handler
 from tjsp_cjsg.parse import parse_decision, parse_page
 from tjsp_cjsg.classes import resolve_classe
@@ -54,8 +54,53 @@ def test_build_response_flags_a_broad_search():
 
     assert payload["busca_ampla"] is True
     assert payload["total"] == 12108
-    assert "aviso" in payload
+    assert "12108" in payload["aviso"]
+    assert "Não diga que a consulta encontrou 1" in payload["aviso"]
+    assert "Cite somente as que ficaram" in payload["aviso"]
     assert len(payload["decisoes"]) == 1
+
+
+def test_build_response_keeps_five_when_the_page_has_more():
+    from tjsp_cjsg.parse import Decisao, Pagina
+
+    def decisao(numero: int, classe: str = "Apelação Cível") -> Decisao:
+        return Decisao(
+            processo=f"100000{numero}-00.2024.8.26.0100",
+            cd_acordao=str(numero),
+            classe=classe,
+            assunto="Dano moral",
+            relator="Ana",
+            comarca="Campinas" if numero % 2 else "São Paulo",
+            orgao_julgador="1ª Câmara",
+            data_julgamento=f"0{numero}/03/2024",
+            data_publicacao="04/04/2024",
+            ementa="ROUBO majorado. Dano moral. Recurso desprovido.",
+            ementa_truncada=False,
+            link=f"https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao={numero}&cdForo=0&casChecked=true",
+        )
+
+    payload = build_response(
+        SearchParams(ementa="roubo"),
+        "",
+        parsed=Pagina(total=15, decisoes=tuple(decisao(numero) for numero in range(1, 9))),
+    )
+
+    assert payload["total"] == 15
+    assert payload["busca_ampla"] is False
+    assert len(payload["decisoes"]) == 5
+    assert "15" in payload["aviso"]
+    assert "Não diga que a consulta encontrou 5" in payload["aviso"]
+
+
+def test_build_response_names_the_total_when_every_shown_decision_is_a_sample():
+    payload = build_response(SearchParams(ementa="recurso"), FIXTURE)
+
+    assert payload["total"] == 12108
+    assert len(payload["decisoes"]) == 2
+    assert "12108" in payload["aviso"]
+    assert "A busca é ampla" in payload["aviso"]
+    assert "Não diga que a consulta encontrou 2" in payload["aviso"]
+    assert "amostra" in payload["aviso"]
     assert payload["decisoes"][0]["processo"] == "1015366-43.2020.8.26.0008"
 
 
@@ -75,6 +120,20 @@ def test_build_response_keeps_an_ementa_that_repeats_the_terms():
     assert payload["decisoes"]
     assert "médico" in payload["decisoes"][0]["ementa"].lower()
     assert "tráfico" not in payload["decisoes"][0]["ementa"].lower()
+
+
+def test_not_and_or_do_not_require_every_word():
+    from tjsp_cjsg.infra.busca.pesquisa import _content_terms, _ementa_has_terms, _relevant
+
+    terms = _content_terms("embriaguez NÃO volante")
+    assert terms == ["embriaguez"]
+    assert _ementa_has_terms("Embriaguez sem direção.", terms)
+
+    class Decisao:
+        ementa = "Indenização por dano moral."
+
+    kept, _omitted = _relevant([Decisao()], "dano moral OU dano material")
+    assert kept
 
 
 def test_resolve_classe_accepts_the_name_and_a_typo():
@@ -155,21 +214,109 @@ class FakeEsaj:
         return self.pages[url]
 
 
-def test_search_reads_the_requested_page_after_the_warmup():
+def test_search_retries_once_when_the_court_does_not_answer():
+    page_one = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=1"
+    interno = FakeEsaj({page_one: FIXTURE})
+    pausas: list[int] = []
+
+    class CaiUmaVez:
+        def __init__(self) -> None:
+            self.posts = 0
+
+        def post_form(self, url: str, fields: list[tuple[str, str]]) -> str:
+            self.posts += 1
+            if self.posts == 1:
+                raise SearchError("O e-SAJ não respondeu.")
+            return interno.post_form(url, fields)
+
+        def get(self, url: str) -> str:
+            return interno.get(url)
+
+    cliente = CaiUmaVez()
+    payload = search(
+        SearchParams(processo="1015366-43.2020.8.26.0008"),
+        client=cliente,
+        today=TODAY,
+        sleeper=pausas.append,
+    )
+
+    assert pausas == [1]
+    assert cliente.posts == 2
+    assert payload["decisoes"][0]["processo"] == "1015366-43.2020.8.26.0008"
+
+
+def test_search_does_not_retry_an_http_error():
+    class Http:
+        def __init__(self) -> None:
+            self.posts = 0
+
+        def post_form(self, url: str, fields: list[tuple[str, str]]) -> str:
+            del url, fields
+            self.posts += 1
+            raise SearchError("O e-SAJ respondeu com HTTP 503.")
+
+        def get(self, url: str) -> str:
+            del url
+            raise AssertionError("não chega no GET")
+
+    cliente = Http()
+    with pytest.raises(SearchError, match="HTTP 503"):
+        search(
+            SearchParams(processo="1015366-43.2020.8.26.0008"),
+            client=cliente,
+            today=TODAY,
+            sleeper=lambda _seconds: None,
+        )
+
+    assert cliente.posts == 1
+
+
+def test_search_reads_page_one_without_the_pause():
     page_one = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=1"
     page_two = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=2"
     client = FakeEsaj({page_one: FIXTURE, page_two: "<html>pagina 2</html>"})
+    pauses: list[int] = []
 
     payload = search(
         SearchParams(processo="1015366-43.2020.8.26.0008"),
         client=client,
         today=TODAY,
-        sleeper=lambda _seconds: None,
+        sleeper=pauses.append,
     )
 
-    assert client.gets == [page_two, page_one]
+    assert pauses == []
+    assert client.gets == [page_one]
     assert payload["decisoes"][0]["processo"] == "1015366-43.2020.8.26.0008"
     assert any(value == '"erro médico"' for _name, value in client.fields) is False
+
+
+def test_search_pauses_before_the_later_pages():
+    page_two = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=2"
+    page_three = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=3"
+    client = FakeEsaj({page_two: FIXTURE, page_three: FIXTURE})
+    pauses: list[int] = []
+
+    search(
+        SearchParams(processo="1015366-43.2020.8.26.0008", pagina=2),
+        client=client,
+        today=TODAY,
+        sleeper=pauses.append,
+    )
+
+    assert pauses == [1]
+    assert client.gets == [page_two]
+
+    client = FakeEsaj({page_two: FIXTURE, page_three: FIXTURE})
+    pauses = []
+    search(
+        SearchParams(processo="1015366-43.2020.8.26.0008", pagina=3),
+        client=client,
+        today=TODAY,
+        sleeper=pauses.append,
+    )
+
+    assert pauses == [1, 1]
+    assert client.gets == [page_two, page_three]
 
 
 def test_search_quotes_the_free_text_when_asked():
@@ -459,6 +606,236 @@ def test_incluir_ementas_keeps_each_summary_with_its_case():
     assert texto.count("Concurso público") == 1
 
 
+def test_incluir_ementas_keeps_the_summary_with_the_number_and_the_next_steps():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        "\n".join(
+            [
+                f"1. {numero}",
+                "Classe: Apelação Criminal",
+                "Ementa: Resumo escrito pelo modelo.",
+                "",
+                "Próximos passos",
+                "1. Período",
+                "2. Classe",
+            ]
+        ),
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado. Condenação mantida."}],
+    )
+
+    linhas = texto.split("\n")
+    assert linhas[1] == "Ementa: APELAÇÃO CRIMINAL. Roubo tentado. Condenação mantida."
+    assert "Resumo escrito pelo modelo." not in texto
+    assert linhas[-3:] == ["Próximos passos", "1. Período", "2. Classe"]
+    assert texto.count("Ementa:") == 1
+
+
+def test_incluir_ementas_drops_a_summary_left_after_the_next_steps():
+    numero = "1532139-23.2023.8.26.0228"
+    oficial = "APELAÇÃO CRIMINAL. Roubo tentado. Condenação mantida."
+    texto = incluir_ementas(
+        "\n".join(
+            [
+                f"Processo: {numero}",
+                "Classe: Apelação Criminal",
+                "",
+                "Próximos passos",
+                "1. Período",
+                "",
+                "Ementa: Resumo que não é o texto do tribunal.",
+            ]
+        ),
+        [{"processo": numero, "ementa": oficial}],
+    )
+
+    linhas = texto.split("\n")
+    assert linhas[1] == f"Ementa: {oficial}"
+    assert "Resumo que não é o texto do tribunal." not in texto
+    assert "Próximos passos" in linhas
+    assert linhas.index("Próximos passos") > linhas.index(f"Ementa: {oficial}")
+
+
+def test_incluir_ementas_says_the_court_total_instead_of_the_sample():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        f"Encontrei 5 decisões para o termo.\n\nProcesso: {numero}\nClasse: Apelação Criminal",
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
+        total=12108,
+        mostradas=5,
+    )
+
+    assert "Encontrei 12.108 decisões para o termo." in texto
+    assert "Encontrei 5 decisões" not in texto
+    assert "As 5 decisões abaixo são uma amostra." in texto
+    assert texto.index("12.108") < texto.index("Processo:")
+
+
+def test_incluir_ementas_keeps_a_total_the_model_already_wrote():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        "\n".join(
+            [
+                "A consulta encontrou 12.108 julgados. As 5 decisões abaixo são uma amostra.",
+                f"Processo: {numero}",
+            ]
+        ),
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
+        total=12108,
+        mostradas=5,
+    )
+
+    assert texto.count("12.108") == 1
+    assert texto.count("amostra") == 1
+
+
+def test_incluir_ementas_leaves_a_complete_page_alone():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        f"Encontrei 1 decisão.\n\nProcesso: {numero}",
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
+        total=1,
+        mostradas=1,
+    )
+
+    assert texto.startswith("Encontrei 1 decisão.")
+    assert "amostra" not in texto
+
+
+def test_incluir_ementas_says_the_search_is_broad_and_suggests_terms():
+    primeira = "1532139-23.2023.8.26.0228"
+    segunda = "1145600-02.2025.8.26.0053"
+    texto = incluir_ementas(
+        f"Processo: {primeira}\n\nProcesso: {segunda}",
+        [
+            {
+                "processo": primeira,
+                "ementa": "ROUBO majorado. Negativação indevida. Condenação mantida.",
+                "classe": "Apelação Cível",
+            },
+            {
+                "processo": segunda,
+                "ementa": "ROUBO majorado. Negativação indevida. Absolvição reformada.",
+                "classe": "Apelação Cível",
+            },
+        ],
+        total=1649239,
+        mostradas=2,
+        filtros={"ementa": "roubo"},
+        ampla=True,
+    )
+
+    abertura = texto.split("\n", 1)[0]
+    assert abertura.startswith(
+        "A busca é ampla. Encontrei 1.649.239 julgados, então as 2 decisões abaixo são uma amostra."
+    )
+    assert "Para restringir" in abertura
+    assert "majorado" in abertura
+    assert "negativação" in abertura
+    assert texto.index("A busca é ampla") < texto.index("Processo:")
+
+
+def test_incluir_ementas_suggests_a_cut_from_the_decisions():
+    primeira = "1532139-23.2023.8.26.0228"
+    segunda = "1145600-02.2025.8.26.0053"
+    texto = incluir_ementas(
+        f"Processo: {primeira}\n\nProcesso: {segunda}",
+        [
+            {
+                "processo": primeira,
+                "ementa": "ROUBO majorado por arma de fogo. Condenação mantida.",
+                "classe": "Apelação Criminal",
+                "comarca": "Campinas",
+                "data_julgamento": "02/03/2024",
+            },
+            {
+                "processo": segunda,
+                "ementa": "ROUBO majorado por arma de fogo. Absolvição reformada.",
+                "classe": "Apelação Criminal",
+                "comarca": "Campinas",
+                "data_julgamento": "11/11/2025",
+            },
+        ],
+        total=80,
+        mostradas=2,
+        filtros={"ementa": "roubo"},
+    )
+
+    assert "o ano de 2025" in texto
+    assert "- Classe: Apelação Criminal." in texto
+    assert "- Comarca" not in texto
+    assert "majorado" in texto
+    assert texto.count("Próximos passos") == 1
+
+
+def test_incluir_ementas_rebuilds_the_answer_when_generation_hits_the_limit():
+    from tjsp_cjsg.infra.api.chat import _texto_da_consulta
+
+    numero = "1532139-23.2023.8.26.0228"
+    consulta = {
+        "total": 12108,
+        "decisoes": [
+            {
+                "processo": numero,
+                "ementa": "APELAÇÃO CRIMINAL. Roubo tentado.",
+                "classe": "Apelação Criminal",
+                "orgao_julgador": "7ª Câmara",
+                "data_julgamento": "23/10/2026",
+                "comarca": "Orlândia",
+                "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+            }
+        ],
+        "filtros": {"ementa": "roubo"},
+    }
+    texto = incluir_ementas(
+        _texto_da_consulta(consulta),
+        consulta["decisoes"],
+        total=consulta["total"],
+        mostradas=1,
+        filtros=consulta["filtros"],
+    )
+
+    assert "A consulta encontrou 12.108 julgados." in texto
+    assert f"Processo: {numero}" in texto
+    assert "Ementa: APELAÇÃO CRIMINAL. Roubo tentado." in texto
+    assert "cdForo=0" in texto
+    assert "- Classe: Apelação Criminal." in texto
+    assert "- Comarca" not in texto
+    assert "longa demais" not in texto
+
+
+def test_incluir_ementas_writes_the_next_steps_when_the_model_stops():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        f"Processo: {numero}\nClasse: Apelação Criminal",
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
+    )
+
+    from tjsp_cjsg.infra.api.chat import _FECHAMENTO
+
+    assert texto.endswith(_FECHAMENTO)
+    assert texto.count("Próximos passos") == 1
+
+
+def test_incluir_ementas_keeps_the_official_summary_when_the_model_omits_it():
+    numero = "1532139-23.2023.8.26.0228"
+    ementa = "APELAÇÃO CRIMINAL. Roubo tentado."
+    texto = incluir_ementas(
+        "A consulta não citou processo.\n\nPróximos passos\n1. Período",
+        [
+            {
+                "processo": numero,
+                "ementa": ementa,
+                "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1",
+            }
+        ],
+    )
+
+    assert f"Ementa: {ementa}" in texto
+    assert f"Processo: {numero}" in texto
+    assert texto.count("Próximos passos") == 1
+    assert texto.index(f"Ementa: {ementa}") < texto.index("Próximos passos")
+
+
 def test_incluir_ementas_drops_the_copy_written_in_the_paragraph():
     ementa = "APELAÇÃO CRIMINAL. Roubo tentado. Condenação mantida."
     texto = incluir_ementas(
@@ -522,6 +899,285 @@ def test_erro_publico_hides_the_token_limit():
 
     assert "longa demais" in message
     assert "http" not in message
+    assert "longa demais" in erro_publico(RuntimeError("max_output_tokens_exceeded"))
+
+
+def test_a_cut_tool_payload_still_keeps_the_finished_decisions():
+    from tjsp_cjsg.infra.api.chat import _ultima_consulta
+
+    numero = "1532139-23.2023.8.26.0228"
+    payload = json.dumps(
+        {
+            "total": 12108,
+            "busca_ampla": True,
+            "filtros": {"ementa": "roubo"},
+            "decisoes": [
+                {
+                    "processo": numero,
+                    "ementa": "APELAÇÃO CRIMINAL. Roubo tentado.",
+                    "classe": "Apelação Criminal",
+                },
+                {
+                    "processo": "0000000-00.2024.8.26.0000",
+                    "ementa": "SEGUNDA que será cortada no meio da frase",
+                },
+            ],
+        },
+        ensure_ascii=False,
+    )
+    parcial = payload[: payload.rfind("SEGUNDA") + 3]
+
+    consulta = _ultima_consulta({0: [parcial[:400], parcial[400:]]}, [])
+
+    assert consulta["total"] == 12108
+    assert consulta["busca_ampla"] is True
+    assert consulta["filtros"]["ementa"] == "roubo"
+    assert len(consulta["decisoes"]) == 1
+    assert consulta["decisoes"][0]["ementa"] == "APELAÇÃO CRIMINAL. Roubo tentado."
+
+
+def test_perguntar_writes_from_the_decisions_and_drops_the_model_text(monkeypatch):
+    numero = "1000772-24.2025.8.26.0695"
+    payload = json.dumps(
+        {
+            "total": 1676,
+            "busca_ampla": True,
+            "filtros": {"ementa": "dano moral", "comarca": "0655"},
+            "decisoes": [
+                {
+                    "processo": numero,
+                    "ementa": "DANO MORAL. Seguro de vida. Contratação eletrônica.",
+                    "classe": "Embargos de Declaração Cível",
+                    "comarca": "Nazaré Paulista",
+                    "data_julgamento": "24/10/2026",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=695&casChecked=true",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"toolResult": [{"text": payload}]},
+                        }
+                    },
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {
+                                "text": (
+                                    "Filtrei pela comarca de Nazaré Paulista (0655) "
+                                    "e encontrei 1676 decisões."
+                                )
+                            },
+                        }
+                    },
+                    {"messageStop": {"stopReason": "end_turn"}},
+                ]
+            }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("e as de nazare paulista então?", "s" * 33, client=Client())
+
+    assert "Filtrei pela comarca" not in texto
+    assert "(0655)" not in texto
+    assert f"Processo: {numero}" in texto
+    assert "Ementa: DANO MORAL. Seguro de vida. Contratação eletrônica." in texto
+    assert "A busca é ampla." in texto
+    assert "1.676" in texto
+    assert "- Comarca" not in texto
+    assert "- Período" in texto
+    assert texto.count("Próximos passos") == 1
+
+
+def test_an_empty_later_page_returns_the_first_page_with_decisions(monkeypatch):
+    numero = "1001635-72.2023.8.26.0590"
+    vazia = json.dumps(
+        {
+            "total": 37,
+            "busca_ampla": False,
+            "filtros": {"ementa": "conta banida plataforma whatsapp", "pagina": 3},
+            "decisoes": [],
+        }
+    )
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"toolResult": [{"text": vazia}]},
+                        }
+                    },
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"text": "A consulta não encontrou julgados com esses filtros nesta página."},
+                        }
+                    },
+                    {"messageStop": {"stopReason": "end_turn"}},
+                ]
+            }
+
+    def busca(params, **_kwargs):
+        assert params.pagina == 1
+        assert params.ementa == "conta banida plataforma whatsapp"
+        return {
+            "total": 37,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa},
+            "decisoes": [
+                {
+                    "processo": numero,
+                    "ementa": "BANIMENTO DE CONTA. WhatsApp.",
+                    "classe": "Apelação Cível",
+                    "data_julgamento": "11/03/2026",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=100&casChecked=true",
+                }
+            ],
+        }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    texto = perguntar("whatsapp", "s" * 33, client=Client())
+
+    assert "nesta página" not in texto
+    assert f"Processo: {numero}" in texto
+    assert "BANIMENTO DE CONTA. WhatsApp." in texto
+    assert "37" in texto
+
+
+def test_a_requested_next_page_keeps_its_decisions(monkeypatch):
+    from tjsp_cjsg.infra.api.chat import _primeira_pagina
+
+    called = []
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", lambda *args, **kwargs: called.append(args))
+    consulta = {
+        "decisoes": [{"processo": "2290737-94.2024.8.26.0000"}],
+        "total": 85,
+        "mostradas": 1,
+        "filtros": {"ementa": "conta banida plataforma", "pagina": 2},
+        "busca_ampla": True,
+    }
+
+    assert _primeira_pagina("próxima página", consulta) is consulta
+    assert called == []
+
+
+def test_perguntar_keeps_the_model_text_when_no_decision_arrives(monkeypatch):
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"text": "O tribunal não devolveu julgados."},
+                        }
+                    },
+                    {"messageStop": {"stopReason": "end_turn"}},
+                ]
+            }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("dano moral", "s" * 33, client=Client())
+
+    assert texto == "O tribunal não devolveu julgados."
+
+
+def test_perguntar_builds_the_answer_when_generation_hits_the_limit(monkeypatch):
+    numero = "1532139-23.2023.8.26.0228"
+    payload = json.dumps(
+        {
+            "total": 12108,
+            "filtros": {"ementa": "roubo"},
+            "decisoes": [
+                {
+                    "processo": numero,
+                    "ementa": "APELAÇÃO CRIMINAL. Roubo tentado.",
+                    "classe": "Apelação Criminal",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    {
+                        "contentBlockDelta": {
+                            "contentBlockIndex": 0,
+                            "delta": {"toolResult": [{"text": payload[:500]}, {"text": payload[500:]}]},
+                        }
+                    },
+                    {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"text": "corta no meio"}}},
+                    {"messageStop": {"stopReason": "max_tokens"}},
+                ]
+            }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("roubo", "s" * 33, client=Client())
+
+    assert "longa demais" not in texto
+    assert "corta no meio" not in texto
+    assert f"Processo: {numero}" in texto
+    assert "Ementa: APELAÇÃO CRIMINAL. Roubo tentado." in texto
+    assert "A consulta encontrou 12.108 julgados." in texto
+
+
+def test_perguntar_recovers_when_the_stream_breaks_the_tool_json(monkeypatch):
+    numero = "1532139-23.2023.8.26.0228"
+    payload = json.dumps(
+        {
+            "total": 80,
+            "busca_ampla": True,
+            "filtros": {"ementa": "roubo"},
+            "decisoes": [
+                {"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."},
+                {"processo": "0000000-00.2024.8.26.0000", "ementa": "SEGUNDA cortada"},
+            ],
+        },
+        ensure_ascii=False,
+    )
+    parcial = payload[: payload.rfind("SEGUNDA") + 4]
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+
+            def stream():
+                yield {
+                    "contentBlockDelta": {
+                        "contentBlockIndex": 0,
+                        "delta": {"toolResult": [{"text": parcial}]},
+                    }
+                }
+                raise RuntimeError("The maximum token limit was reached")
+
+            return {"stream": stream()}
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("roubo", "s" * 33, client=Client())
+
+    assert "longa demais" not in texto
+    assert f"Ementa: APELAÇÃO CRIMINAL. Roubo tentado." in texto
+    assert "A busca é ampla." in texto
+    assert texto.count("Próximos passos") == 1
 
 
 def _conta() -> str:

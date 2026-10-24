@@ -128,6 +128,7 @@ def search(
     client: EsajClient | None = None,
     today: date | None = None,
     sleeper=time.sleep,
+    teto: int = 5,
 ) -> dict:
     params = _so_na_ementa(params)
     try:
@@ -162,29 +163,43 @@ def search(
         classe_codigo, classe_nome = "", ""
     http = client or EsajClient()
     base = tribunal.base
-    posted = http.post_form(f"{base}/resultadoCompleta.do", _form(params, classe_codigo))
-    sleeper(1)
-    warmup = http.get(_page_url(base, params.tipo, 2))
-    if params.pagina == 2:
-        page_html = warmup
-    else:
+
+    def ler() -> dict:
+        posted = http.post_form(f"{base}/resultadoCompleta.do", _form(params, classe_codigo))
+        if params.pagina == 1:
+            page_html = http.get(_page_url(base, params.tipo, 1))
+        else:
+            sleeper(1)
+            warmup = http.get(_page_url(base, params.tipo, 2))
+            if params.pagina == 2:
+                page_html = warmup
+            else:
+                sleeper(1)
+                page_html = http.get(_page_url(base, params.tipo, params.pagina))
+        if _looks_blocked(page_html) and not _looks_blocked(posted):
+            page_html = posted
+        elif "fundocinza1" not in page_html and "fundocinza1" in posted:
+            page_html = posted
+        if _looks_blocked(page_html):
+            raise SearchError("O e-SAJ pediu captcha nesta consulta. Tente de novo daqui a pouco.")
+        return build_response(
+            params,
+            page_html,
+            classe_codigo=classe_codigo,
+            classe_nome=classe_nome,
+            fonte=f"{base}/consultaCompleta.do",
+            tribunal=codigo,
+            parsed=parse_page(page_html, base=base),
+            teto=teto,
+        )
+
+    try:
+        return ler()
+    except SearchError as exc:
+        if "não respondeu" not in str(exc):
+            raise
         sleeper(1)
-        page_html = http.get(_page_url(base, params.tipo, params.pagina))
-    if _looks_blocked(page_html) and not _looks_blocked(posted):
-        page_html = posted
-    elif "fundocinza1" not in page_html and "fundocinza1" in posted:
-        page_html = posted
-    if _looks_blocked(page_html):
-        raise SearchError("O e-SAJ pediu captcha nesta consulta. Tente de novo daqui a pouco.")
-    return build_response(
-        params,
-        page_html,
-        classe_codigo=classe_codigo,
-        classe_nome=classe_nome,
-        fonte=f"{base}/consultaCompleta.do",
-        tribunal=codigo,
-        parsed=parse_page(page_html, base=base),
-    )
+        return ler()
 
 
 def build_response(
@@ -197,13 +212,13 @@ def build_response(
     resultados_por_pagina: int = 20,
     tribunal: str = "TJSP",
     parsed: Pagina | None = None,
+    teto: int = 5,
 ) -> dict:
     page = parsed if parsed is not None else parse_page(page_html)
     broad = page.total is not None and page.total > _BROAD_TOTAL
     relevant, omitted = _relevant(page.decisoes, f"{params.ementa} {params.livre}")
-    # Uma página ampla tem vinte ementas. Cinco bastam para a pessoa recortar a busca
-    # e cabem na resposta do modelo.
-    shown = relevant[:5] if broad else relevant
+    # A resposta leva no máximo cinco. O total do tribunal continua no campo total.
+    shown = relevant[:teto]
     payload = {
         "fonte": fonte,
         "pagina": params.pagina,
@@ -220,20 +235,45 @@ def build_response(
             "três palavras do tema, sem a frase inteira."
         )
     elif omitted:
-        payload["aviso"] = (
+        aviso = (
             f"A página tinha {len(page.decisoes)} decisões. {omitted} não repetem "
             "os termos da busca na ementa e foram omitidas. Cite somente as que ficaram."
         )
+        if page.total is not None:
+            aviso = (
+                f"O campo total vale {page.total}. Diga esse número como a quantidade encontrada. "
+                f"Não diga que a consulta encontrou {len(shown)}. "
+                + aviso
+            )
+        payload["aviso"] = aviso
     elif broad:
         payload["aviso"] = (
-            "A consulta encontrou mais de 40 julgados. Cite no máximo estas "
+            "A busca é ampla. A primeira frase começa com A busca é ampla, "
+            f"diz que o total é {page.total} e sugere termos mais específicos "
+            "que se repetem nestas ementas. "
+            f"Não diga que a consulta encontrou {len(shown)}. "
+            "As decisões desta resposta são uma amostra. "
+            "Cite no máximo estas "
             f"{len(shown)} decisões, com processo, classe, órgão, data e o link. "
-            "Não transcreva a ementa: a função cola o texto inteiro. "
-            "Depois peça um período, uma classe ou uma expressão menor. "
+            "Não escreva a ementa nem um resumo: a função cola o texto inteiro, "
+            "logo depois da linha do processo. "
+            "Continue a conversa com naturalidade. O título é Próximos passos. "
+            "Escreva: Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema. "
+            "Depois, as linhas - Período, - Classe e - Expressão mais específica, cada uma na própria linha. "
+            "Termine com: Se precisar de outro recorte, é só dizer. "
             "Se a pessoa responder com um desses recortes, repita a ementa, "
             "a classe e os demais campos de filtros e acrescente só o recorte. "
             "Um período, como semana passada, vai em inicio e fim, não na ementa. "
-            "Não transcreva mais decisões do que estas."
+            "Não transcreva mais decisões do que estas. "
+            "Em cada próximo passo, depois dos dois pontos, dê uma sugestão concreta "
+            "tirada destas decisões: um ano, uma classe e uma expressão mais específica."
+        )
+    elif page.total is not None and len(shown) < page.total:
+        payload["aviso"] = (
+            f"O campo total vale {page.total}. Diga esse número como a quantidade encontrada. "
+            f"Não diga que a consulta encontrou {len(shown)}. "
+            "As decisões desta resposta são uma amostra, no máximo cinco. "
+            "Não escreva a ementa nem um resumo."
         )
     return payload
 
@@ -242,23 +282,25 @@ def _relevant(decisoes: list, query: str) -> tuple[list, int]:
     terms = _content_terms(query)
     if not terms:
         return decisoes, 0
-    kept = [item for item in decisoes if _ementa_has_terms(item.ementa, terms)]
+    ou = " ou " in f" {_fold(query)} "
+    kept = [item for item in decisoes if _ementa_has_terms(item.ementa, terms, ou=ou)]
     return kept, len(decisoes) - len(kept)
 
 
 def _content_terms(query: str) -> list[str]:
+    positivo = re.split(r"\bnao\b", _fold(query), maxsplit=1)[0]
     terms: list[str] = []
-    for word in re.findall(r"[a-z0-9]+", _fold(query)):
-        if len(word) < 4 or word in _STOPWORDS or word in terms:
+    for word in re.findall(r"[a-z0-9]+", positivo):
+        if len(word) < 4 or word in _STOPWORDS or word in {"nao", "ou"} or word in terms:
             continue
         terms.append(word)
     return terms
 
 
-def _ementa_has_terms(ementa: str, terms: list[str]) -> bool:
+def _ementa_has_terms(ementa: str, terms: list[str], *, ou: bool = False) -> bool:
     text = _fold(ementa)
     hits = sum(1 for term in terms if term in text)
-    needed = 1 if len(terms) == 1 else 2
+    needed = 1 if ou or len(terms) == 1 else 2
     return hits >= needed
 
 

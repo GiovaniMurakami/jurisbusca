@@ -1,5 +1,5 @@
 import { Fragment, ReactNode } from "react";
-import { ehCampo, prepararResposta, urlDeCampo } from "./formatAnswer";
+import { ehCampo, ehFechamento, prepararResposta, urlDeCampo } from "./formatAnswer";
 import { Icon } from "./icons";
 
 const INLINE =
@@ -85,10 +85,12 @@ export function Answer({ text }: { text: string }) {
     }
     const heading = line.match(/^#{1,3}\s+(.+)$/);
     const titulo = line.match(/^\*\*([^*]+)\*\*$/);
-    if (heading || titulo) {
+    const passos = /^próximos passos$/i.test(line.replace(/\*\*/g, "").trim());
+    if (heading || titulo || passos) {
       flushParagraph();
       flushList();
-      blocks.push(<h2 key={blocks.length}>{inline((heading ?? titulo)![1])}</h2>);
+      const rotulo = passos ? "Próximos passos" : (heading ?? titulo)![1];
+      blocks.push(<h2 key={blocks.length}>{inline(rotulo)}</h2>);
       index += 1;
       continue;
     }
@@ -107,7 +109,14 @@ export function Answer({ text }: { text: string }) {
       const processo = /^(?:\d{1,2}\.\s*)?(?:n[úu]mero do processo|processo)\s*:/i.test(line.replace(/\*\*/g, ""));
       blocks.push(
         <p className={processo ? "campo processo" : "campo"} key={blocks.length}>
-          {url ? <DecisionLink href={url} /> : inline(line)}
+          {url ? (
+            <>
+              Link:
+              <DecisionLink href={url} />
+            </>
+          ) : (
+            inline(line)
+          )}
         </p>,
       );
       index += 1;
@@ -177,39 +186,16 @@ export function Answer({ text }: { text: string }) {
 
 function Ementa({ texto }: { texto: string }) {
   const limpo = texto.replace(/\s+/g, " ").trim();
-  const previa = previaDaEmenta(limpo);
-  if (!previa) {
-    return (
-      <blockquote>
-        <span className="rotulo">Ementa</span>
-        {inline(limpo)}
-      </blockquote>
-    );
-  }
-  const umaLinha = limpo.length > 480;
   return (
-    <details className={umaLinha ? "ementa linha" : "ementa"}>
-      <summary>
-        <span className="ementa-topo">
-          <span className="rotulo">Ementa</span>
-          <span className="mostrar">
-            Mostrar
-            <Icon nome="seta" />
-          </span>
-          <span className="recolher">
-            Recolher
-            <Icon nome="seta" />
-          </span>
-        </span>
-        <span className="recorte">{umaLinha ? limpo : previa}</span>
-      </summary>
-      <div className="corpo">{inline(limpo)}</div>
-    </details>
+    <blockquote className="ementa">
+      <span className="rotulo">Ementa</span>
+      {inline(limpo)}
+    </blockquote>
   );
 }
 
 function segueEmenta(line: string): boolean {
-  if (!line || line.startsWith("Ementa:") || ehCampo(line)) {
+  if (!line || line.startsWith("Ementa:") || ehCampo(line) || ehFechamento(line)) {
     return false;
   }
   if (/^#{1,3}\s+/.test(line) || /^[-*]\s+/.test(line)) {
@@ -263,17 +249,6 @@ function pareceCorpo(line: string): boolean {
 
 function linhaLonga(line: string): boolean {
   return line.replace(/\s+/g, " ").trim().length > 480;
-}
-
-function previaDaEmenta(texto: string): string | null {
-  const limpo = texto.replace(/\s+/g, " ").trim();
-  if (limpo.length <= 160) {
-    return null;
-  }
-  const corte = limpo.slice(0, 140);
-  const espaco = corte.lastIndexOf(" ");
-  const base = (espaco > 80 ? corte.slice(0, espaco) : corte).replace(/[ ,;:]+$/, "");
-  return `${base}…`;
 }
 
 function DecisionLink({ href }: { href: string }) {

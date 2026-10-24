@@ -111,7 +111,10 @@ def _pagina(codigo: str) -> dict:
     tamanho = 10 if codigo in _PAGINA_10 else 20
     return {
         "type": "integer",
-        "description": f"Página da consulta, de 1 a 3. Cada página tem até {tamanho} decisões.",
+        "description": (
+            f"Página da consulta, de 1 a 3. Cada página tem até {tamanho} decisões. "
+            "Use 1, salvo quando a pessoa pedir a página seguinte."
+        ),
     }
 
 

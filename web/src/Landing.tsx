@@ -1,17 +1,24 @@
 import { Plano } from "./billing";
 import { Retrato, Wordmark } from "./brand";
 import { Icon } from "./icons";
+import { Esqueleto, EsqueletoPlano } from "./Skeleton";
 
 export function Landing({
   dentro,
+  carregandoConta,
   aviso,
   planos,
+  planosProntos,
+  assinando,
   onEntrar,
   onAssinar,
 }: {
   dentro: boolean;
+  carregandoConta: boolean;
   aviso: string;
   planos: Plano[];
+  planosProntos: boolean;
+  assinando: string;
   onEntrar: () => void;
   onAssinar: (plano: string) => void;
 }) {
@@ -24,10 +31,14 @@ export function Landing({
           <Wordmark />
           <nav>
             <a href="#planos">Planos</a>
-            <button type="button" className="acao" onClick={onEntrar}>
-              {dentro ? "Abrir conversas" : "Entrar"}
-              <Icon nome="seta" />
-            </button>
+            {carregandoConta ? (
+              <Esqueleto className="esqueleto-botao" />
+            ) : (
+              <button type="button" className="acao" onClick={onEntrar}>
+                {dentro ? "Abrir conversas" : "Entrar"}
+                <Icon nome="seta" />
+              </button>
+            )}
           </nav>
         </div>
       </header>
@@ -45,10 +56,14 @@ export function Landing({
               Santa Catarina e o TRT-15. Nas outras cortes a resposta explica o limite da página pública.
             </p>
             <div className="chamadas">
-              <button type="button" className="acao" onClick={onEntrar}>
-                {entrar}
-                <Icon nome="seta" />
-              </button>
+              {carregandoConta ? (
+                <Esqueleto className="esqueleto-botao" />
+              ) : (
+                <button type="button" className="acao" onClick={onEntrar}>
+                  {entrar}
+                  <Icon nome="seta" />
+                </button>
+              )}
               <a href="#como">Como o agente trabalha</a>
             </div>
           </div>
@@ -97,7 +112,8 @@ export function Landing({
         <section id="planos" className="faixa">
           <h2>Planos por quantidade de mensagens.</h2>
           <div className="planos-lista">
-            {planos.map((plano) => (
+            {planosProntos ? null : <EsqueletoPlano />}
+            {planosProntos ? planos.map((plano) => (
               <article className="plano" key={plano.id}>
                 <p className="olho">{plano.nome}</p>
                 <p className="preco">{plano.preco}<span>/{plano.intervalo}</span></p>
@@ -108,12 +124,18 @@ export function Landing({
                   {" "}O pagamento é feito no Stripe.
                 </p>
                 {aviso ? <p className="erro">{aviso}</p> : null}
-                <button type="button" className="acao" onClick={() => onAssinar(plano.id)}>
-                  Assinar
-                  <Icon nome="seta" />
+                <button type="button" className="acao" disabled={assinando === plano.id} aria-busy={assinando === plano.id} onClick={() => onAssinar(plano.id)}>
+                  {assinando === plano.id ? (
+                    <Esqueleto className="esqueleto-no-botao" />
+                  ) : (
+                    <>
+                      Assinar
+                      <Icon nome="seta" />
+                    </>
+                  )}
                 </button>
               </article>
-            ))}
+            )) : null}
           </div>
         </section>
 
@@ -122,10 +144,14 @@ export function Landing({
             Pesquisa dos julgados de segundo grau. O e-SAJ, a Bahia, o Distrito Federal, o Espírito Santo, o Pará, Santa Catarina e o TRT-15 têm leitura automática.
             A leitura é da ementa, uma página por vez. O texto acompanha a fonte e não substitui o acórdão nem um parecer.
           </p>
-          <button type="button" className="acao" onClick={onEntrar}>
-            {entrar}
-            <Icon nome="seta" />
-          </button>
+          {carregandoConta ? (
+            <Esqueleto className="esqueleto-botao" />
+          ) : (
+            <button type="button" className="acao" onClick={onEntrar}>
+              {entrar}
+              <Icon nome="seta" />
+            </button>
+          )}
         </section>
       </main>
 

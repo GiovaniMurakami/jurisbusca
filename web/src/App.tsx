@@ -4,6 +4,7 @@ import { abrirCheckout, Plano } from "./billing";
 import { Compartilhada } from "./Compartilhada";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
+import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
 import { Workspace } from "./Workspace";
 
 function usePath() {
@@ -38,9 +39,9 @@ export function App() {
   const [email, setEmail] = useState("");
   const [estado, setEstado] = useState<"carregando" | "fora" | "dentro">("carregando");
   const [aviso, setAviso] = useState("");
-  const [planos, setPlanos] = useState<Plano[]>([
-    { id: "teste", nome: "Teste", preco: "R$ 1,00", intervalo: "mês", ilimitado: true, mensagens: null },
-  ]);
+  const [assinando, setAssinando] = useState("");
+  const [planos, setPlanos] = useState<Plano[]>([]);
+  const [planosProntos, setPlanosProntos] = useState(false);
   const aplicativo = path === "/entrar" || path === "/app";
   const compartilhada = path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : "";
 
@@ -51,7 +52,10 @@ export function App() {
           setPlanos(payload.planos);
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        setPlanos([{ id: "teste", nome: "Teste", preco: "R$ 1,00", intervalo: "mês", ilimitado: true, mensagens: null }]);
+      })
+      .finally(() => setPlanosProntos(true));
   }, []);
 
   useEffect(() => {
@@ -64,6 +68,12 @@ export function App() {
   }, []);
 
   const sair = useCallback(() => {
+    setEmail("");
+    setEstado("fora");
+    go("/");
+  }, [go]);
+
+  const exigirEntrada = useCallback(() => {
     setEmail("");
     setEstado("fora");
     go("/entrar");
@@ -81,9 +91,12 @@ export function App() {
       return;
     }
     setAviso("");
-    abrirCheckout(plano).catch((error) => {
-      setAviso(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
-    });
+    setAssinando(plano);
+    abrirCheckout(plano)
+      .catch((error) => {
+        setAviso(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
+      })
+      .finally(() => setAssinando(""));
   }, [estado, go]);
 
   if (compartilhada) {
@@ -93,18 +106,21 @@ export function App() {
     return (
       <Landing
         dentro={estado === "dentro"}
+        carregandoConta={estado === "carregando"}
         aviso={aviso}
         planos={planos}
+        planosProntos={planosProntos}
+        assinando={assinando}
         onEntrar={() => go(estado === "dentro" ? "/app" : "/entrar")}
         onAssinar={assinar}
       />
     );
   }
   if (estado === "carregando") {
-    return <main className="entrada"><p className="linha">Carregando</p></main>;
+    return path === "/app" ? <EsqueletoAplicacao /> : <EsqueletoEntrada />;
   }
   if (estado === "fora") {
     return <Login onEnter={entrar} onHome={() => go("/")} />;
   }
-  return <Workspace email={email} onLeave={sair} onUnauthorized={sair} />;
+  return <Workspace email={email} onLeave={sair} onUnauthorized={exigirEntrada} />;
 }

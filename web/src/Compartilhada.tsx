@@ -3,6 +3,7 @@ import { Answer } from "./Answer";
 import { Mensagem, api } from "./api";
 import { Retrato } from "./brand";
 import { Icon } from "./icons";
+import { Esqueleto, EsqueletoFio } from "./Skeleton";
 import { nomeTribunal } from "./tribunais";
 
 export function Compartilhada({ token, onHome }: { token: string; onHome: () => void }) {
@@ -35,7 +36,16 @@ export function Compartilhada({ token, onHome }: { token: string; onHome: () => 
       <header>
         <div>
           <p className="olho">Conversa compartilhada</p>
-          <h1>{titulo || "Assessor"}</h1>
+          <h1>
+            {mensagens === null && !erro ? (
+              <>
+                <span className="sr">Carregando a conversa</span>
+                <Esqueleto className="esqueleto-titulo" />
+              </>
+            ) : (
+              titulo || "Assessor"
+            )}
+          </h1>
         </div>
         <button type="button" className="texto" onClick={onHome}>
           <Icon nome="casa" />
@@ -43,7 +53,7 @@ export function Compartilhada({ token, onHome }: { token: string; onHome: () => 
         </button>
       </header>
       {erro ? <p className="erro">{erro}</p> : null}
-      {mensagens === null && !erro ? <p className="linha">Carregando</p> : null}
+      {mensagens === null && !erro ? <EsqueletoFio rotulo="Carregando a conversa" /> : null}
       {mensagens && mensagens.length === 0 ? <p className="linha">Esta conversa ainda não tem mensagens.</p> : null}
       <div className="leitura-fio">
         {mensagens?.map((mensagem, index) =>
