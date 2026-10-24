@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
-from tjsp_cjsg.infra.api.chat import incluir_ementas
+from tjsp_cjsg.infra.api.chat import _FECHAMENTO, incluir_ementas
 
-from tests.fechamento_contrato import BLOCO, FRASE
+BLOCO = _FECHAMENTO
+FRASE = _FECHAMENTO.split("\n", 1)[0]
 
 RAIZ = Path(__file__).resolve().parents[1]
 NUMERO = "1532139-23.2023.8.26.0228"

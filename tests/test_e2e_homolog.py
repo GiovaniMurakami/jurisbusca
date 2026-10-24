@@ -13,7 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.fechamento_contrato import BLOCO
+from tjsp_cjsg.infra.api.chat import _FECHAMENTO
+
+BLOCO = _FECHAMENTO
 
 pytestmark = pytest.mark.e2e
 
