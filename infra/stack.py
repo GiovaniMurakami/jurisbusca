@@ -318,6 +318,7 @@ class TjspJurisprudenciaStack(Stack):
                         "-c",
                         "pip install 'boto3>=1.40' -t /asset-output && cp -au /asset-input/. /asset-output",
                     ],
+                    environment={"CHAT_BUNDLE": "schema"},
                     local=_ChatBundle(),
                 ),
             ),
