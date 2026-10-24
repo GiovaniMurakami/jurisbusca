@@ -21,7 +21,7 @@ jobs:
           cache: pip
 
       - name: Instalar dependências Python
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,aws]"
 
       - name: Testes
         run: pytest -q
