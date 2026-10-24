@@ -281,7 +281,10 @@ function ehCitacao(linha: string): boolean {
 }
 
 export function ehFechamento(linha: string): boolean {
-  const limpa = semMarcacao(linha).replace(/\s+/g, " ").trim();
+  const limpa = semMarcacao(linha)
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
   return /^(?:próximos passos|caso queira|se precisar|para (?:refinar|reduzir|pedir|continuar)|se quiser|a busca é ampla|(?:[-*]|\d{1,2}\.)\s+(?:período|classe|comarca|expressão)\b)/i.test(limpa);
 }
 

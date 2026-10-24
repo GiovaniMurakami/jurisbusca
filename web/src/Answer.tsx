@@ -85,10 +85,12 @@ export function Answer({ text }: { text: string }) {
     }
     const heading = line.match(/^#{1,3}\s+(.+)$/);
     const titulo = line.match(/^\*\*([^*]+)\*\*$/);
-    if (heading || titulo) {
+    const passos = /^próximos passos$/i.test(line.replace(/\*\*/g, "").trim());
+    if (heading || titulo || passos) {
       flushParagraph();
       flushList();
-      blocks.push(<h2 key={blocks.length}>{inline((heading ?? titulo)![1])}</h2>);
+      const rotulo = passos ? "Próximos passos" : (heading ?? titulo)![1];
+      blocks.push(<h2 key={blocks.length}>{inline(rotulo)}</h2>);
       index += 1;
       continue;
     }

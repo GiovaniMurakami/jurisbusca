@@ -158,4 +158,22 @@ assert.deepEqual(linhasPassos.slice(-5), [
   "4. Expressão mais específica",
 ]);
 
+const comTitulo = prepararResposta(
+  [
+    `Processo: ${criminal}`,
+    `Ementa: ${ementaCriminal}`,
+    "---",
+    "### Próximos passos",
+    "",
+    "Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema.",
+    "",
+    "- **Período:** o ano de 2026",
+    "- **Classe:** Apelação Criminal",
+  ].join("\n"),
+);
+const ementaDoTitulo = comTitulo.split("\n").find((linha) => linha.startsWith("Ementa:")) ?? "";
+assert.equal(ementaDoTitulo.includes("Próximos passos"), false);
+assert.ok(comTitulo.split("\n").some((linha) => linha.trim() === "### Próximos passos"));
+assert.ok(comTitulo.includes("- **Período:** o ano de 2026"));
+
 console.log("formatAnswer ok");
