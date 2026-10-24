@@ -505,6 +505,10 @@ button.menu { display: none; }
 
 .resposta h2 { font-size: 20px; margin: 12px 0 8px; }
 
+.resposta p { margin: 0 0 8px; }
+
+.resposta p:last-child { margin-bottom: 0; }
+
 .resposta p.campo {
   margin: 0;
   line-height: 1.35;

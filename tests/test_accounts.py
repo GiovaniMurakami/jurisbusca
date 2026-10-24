@@ -2,7 +2,7 @@ import json
 
 from tjsp_cjsg.accounts import cookie_header
 from tjsp_cjsg.billing import conceder_plano
-from tjsp_cjsg.chat import handler
+from tjsp_cjsg.chat import anotar_filtros, handler
 from tjsp_cjsg.store import MemoryStore, set_store
 
 
@@ -63,6 +63,47 @@ def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
     body = json.loads(second["body"])
     assert [item["papel"] for item in body["mensagens"]] == ["user", "assistant", "user", "assistant"]
     assert body["titulo"] == "erro médico oftalmológico"
+
+
+def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    recebidas = []
+
+    def responder(pergunta, sessao, documento=""):
+        recebidas.append(pergunta)
+        if "semana" not in pergunta:
+            anotar_filtros({"classe_nome": "Apelação Criminal", "classe": "417"})
+        return "achei"
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    token = _token(_request("POST", "/signup", {"email": "eva@example.com", "password": "senha-forte"})["cookies"][0])
+    conceder_plano(
+        "eva@example.com",
+        "teste",
+        customer_id="cus_teste",
+        subscription_id="sub_teste",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "apelação criminal"},
+        cookie=token,
+    )
+    second = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "da semana passada"},
+        cookie=token,
+    )
+
+    assert "classe=Apelação Criminal" in recebidas[1]
+    assert "417" not in recebidas[1]
+    assert "inicio e fim" in recebidas[1]
+    assert "da semana passada" in recebidas[1]
+    mensagens = json.loads(second["body"])["mensagens"]
+    assert mensagens[2]["texto"] == "da semana passada"
 
 
 def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypatch):
