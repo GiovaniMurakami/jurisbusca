@@ -143,13 +143,10 @@ const junto = prepararResposta(
 assert.ok(junto.includes(`Link: ${link}`));
 assert.ok(!junto.includes("**Link:**"));
 assert.equal(junto.split("\n").filter((linha) => linha.startsWith("Link:")).length, 1);
-assert.deepEqual(junto.trim().split("\n").slice(-5), [
-  "Próximos passos",
-  "1. Período",
-  "2. Classe",
-  "3. Comarca",
-  "4. Expressão mais específica",
-]);
+assert.ok(junto.includes("Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema."));
+assert.ok(junto.includes("- Período: datas de início e fim do julgamento."));
+assert.ok(junto.includes("- Expressão mais específica: um termo mais estreito da ementa."));
+assert.ok(junto.trim().endsWith("Se precisar de outro recorte, é só dizer."));
 assert.equal(junto.split("\n").filter((linha) => linha === "Próximos passos").length, 1);
 assert.equal(prepararResposta(junto), junto);
 

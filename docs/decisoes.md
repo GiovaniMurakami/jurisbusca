@@ -41,16 +41,19 @@ No e-SAJ o link é `getArquivo.do` do host daquele tribunal, com `cdAcordao`, `c
 Quando a resposta traz decisões, a conversa continua. O texto abaixo é o fechamento. Ele fica depois da última decisão, fora da ementa:
 
 ```text
-Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema.
-
 Próximos passos
-1. Período: um ano tirado da data do julgamento
-2. Classe: o nome de uma classe desta amostra
-3. Comarca: uma comarca desta amostra
-4. Expressão mais específica: um termo que se repete nas ementas e não está na busca
+
+Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema.
+
+- Período: datas de início e fim do julgamento.
+- Classe: o tipo de processo, como uma apelação.
+- Comarca: o nome da comarca.
+- Expressão mais específica: um termo mais estreito da ementa.
+
+Se precisar de outro recorte, é só dizer.
 ```
 
-O modelo escreve esse fechamento. Se ele encerrar na última decisão, `incluir_ementas` grava o mesmo texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Se o título `Próximos passos` já está na resposta, ninguém escreve um segundo bloco. Uma consulta sem decisão não ganha esse fechamento.
+O modelo escreve esse fechamento, com uma sugestão concreta em cada linha quando as decisões trouxerem ano, classe, comarca ou termo. Se ele encerrar na última decisão, ou deixar só os rótulos, `incluir_ementas` grava o mesmo texto. Um parágrafo que já conversa fica como está. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Se o título `Próximos passos` já está na resposta, ninguém escreve um segundo bloco. Uma consulta sem decisão não ganha esse fechamento.
 
 Não tire o bloco para encurtar a resposta e não o esconda dentro da ementa. A frase não vira uma pergunta aberta. O recorte seguinte continua a mesma consulta.
 

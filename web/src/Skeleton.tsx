@@ -1,4 +1,4 @@
-import { Retrato, Wordmark } from "./brand";
+import { Wordmark } from "./brand";
 
 export function Esqueleto({
   className = "",
@@ -40,21 +40,6 @@ export function EsqueletoFio({ rotulo }: { rotulo: string }) {
       <Esqueleto className="esqueleto-bolha direita" />
       <Esqueleto className="esqueleto-bolha" />
       <Esqueleto className="esqueleto-bolha curta" />
-    </div>
-  );
-}
-
-export function EsqueletoResposta() {
-  return (
-    <div className="fala" role="status">
-      <Retrato />
-      <div className="resposta esqueleto-resposta">
-        <span className="sr">Consultando o tribunal</span>
-        <Esqueleto className="esqueleto-linha" />
-        <Esqueleto className="esqueleto-linha" />
-        <Esqueleto className="esqueleto-linha media" />
-        <Esqueleto className="esqueleto-linha curta" />
-      </div>
     </div>
   );
 }

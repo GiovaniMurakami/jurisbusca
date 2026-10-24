@@ -7,7 +7,7 @@ import { extractFile } from "./extract";
 import { Icon } from "./icons";
 import { tocar } from "./sounds";
 import { useDitado } from "./speech";
-import { Esqueleto, EsqueletoFio, EsqueletoLista, EsqueletoPainel, EsqueletoResposta } from "./Skeleton";
+import { Esqueleto, EsqueletoFio, EsqueletoLista, EsqueletoPainel } from "./Skeleton";
 import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTribunal } from "./tribunais";
 
 const SEGURAR_EXCLUSAO = 900;
@@ -567,7 +567,15 @@ export function Workspace({
               <p>Escolha o tribunal e escreva, dite ou anexe uma petição. A sua mensagem fica à direita e a resposta chega à esquerda.</p>
             </div>
           )}
-          {enviando ? <EsqueletoResposta /> : null}
+          {enviando ? (
+            <div className="fala">
+              <Retrato />
+              <p className="espera" role="status">
+                <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
+                {consultaEmAndamento(pendente, tribunal)}
+              </p>
+            </div>
+          ) : null}
           <div ref={fimRef} />
         </div>
         <form className="compositor" onSubmit={enviar}>
@@ -640,12 +648,7 @@ export function Workspace({
               />
             </div>
             <button type="submit" disabled={ocupado || !podeEnviar} aria-busy={enviando}>
-              {enviando ? (
-                <>
-                  <span className="sr">Enviando</span>
-                  <Esqueleto className="esqueleto-no-botao" />
-                </>
-              ) : (
+              {enviando ? "Enviando" : (
                 <>
                   <Icon nome="enviar" />
                   Enviar
@@ -657,6 +660,16 @@ export function Workspace({
       </section>
     </div>
   );
+}
+
+function consultaEmAndamento(mensagem: Mensagem | null, tribunal: string): string {
+  const corte = tribunal || "TJSP";
+  const tema = mensagem?.texto.trim() ?? "";
+  if (!tema || tema === "Arquivo anexado") {
+    return `Consultando a petição no ${corte}`;
+  }
+  const curto = tema.length > 72 ? `${tema.slice(0, 69).trimEnd()}…` : tema;
+  return `Consultando “${curto}” no ${corte}`;
 }
 
 function PainelPlano({

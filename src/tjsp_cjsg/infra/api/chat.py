@@ -429,37 +429,60 @@ def incluir_ementas(
     )
 
 
-_FECHAMENTO = (
-    "Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema.\n"
-    "\n"
-    "Próximos passos\n"
-    "1. Período\n"
-    "2. Classe\n"
-    "3. Comarca\n"
-    "4. Expressão mais específica"
+_CONVITE = (
+    "Caso queira explorar mais julgados ou refinar a busca, "
+    "dá para ajustar o recorte e manter o tema."
+)
+_DESPEDIDA = "Se precisar de outro recorte, é só dizer."
+_FECHAMENTO = "\n".join(
+    [
+        "Próximos passos",
+        "",
+        _CONVITE,
+        "",
+        "- Período: datas de início e fim do julgamento.",
+        "- Classe: o tipo de processo, como uma apelação.",
+        "- Comarca: o nome da comarca.",
+        "- Expressão mais específica: um termo mais estreito da ementa.",
+        "",
+        _DESPEDIDA,
+    ]
+)
+_LINHA_PASSO = re.compile(
+    r"^\s*(?:[-*]|\d{1,2}\.)\s+(?:Período|Classe|Comarca|Expressão)\b",
+    re.I,
+)
+_FALA_DO_FECHO = re.compile(
+    r"caso queira explorar mais julgados|se precisar de outro recorte|"
+    r"se quiser continuar nesta consulta",
+    re.I,
 )
 
 
 def _com_fechamento(texto: str, decisoes: list[dict] | None = None, filtros: dict | None = None) -> str:
-    """A conversa continua no recorte. Cada passo leva uma sugestão das decisões."""
-    if _ja_tem_sugestao(texto):
-        return texto
+    """A conversa continua no recorte, no tom de quem ajuda a refinar a busca."""
     if not any(_PROCESSO_CAMPO.match(linha.replace("**", "")) for linha in texto.split("\n")):
         return texto
+    if _fechamento_caloroso(texto):
+        return texto
     base = _tirar_fechamento(texto) if re.search(r"próximos passos", texto, re.I) else texto
-    bloco = _montar_fechamento(decisoes or [], filtros or {})
-    return f"{base.rstrip()}\n\n{bloco}"
+    return f"{base.rstrip()}\n\n{_montar_fechamento(decisoes or [], filtros or {})}"
 
 
-def _ja_tem_sugestao(texto: str) -> bool:
-    return (
-        re.search(
-            r"(?m)^\s*\d{1,2}\.\s+(?:Período|Classe|Comarca|Expressão mais específica)\s*:\s*\S",
-            texto,
-            re.I,
-        )
-        is not None
-    )
+def _fechamento_caloroso(texto: str) -> bool:
+    """Um parágrafo de verdade fica. A lista seca de rótulos não."""
+    partes = re.split(r"(?im)^\s*próximos passos\b.*$", texto)
+    if len(partes) < 2:
+        return False
+    for linha in partes[-1].split("\n"):
+        limpa = linha.strip()
+        if not limpa or _LINHA_PASSO.match(limpa) or _FALA_DO_FECHO.search(limpa):
+            continue
+        if re.match(r"^(?:processo|ementa|classe|órgão|orgao|data|link)\b", limpa, re.I):
+            return False
+        if len(limpa) >= 70:
+            return True
+    return False
 
 
 def _tirar_fechamento(texto: str) -> str:
@@ -468,18 +491,17 @@ def _tirar_fechamento(texto: str) -> str:
     indice = 0
     while indice < len(linhas):
         if re.match(r"^\s*próximos passos\b", linhas[indice], re.I):
-            if saida and saida[-1].strip() == _FECHAMENTO.split("\n", 1)[0]:
+            while saida and not saida[-1].strip():
                 saida.pop()
-                if saida and not saida[-1].strip():
+            if saida and _FALA_DO_FECHO.search(saida[-1]):
+                saida.pop()
+                while saida and not saida[-1].strip():
                     saida.pop()
             indice += 1
             while indice < len(linhas) and (
                 not linhas[indice].strip()
-                or re.match(
-                    r"^\s*\d{1,2}\.\s+(?:Período|Classe|Comarca|Expressão)\b",
-                    linhas[indice],
-                    re.I,
-                )
+                or _LINHA_PASSO.match(linhas[indice])
+                or _FALA_DO_FECHO.search(linhas[indice])
             ):
                 indice += 1
             continue
@@ -497,15 +519,28 @@ def _montar_fechamento(decisoes: list[dict], filtros: dict) -> str:
         return _FECHAMENTO
     return "\n".join(
         [
-            _FECHAMENTO.split("\n", 1)[0],
-            "",
             "Próximos passos",
-            f"1. Período: {periodo}" if periodo else "1. Período",
-            f"2. Classe: {classe}" if classe else "2. Classe",
-            f"3. Comarca: {comarca}" if comarca else "3. Comarca",
-            f"4. Expressão mais específica: {expressao}" if expressao else "4. Expressão mais específica",
+            "",
+            _CONVITE,
+            "",
+            _passo("Período", f"o {periodo}" if periodo else "", "datas de início e fim do julgamento."),
+            _passo("Classe", classe, "o tipo de processo, como uma apelação."),
+            _passo("Comarca", comarca, "o nome da comarca."),
+            _passo(
+                "Expressão mais específica",
+                f'"{expressao}"' if expressao else "",
+                "um termo mais estreito da ementa.",
+            ),
+            "",
+            _DESPEDIDA,
         ]
     )
+
+
+def _passo(rotulo: str, valor: str, vazio: str) -> str:
+    if not valor:
+        return f"- {rotulo}: {vazio}"
+    return f"- {rotulo}: {valor if valor.endswith('.') else valor + '.'}"
 
 
 def _sugerir_periodo(decisoes: list[dict], filtros: dict) -> str:
@@ -701,14 +736,24 @@ def _com_total(
 
 
 def _frase_ampla(total: int, mostradas: int, termos: list[str]) -> str:
-    frase = f"A busca é ampla. A consulta encontrou {_milhar(total)} {'julgado' if total == 1 else 'julgados'}."
-    if mostradas < total:
-        if mostradas == 1:
-            frase += " A decisão abaixo é uma amostra."
-        else:
-            frase += f" As {_milhar(mostradas)} decisões abaixo são uma amostra."
+    julgados = "julgado" if total == 1 else "julgados"
+    if mostradas >= total:
+        frase = f"A busca é ampla. Encontrei {_milhar(total)} {julgados}."
+    elif mostradas == 1:
+        frase = (
+            f"A busca é ampla. Encontrei {_milhar(total)} {julgados}, "
+            "então a decisão abaixo é uma amostra."
+        )
+    else:
+        frase = (
+            f"A busca é ampla. Encontrei {_milhar(total)} {julgados}, "
+            f"então as {_milhar(mostradas)} decisões abaixo são uma amostra."
+        )
     if termos:
-        frase += " Termos mais específicos: " + "; ".join(termos) + "."
+        exemplos = ", ".join(f'"{termo}"' for termo in termos)
+        frase += f" Para restringir, um período, uma classe ou um termo mais específico ajudam, como {exemplos}."
+    else:
+        frase += " Para restringir, vale um período, uma classe ou uma expressão mais específica."
     return frase
 
 

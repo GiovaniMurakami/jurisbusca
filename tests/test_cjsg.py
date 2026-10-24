@@ -654,9 +654,10 @@ def test_incluir_ementas_says_the_search_is_broad_and_suggests_terms():
     )
 
     abertura = texto.split("\n", 1)[0]
-    assert abertura.startswith("A busca é ampla. A consulta encontrou 1.649.239 julgados.")
-    assert "As 2 decisões abaixo são uma amostra." in abertura
-    assert "Termos mais específicos:" in abertura
+    assert abertura.startswith(
+        "A busca é ampla. Encontrei 1.649.239 julgados, então as 2 decisões abaixo são uma amostra."
+    )
+    assert "Para restringir" in abertura
     assert "majorado" in abertura
     assert "negativação" in abertura
     assert texto.index("A busca é ampla") < texto.index("Processo:")
@@ -688,10 +689,10 @@ def test_incluir_ementas_suggests_a_cut_from_the_decisions():
         filtros={"ementa": "roubo"},
     )
 
-    assert "ano de 2025" in texto
-    assert "2. Classe: Apelação Criminal" in texto
-    assert "3. Comarca: Campinas" in texto
-    assert "4. Expressão mais específica: majorado" in texto or "arma" in texto
+    assert "o ano de 2025" in texto
+    assert "- Classe: Apelação Criminal." in texto
+    assert "- Comarca: Campinas." in texto
+    assert "majorado" in texto
     assert texto.count("Próximos passos") == 1
 
 
@@ -726,8 +727,8 @@ def test_incluir_ementas_rebuilds_the_answer_when_generation_hits_the_limit():
     assert f"Processo: {numero}" in texto
     assert "Ementa: APELAÇÃO CRIMINAL. Roubo tentado." in texto
     assert "cdForo=0" in texto
-    assert "2. Classe: Apelação Criminal" in texto
-    assert "3. Comarca: Orlândia" in texto
+    assert "- Classe: Apelação Criminal." in texto
+    assert "- Comarca: Orlândia." in texto
     assert "longa demais" not in texto
 
 
@@ -738,19 +739,9 @@ def test_incluir_ementas_writes_the_next_steps_when_the_model_stops():
         [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
     )
 
-    assert texto.endswith(
-        "\n".join(
-            [
-                "Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema.",
-                "",
-                "Próximos passos",
-                "1. Período",
-                "2. Classe",
-                "3. Comarca",
-                "4. Expressão mais específica",
-            ]
-        )
-    )
+    from tjsp_cjsg.infra.api.chat import _FECHAMENTO
+
+    assert texto.endswith(_FECHAMENTO)
     assert texto.count("Próximos passos") == 1
 
 

@@ -205,7 +205,6 @@ button.texto .esqueleto-no-botao,
 .esqueleto-bolha.direita { height: 44px; width: min(280px, 70%); margin-left: auto; }
 .esqueleto-bolha.curta { height: 96px; width: min(420px, 88%); }
 
-.esqueleto-resposta { display: grid; gap: 10px; min-width: min(420px, 70vw); }
 
 .aviso-plano .esqueleto-linha { background: linear-gradient(90deg, rgba(0, 122, 255, 0.12) 0%, rgba(0, 122, 255, 0.22) 45%, rgba(0, 122, 255, 0.12) 100%); background-size: 220% 100%; }
 
@@ -555,15 +554,6 @@ button.menu { display: none; }
   padding: 12px 16px;
   border-radius: 18px 18px 18px 6px;
   background: #f5f5f7;
-}
-
-.fala .esqueleto-resposta {
-  width: min(420px, 72vw);
-}
-
-.esqueleto-resposta .esqueleto {
-  background: linear-gradient(90deg, #d2d2d7 0%, #e8e8ed 45%, #d2d2d7 100%);
-  background-size: 220% 100%;
 }
 
 .resposta article {
@@ -1219,11 +1209,6 @@ button.menu { display: none; }
 
   .aviso-plano .esqueleto {
     background: linear-gradient(90deg, rgba(10, 132, 255, 0.28) 0%, rgba(10, 132, 255, 0.55) 45%, rgba(10, 132, 255, 0.28) 100%);
-    background-size: 220% 100%;
-  }
-
-  .esqueleto-resposta .esqueleto {
-    background: linear-gradient(90deg, #3a3a3c 0%, #636366 45%, #3a3a3c 100%);
     background-size: 220% 100%;
   }
 

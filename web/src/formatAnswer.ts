@@ -112,13 +112,16 @@ export function prepararResposta(texto: string): string {
 }
 
 const FECHAMENTO = [
-  "Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema.",
-  "",
   "Próximos passos",
-  "1. Período",
-  "2. Classe",
-  "3. Comarca",
-  "4. Expressão mais específica",
+  "",
+  "Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recorte e manter o tema.",
+  "",
+  "- Período: datas de início e fim do julgamento.",
+  "- Classe: o tipo de processo, como uma apelação.",
+  "- Comarca: o nome da comarca.",
+  "- Expressão mais específica: um termo mais estreito da ementa.",
+  "",
+  "Se precisar de outro recorte, é só dizer.",
 ].join("\n");
 
 function fechar(linhas: string[]): string {
@@ -199,7 +202,7 @@ function numerarProcessos(linhas: string[]): string[] {
 
 function quebrarCampos(texto: string): string[] {
   return texto.split("\n").flatMap((linha) => {
-    if (/^\s*Ementa:/i.test(linha)) {
+    if (/^\s*Ementa:/i.test(linha) || ehFechamento(semMarcacao(linha))) {
       return [linha];
     }
     return linha.replace(QUEBRA_CAMPO, "\n").split("\n");
@@ -279,7 +282,7 @@ function ehCitacao(linha: string): boolean {
 
 export function ehFechamento(linha: string): boolean {
   const limpa = semMarcacao(linha).replace(/\s+/g, " ").trim();
-  return /^(?:próximos passos|para (?:refinar|reduzir|pedir|continuar)|se quiser|a busca é ampla|\d{1,2}\.\s+(?:período|classe|comarca|expressão)\b)/i.test(limpa);
+  return /^(?:próximos passos|caso queira|se precisar|para (?:refinar|reduzir|pedir|continuar)|se quiser|a busca é ampla|(?:[-*]|\d{1,2}\.)\s+(?:período|classe|comarca|expressão)\b)/i.test(limpa);
 }
 
 function numeroDeProcesso(linha: string): string | null {
