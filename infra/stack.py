@@ -562,7 +562,7 @@ class _ChatBundle:
         destination = Path(output_dir) / "tjsp_cjsg"
         destination.mkdir(parents=True, exist_ok=True)
         source = ROOT / "src" / "tjsp_cjsg"
-        for name in ("chat.py", "accounts.py", "store.py", "billing.py", "tribunais.py"):
+        for name in ("chat.py", "accounts.py", "store.py", "billing.py", "tribunais.py", "schema.py"):
             shutil.copy(source / name, destination / name)
         (destination / "__init__.py").write_text("", encoding="utf-8")
         return True
