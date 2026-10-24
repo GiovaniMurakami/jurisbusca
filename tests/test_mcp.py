@@ -8,6 +8,7 @@ from tjsp_cjsg.mcp_server import Session, handle
 class _Response:
     def __init__(self, status: int, payload: dict) -> None:
         self.status = status
+        self.headers = {}
         self._body = json.dumps(payload).encode()
 
     def read(self) -> bytes:
@@ -20,9 +21,12 @@ class _Response:
         return False
 
 
-def test_tool_call_returns_the_api_answer():
-    def opener(_request, timeout):
+def test_tool_call_returns_the_api_answer(monkeypatch):
+    monkeypatch.setenv("TJSP_SESSAO", "token-da-conta")
+
+    def opener(request, timeout):
         assert timeout == 150
+        assert request.get_header("Cookie") == "tjsp_sessao=token-da-conta"
         return _Response(200, {"resposta": "Apelação. Erro médico.", "sessao": "x" * 36})
 
     reply = handle(
@@ -44,7 +48,8 @@ def test_tool_call_returns_the_api_answer():
     assert "Erro médico" in content
 
 
-def test_a_long_query_starts_a_new_session():
+def test_a_long_query_starts_a_new_session(monkeypatch):
+    monkeypatch.setenv("TJSP_SESSAO", "token-da-conta")
     session = Session()
     previous = session.identifier
 
@@ -65,6 +70,67 @@ def test_a_long_query_starts_a_new_session():
 
     assert reply["result"]["isError"] is True
     assert session.identifier != previous
+
+
+def test_tool_call_without_credentials_does_not_call_the_api(monkeypatch):
+    monkeypatch.delenv("TJSP_SESSAO", raising=False)
+    monkeypatch.delenv("TJSP_EMAIL", raising=False)
+    monkeypatch.delenv("TJSP_PASSWORD", raising=False)
+    called = []
+
+    reply = handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
+            "params": {"name": "consultar_jurisprudencia", "arguments": {"pergunta": "erro médico"}},
+        },
+        Session(),
+        opener=lambda *_args, **_kwargs: called.append(1),
+    )
+
+    assert reply["result"]["isError"] is True
+    assert "Entre" in reply["result"]["content"][0]["text"]
+    assert called == []
+
+
+def test_tool_call_logs_in_once(monkeypatch):
+    monkeypatch.delenv("TJSP_SESSAO", raising=False)
+    monkeypatch.setenv("TJSP_EMAIL", "ana@example.com")
+    monkeypatch.setenv("TJSP_PASSWORD", "senha-forte")
+    monkeypatch.setenv("TJSP_API_URL", "https://api.example/")
+    session = Session()
+    seen = []
+
+    def opener(request, timeout):
+        del timeout
+        seen.append(request.full_url)
+        if request.full_url.endswith("/login"):
+            response = _Response(200, {"email": "ana@example.com"})
+            response.headers = {"Set-Cookie": "tjsp_sessao=token-da-conta; HttpOnly"}
+            return response
+        assert request.get_header("Cookie") == "tjsp_sessao=token-da-conta"
+        return _Response(200, {"resposta": "Apelação.", "sessao": "x" * 36})
+
+    first = _call(session, opener)
+    second = _call(session, opener)
+
+    assert first["result"]["isError"] is False
+    assert second["result"]["isError"] is False
+    assert seen == ["https://api.example/login", "https://api.example/", "https://api.example/"]
+
+
+def _call(session, opener):
+    return handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "tools/call",
+            "params": {"name": "consultar_jurisprudencia", "arguments": {"pergunta": "erro médico"}},
+        },
+        session,
+        opener=opener,
+    )
 
 
 def test_server_lists_the_tool():

@@ -8,7 +8,9 @@ from tjsp_cjsg.chat import handler as chat_handler
 from tjsp_cjsg.chat import erro_publico, mensagem, parse_body
 from tjsp_cjsg.handler import handler
 from tjsp_cjsg.parse import parse_page
+from tjsp_cjsg.classes import resolve_classe
 from tjsp_cjsg.search import SearchError, SearchParams, build_response, search, validate
+from tjsp_cjsg.store import MemoryStore, set_store
 
 FIXTURE = Path(__file__).parent.joinpath("fixtures", "cjsg_page.html").read_text(encoding="utf-8")
 TODAY = date(2026, 10, 23)
@@ -61,6 +63,43 @@ def test_build_response_keeps_an_ementa_that_repeats_the_terms():
     assert payload["decisoes"]
     assert "médico" in payload["decisoes"][0]["ementa"].lower()
     assert "tráfico" not in payload["decisoes"][0]["ementa"].lower()
+
+
+def test_resolve_classe_accepts_the_name_and_a_typo():
+    assert resolve_classe("Apelação Criminal") == ("417", "Apelação Criminal")
+    assert resolve_classe("apelcao criminal") == ("417", "Apelação Criminal")
+    assert resolve_classe("417") == ("417", "Apelação Criminal")
+    assert resolve_classe("") == ("", "")
+
+
+def test_resolve_classe_asks_for_a_code_when_the_name_is_ambiguous():
+    with pytest.raises(SearchError, match="50002") as caught:
+        resolve_classe("Agravo de Instrumento")
+
+    assert "202" in str(caught.value)
+
+
+def test_validate_rejects_an_unknown_class():
+    with pytest.raises(SearchError, match="Não encontrei"):
+        validate(SearchParams(livre="roubo", classe="xyzxyz"), today=TODAY)
+
+
+def test_search_sends_the_class_code_and_keeps_the_ementa():
+    page_one = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=1"
+    page_two = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=2"
+    client = FakeEsaj({page_one: FIXTURE, page_two: "<html></html>"})
+
+    payload = search(
+        SearchParams(ementa="roubo majorado por arma de fogo", classe="apelcao criminal"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert ("classesTreeSelection.values", "417") in client.fields
+    assert payload["filtros"]["ementa"] == "roubo majorado por arma de fogo"
+    assert payload["filtros"]["classe"] == "417"
+    assert payload["filtros"]["classe_nome"] == "Apelação Criminal"
 
 
 def test_validate_requires_a_search_term():
@@ -169,10 +208,24 @@ def test_handler_accepts_arguments_wrapped_by_the_gateway(monkeypatch):
 
 
 def test_chat_rejects_an_empty_question():
-    response = chat_handler({"body": json.dumps({"pergunta": "  "})}, None)
+    response = _chat({"pergunta": "  "}, cookie=_conta())
 
     assert response["statusCode"] == 400
     assert "pergunta" in json.loads(response["body"])["erro"]
+
+
+def test_chat_requires_a_session(monkeypatch):
+    called = []
+    monkeypatch.setattr(
+        "tjsp_cjsg.chat.perguntar",
+        lambda pergunta, sessao, documento="": called.append(pergunta),
+    )
+
+    response = _chat({"pergunta": "erro médico", "sessao": "a" * 36})
+
+    assert response["statusCode"] == 401
+    assert "Entre" in json.loads(response["body"])["erro"]
+    assert called == []
 
 
 def test_chat_keeps_a_long_enough_session(monkeypatch):
@@ -182,10 +235,7 @@ def test_chat_keeps_a_long_enough_session(monkeypatch):
     )
     sessao = "a" * 36
 
-    response = chat_handler(
-        {"body": json.dumps({"pergunta": "erro médico", "sessao": sessao})},
-        None,
-    )
+    response = _chat({"pergunta": "erro médico", "sessao": sessao}, cookie=_conta())
 
     body = json.loads(response["body"])
     assert response["statusCode"] == 200
@@ -199,10 +249,7 @@ def test_chat_accepts_a_document_without_a_question(monkeypatch):
     )
     sessao = "b" * 36
 
-    response = chat_handler(
-        {"body": json.dumps({"documento": "erro médico hospitalar", "sessao": sessao})},
-        None,
-    )
+    response = _chat({"documento": "erro médico hospitalar", "sessao": sessao}, cookie=_conta())
 
     assert response["statusCode"] == 200
     assert json.loads(response["body"])["resposta"] == "erro médico "
@@ -226,6 +273,23 @@ def test_erro_publico_hides_the_token_limit():
 
     assert "longa demais" in message
     assert "http" not in message
+
+
+def _conta() -> str:
+    set_store(MemoryStore())
+    created = chat_handler(
+        {
+            "requestContext": {"http": {"method": "POST", "path": "/signup"}},
+            "body": json.dumps({"email": "ana@example.com", "password": "senha-forte"}),
+        },
+        None,
+    )
+    return created["cookies"][0].split(";", 1)[0].split("=", 1)[1]
+
+
+def _chat(body: dict, cookie: str = "") -> dict:
+    headers = {"cookie": f"tjsp_sessao={cookie}"} if cookie else {}
+    return chat_handler({"headers": headers, "body": json.dumps(body)}, None)
 
 
 def test_parse_body_rejects_a_short_session():

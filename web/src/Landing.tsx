@@ -1,4 +1,5 @@
 import { Wordmark } from "./brand";
+import { Icon } from "./icons";
 
 export function Landing({
   dentro,
@@ -15,11 +16,13 @@ export function Landing({
         <Wordmark />
         <nav>
           <button type="button" className="texto" onClick={onEntrar}>
+            <Icon nome={dentro ? "mensagem" : "entrada"} />
             {dentro ? "Abrir conversas" : "Entrar"}
           </button>
           {dentro ? null : (
             <button type="button" className="acao" onClick={onEntrar}>
               Começar
+              <Icon nome="seta" />
             </button>
           )}
         </nav>
@@ -31,13 +34,14 @@ export function Landing({
             <p className="olho">Assistente para o advogado</p>
             <h1>Um assessor que consulta o TJSP e permanece na conversa.</h1>
             <p className="lead">
-              Descreva o caso ou anexe a petição. O agente busca os julgados de segundo grau
+              Descreva o caso, dite ou anexe a petição. O agente busca os julgados de segundo grau
               publicados no e-SAJ, cita processo, classe, órgão, data e ementa com o link do
               acórdão, e a mensagem seguinte continua no mesmo fio.
             </p>
             <div className="chamadas">
               <button type="button" className="acao" onClick={onEntrar}>
                 {entrar}
+                <Icon nome="seta" />
               </button>
               <a href="#como">Como o agente trabalha</a>
             </div>
@@ -49,14 +53,17 @@ export function Landing({
           <h2>O agente faz a pesquisa. Você conduz o recorte.</h2>
           <ol className="passos">
             <li>
+              <Icon nome="documento" />
               <strong>O caso</strong>
-              <span>Escreva o tema em linguagem comum ou anexe a petição em PDF ou texto.</span>
+              <span>Escreva, dite ou anexe a petição em PDF ou texto.</span>
             </li>
             <li>
+              <Icon nome="busca" />
               <strong>A consulta</strong>
               <span>O agente formula os termos, pesquisa o e-SAJ e separa as ementas que respondem ao tema.</span>
             </li>
             <li>
+              <Icon nome="mensagem" />
               <strong>O fio</strong>
               <span>Peça um período, uma classe ou um processo. O histórico fica na sua conta.</span>
             </li>
@@ -65,14 +72,17 @@ export function Landing({
 
         <section className="faixa grade">
           <article>
+            <Icon nome="externo" />
             <h2>Citação verificável</h2>
             <p>Cada julgado volta com processo, classe, órgão julgador, data, ementa e o link direto do e-SAJ.</p>
           </article>
           <article>
+            <Icon nome="mensagem" />
             <h2>A conversa continua</h2>
             <p>A próxima mensagem segue o que já foi encontrado. Nova conversa abre outro fio de pesquisa.</p>
           </article>
           <article>
+            <Icon nome="cadeado" />
             <h2>Feito para a banca</h2>
             <p>A conta guarda o histórico. A sessão fica num cookie HTTP-only, fora do alcance da página.</p>
           </article>
@@ -85,6 +95,7 @@ export function Landing({
           </p>
           <button type="button" className="acao" onClick={onEntrar}>
             {entrar}
+            <Icon nome="seta" />
           </button>
         </section>
       </main>
@@ -107,12 +118,18 @@ function Example() {
         <p>Apelação Cível · 2ª Câmara de Direito Privado · São Paulo</p>
         <p>Julgamento 23/01/2024 · Hertha Helena de Oliveira</p>
         <p>APELAÇÃO. ERRO MÉDICO.</p>
-        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17751757&cdForo=0&casChecked=true">Abrir no e-SAJ</a>
+        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17751757&cdForo=0&casChecked=true">
+          Abrir no e-SAJ
+          <Icon nome="externo" />
+        </a>
       </div>
       <p className="eu">E os embargos desse processo?</p>
       <div className="ficha">
         <p>Embargos de declaração no mesmo processo, julgamento 09/05/2024.</p>
-        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17878323&cdForo=0&casChecked=true">Abrir no e-SAJ</a>
+        <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17878323&cdForo=0&casChecked=true">
+          Abrir no e-SAJ
+          <Icon nome="externo" />
+        </a>
       </div>
     </article>
   );

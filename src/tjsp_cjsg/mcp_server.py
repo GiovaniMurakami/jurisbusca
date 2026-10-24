@@ -43,6 +43,7 @@ TOOL = {
 class Session:
     def __init__(self) -> None:
         self.identifier = str(uuid.uuid4())
+        self.token = ""
 
     def reset_if_stuck(self, message: str) -> None:
         if "longa demais" in message.lower():
@@ -50,6 +51,11 @@ class Session:
 
 
 def consult(pergunta: str, documento: str, session: Session, opener=None) -> tuple[str, bool]:
+    open_url = opener or urllib.request.urlopen
+    try:
+        token = resolve_token(session, open_url)
+    except RuntimeError as exc:
+        return str(exc), True
     body = json.dumps(
         {
             "pergunta": pergunta.strip(),
@@ -59,12 +65,14 @@ def consult(pergunta: str, documento: str, session: Session, opener=None) -> tup
         ensure_ascii=False,
     ).encode()
     request = urllib.request.Request(
-        os.environ.get("TJSP_API_URL", DEFAULT_API_URL),
+        _endpoint("/"),
         data=body,
-        headers={"content-type": "application/json"},
+        headers={
+            "content-type": "application/json",
+            "cookie": f"tjsp_sessao={token}",
+        },
         method="POST",
     )
-    open_url = opener or urllib.request.urlopen
     try:
         with open_url(request, timeout=_TIMEOUT_SECONDS) as response:
             status = response.status
@@ -76,6 +84,60 @@ def consult(pergunta: str, documento: str, session: Session, opener=None) -> tup
     if failed:
         session.reset_if_stuck(text)
     return text, failed
+
+
+def resolve_token(session: Session, open_url) -> str:
+    if session.token:
+        return session.token
+    configured = os.environ.get("TJSP_SESSAO", "").strip()
+    if configured:
+        session.token = configured
+        return configured
+    email = os.environ.get("TJSP_EMAIL", "").strip()
+    password = os.environ.get("TJSP_PASSWORD", "").strip()
+    if not email or not password:
+        raise RuntimeError("Entre para continuar.")
+    session.token = _login(email, password, open_url)
+    return session.token
+
+
+def _login(email: str, password: str, open_url) -> str:
+    body = json.dumps({"email": email, "password": password}, ensure_ascii=False).encode()
+    request = urllib.request.Request(
+        _endpoint("/login"),
+        data=body,
+        headers={"content-type": "application/json"},
+        method="POST",
+    )
+    try:
+        with open_url(request, timeout=_TIMEOUT_SECONDS) as response:
+            status = response.status
+            payload = json.loads(response.read().decode() or "{}")
+            token = _cookie_token(response)
+    except urllib.error.HTTPError as exc:
+        payload = json.loads(exc.read().decode() or "{}")
+        raise RuntimeError(str(payload.get("erro") or "Entre para continuar.")) from exc
+    if status >= 400 or not token:
+        raise RuntimeError(str(payload.get("erro") or "A entrada não devolveu a sessão."))
+    return token
+
+
+def _cookie_token(response) -> str:
+    headers = getattr(response, "headers", None)
+    header = ""
+    if headers is not None:
+        header = headers.get("Set-Cookie") or headers.get("set-cookie") or ""
+    prefix = "tjsp_sessao="
+    for piece in str(header).split(";"):
+        item = piece.strip()
+        if item.startswith(prefix):
+            return item[len(prefix) :]
+    return ""
+
+
+def _endpoint(suffix: str) -> str:
+    base = os.environ.get("TJSP_API_URL", DEFAULT_API_URL).rstrip("/")
+    return f"{base}{suffix}"
 
 
 def _outcome(status: int, payload: dict) -> tuple[str, bool]:

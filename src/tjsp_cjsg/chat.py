@@ -49,6 +49,8 @@ def handler(event, context):
 
 
 def _legacy(event) -> dict:
+    if email_from_token(read_cookie(event)) is None:
+        return _http(401, {"erro": "Entre para continuar."})
     try:
         pergunta, documento, sessao = parse_body(event)
         resposta = perguntar(pergunta, sessao, documento)

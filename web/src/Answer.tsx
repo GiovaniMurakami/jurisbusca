@@ -1,4 +1,5 @@
 import { Fragment, ReactNode } from "react";
+import { Icon } from "./icons";
 
 const INLINE =
   /\*\*(.+?)\*\*|\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|(https:\/\/esaj\.tjsp\.jus\.br\/cjsg\/getArquivo\.do\?[^\s)>\]]+)|\*(.+?)\*/g;
@@ -93,6 +94,7 @@ function inline(text: string): ReactNode[] {
       nodes.push(
         <a key={start} href={href} target="_blank" rel="noreferrer">
           {label}
+          <Icon nome="externo" />
         </a>,
       );
     } else if (match[4]) {
@@ -100,6 +102,7 @@ function inline(text: string): ReactNode[] {
       nodes.push(
         <a key={start} href={href} target="_blank" rel="noreferrer">
           {href}
+          <Icon nome="externo" />
         </a>,
       );
     } else if (match[5]) {

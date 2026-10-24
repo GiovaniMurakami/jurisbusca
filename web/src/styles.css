@@ -83,6 +83,10 @@ input:focus, textarea:focus {
 }
 
 .cartao button, .compositor button, .lado-topo button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin-top: 12px;
   border: 0;
   border-radius: 12px;
@@ -93,6 +97,9 @@ input:focus, textarea:focus {
 }
 
 button.texto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 0;
   background: transparent;
   color: #007aff;
@@ -138,14 +145,24 @@ aside {
 
 .item {
   width: 100%;
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   text-align: left;
   border: 0;
   border-radius: 12px;
   background: transparent;
   padding: 10px 12px;
 }
+
+.item-texto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.item .icone-svg { color: #007aff; }
 
 .item strong {
   font-size: 15px;
@@ -173,6 +190,15 @@ aside {
   border-top: 1px solid rgba(0, 0, 0, 0.08);
   color: #6e6e73;
   font-size: 13px;
+}
+
+.quem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .conversa {
@@ -207,7 +233,7 @@ aside {
   gap: 16px;
 }
 
-.menu { display: none; }
+button.menu { display: none; }
 
 .fio {
   overflow: auto;
@@ -228,6 +254,14 @@ aside {
 }
 
 .vazio p { color: #6e6e73; }
+
+.vazio .icone-svg {
+  display: block;
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 12px;
+  color: #007aff;
+}
 
 .eu {
   position: relative;
@@ -320,8 +354,13 @@ aside {
   35% { transform: translateY(-4px); opacity: 1; }
 }
 
+@keyframes pulso {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.4); }
+  70% { box-shadow: 0 0 0 8px rgba(255, 59, 48, 0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .eu.chega, .resposta.chega, .pontos i { animation: none; }
+  .eu.chega, .resposta.chega, .pontos i, .microfone.ativo { animation: none; }
 }
 
 .compositor {
@@ -337,10 +376,46 @@ aside {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
+  margin-top: 12px;
+}
+
+.acoes button { margin-top: 0; }
+
+.ferramentas {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ouvindo {
+  margin: 8px 0 0;
+  color: #ff3b30;
+  font-size: 13px;
+  font-weight: 590;
+}
+
+.compositor button.microfone {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  background: #f5f5f7;
+  color: #1d1d1f;
+}
+
+.compositor button.microfone.ativo {
+  background: #ff3b30;
+  color: #fff;
+  animation: pulso 1.4s infinite;
 }
 
 .anexo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   margin: 0;
   color: #007aff;
   font-size: 15px;
@@ -357,6 +432,23 @@ aside {
 }
 
 .compositor button { min-width: 96px; padding: 0 16px; }
+
+.icone-svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ficha a .icone-svg, .resposta a .icone-svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
 
 .selo {
   width: 28px;
@@ -416,6 +508,9 @@ aside {
 }
 
 .acao {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   border: 0;
   border-radius: 980px;
   background: #007aff;
@@ -495,6 +590,12 @@ aside {
 
 .ficha p { margin: 0; }
 
+.ficha a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .faixa { padding: 72px 0 8px; }
 
 .faixa h2 {
@@ -520,6 +621,12 @@ aside {
   padding: 24px;
   border-radius: 20px;
   background: #fff;
+}
+
+.passos .icone-svg, .grade .icone-svg {
+  width: 28px;
+  height: 28px;
+  color: #007aff;
 }
 
 .passos strong { font-size: 19px; }
@@ -572,6 +679,10 @@ aside {
 
   .conversa, .compositor { background: #1c1c1e; }
 
+.compositor button.microfone { background: #2c2c2e; color: #f5f5f7; }
+
+.compositor button.microfone.ativo { background: #ff3b30; color: #fff; }
+
   .resposta, .espera { background: #2c2c2e; }
 
   .item.ativo { background: rgba(10, 132, 255, 0.24); }
@@ -610,7 +721,7 @@ aside {
 
   aside.aberta { display: flex; }
 
-  .menu { display: inline; }
+  button.menu { display: inline-flex; }
 
   .fio, .compositor { padding-left: 16px; padding-right: 16px; }
 

@@ -1,0 +1,53 @@
+# Arquitetura
+
+Uma pergunta percorre quatro lugares. O navegador mostra a conversa. A função de chat guarda a conta e chama o agente. O agente decide os filtros e chama a busca. A busca lê uma página do e-SAJ.
+
+```text
+navegador  /api
+    →  função Chat
+        →  AgentCore Harness
+            →  Gateway  buscar_jurisprudencia
+                →  função Search
+                    →  e-SAJ resultadoCompleta.do
+```
+
+O MCP do Claude Code entra no mesmo agente por `POST /`, com o cookie da conta. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
+
+## O que fica gravado
+
+A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
+
+| Item | pk | sk | Conteúdo |
+| --- | --- | --- | --- |
+| Conta | `USER#email` | `PROFILE` | sal e hash scrypt da senha |
+| Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |
+| Conversa | `USER#email` | `CONV#uuid` | título, prévia e `harnessSessionId` |
+| Mensagem | `CONV#uuid` | `MSG#` + nanossegundos | papel, texto e a marca de anexo |
+
+O hash da senha usa scrypt com `n=2**14`, `r=8`, `p=1`. O cookie guarda o token cru. A tabela guarda o SHA-256.
+
+Há duas memórias. O DynamoDB é o histórico que a pessoa relê. O `harnessSessionId` é a memória do agente, e é ela que faz a mensagem seguinte continuar a pesquisa. O navegador não reenvia o fio.
+
+## A busca
+
+`SearchParams` aceita `livre`, `ementa`, `processo`, `aspas`, `classe`, `assunto`, `orgao_julgador`, `comarca`, `inicio`, `fim`, `tipo` e `pagina`. Datas são `DD/MM/AAAA`, as duas juntas. `tipo` é `A` para acórdão ou `D` para decisão monocrática. `comarca` e `orgao_julgador` só recebem código interno do e-SAJ. `classe` aceita o nome ou o código; a busca envia o código. A resposta traz `filtros` com o que foi consultado, para o recorte seguinte repetir a ementa.
+
+A resposta da ferramenta traz `total`, `busca_ampla`, `pagina` e `decisoes`. Cada decisão tem processo, classe, assunto, relator, comarca, órgão, datas, o começo da ementa e o link. Se a ementa não repete os termos, ela sai da lista e o campo `aviso` diz para não citá-la.
+
+O link de uma decisão:
+
+```text
+https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=ID&cdForo=FORO&casChecked=true
+```
+
+`casChecked=true` abre o PDF sem a página intermediária de login. O foro vem do HTML. Quando o tribunal não informa, fica `0`.
+
+## A página
+
+`/` é a apresentação do Assessor. `/entrar` cria a conta ou entra. `/app` é o chat. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
+
+A bolha da pessoa aparece no envio. A resposta substitui a espera quando a função devolve a conversa inteira. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `assessor-som`.
+
+## Limites
+
+Uma página, no máximo três. Até vinte decisões lidas, cinco quando a busca passa de 40. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos.

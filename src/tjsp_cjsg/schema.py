@@ -16,6 +16,8 @@ TOOL_DESCRIPTION = (
     "Devolve no máximo 20 decisões, com número, relator, órgão, datas e ementa. "
     "Informe ao menos um entre livre, ementa e processo. "
     "Datas no formato DD/MM/AAAA, as duas juntas. "
+    "classe aceita o nome, como Apelação Criminal. "
+    "Num recorte da mesma conversa, repita a ementa anterior inteira. "
     "comarca e orgao_julgador são códigos internos do e-SAJ: se só houver o nome, "
     "deixe o código vazio e ponha o nome em livre. "
     "tipo A é acórdão e tipo D é decisão monocrática. "
@@ -36,8 +38,9 @@ INPUT_SCHEMA = {
         "ementa": {
             "type": "string",
             "description": (
-                "Tema jurídico buscado na ementa, com duas a quatro palavras. "
-                "Exemplo: erro médico oftalmológico. Não repita a frase inteira da pergunta."
+                "Tema jurídico buscado na ementa. Na primeira busca, duas a quatro "
+                "palavras, por exemplo erro médico oftalmológico. Se a pessoa só "
+                "acrescentar um filtro na mesma conversa, repita a ementa anterior inteira."
             ),
         },
         "processo": {
@@ -50,7 +53,10 @@ INPUT_SCHEMA = {
         },
         "classe": {
             "type": "string",
-            "description": "Código da classe processual no e-SAJ.",
+            "description": (
+                "Nome ou código da classe no e-SAJ. Exemplo: Apelação Criminal. "
+                "Não coloque a classe na ementa. Num recorte, mantenha a ementa anterior."
+            ),
         },
         "assunto": {
             "type": "string",

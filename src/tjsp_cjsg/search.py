@@ -13,6 +13,7 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from tjsp_cjsg.classes import resolve_classe
 from tjsp_cjsg.parse import parse_page
 
 SEARCH_URL = "https://esaj.tjsp.jus.br/cjsg/resultadoCompleta.do"
@@ -122,8 +123,9 @@ def search(
     sleeper=time.sleep,
 ) -> dict:
     validate(params, today=today or date.today())
+    classe_codigo, classe_nome = resolve_classe(params.classe)
     http = client or EsajClient()
-    posted = http.post_form(SEARCH_URL, _form(params))
+    posted = http.post_form(SEARCH_URL, _form(params, classe_codigo))
     sleeper(1)
     warmup = http.get(_page_url(params.tipo, 2))
     if params.pagina == 2:
@@ -137,10 +139,21 @@ def search(
         page_html = posted
     if _looks_blocked(page_html):
         raise SearchError("O e-SAJ pediu captcha nesta consulta. Tente de novo daqui a pouco.")
-    return build_response(params, page_html)
+    return build_response(
+        params,
+        page_html,
+        classe_codigo=classe_codigo,
+        classe_nome=classe_nome,
+    )
 
 
-def build_response(params: SearchParams, page_html: str) -> dict:
+def build_response(
+    params: SearchParams,
+    page_html: str,
+    *,
+    classe_codigo: str = "",
+    classe_nome: str = "",
+) -> dict:
     page = parse_page(page_html)
     broad = page.total is not None and page.total > _BROAD_TOTAL
     relevant, omitted = _relevant(page.decisoes, f"{params.ementa} {params.livre}")
@@ -153,6 +166,7 @@ def build_response(params: SearchParams, page_html: str) -> dict:
         "resultados_por_pagina": 20,
         "total": page.total,
         "busca_ampla": broad,
+        "filtros": _filtros(params, classe_codigo, classe_nome),
         "decisoes": [item.as_dict() for item in shown],
     }
     if not relevant and page.decisoes:
@@ -171,6 +185,8 @@ def build_response(params: SearchParams, page_html: str) -> dict:
             "A consulta encontrou mais de 40 julgados. Cite no máximo estas "
             f"{len(shown)} decisões, com o começo da ementa e o link. "
             "Depois peça um período, uma classe ou uma expressão menor. "
+            "Se a pessoa responder com um desses recortes, repita a ementa "
+            "e os demais campos de filtros e acrescente só o recorte. "
             "Não transcreva mais decisões do que estas."
         )
     return payload
@@ -222,9 +238,38 @@ def validate(params: SearchParams, *, today: date) -> None:
             raise SearchError("inicio não pode ser posterior a fim.")
         if end > today or start > today:
             raise SearchError("A data do julgamento não pode ser futura.")
+    resolve_classe(params.classe)
 
 
-def _form(params: SearchParams) -> list[tuple[str, str]]:
+def _filtros(params: SearchParams, classe_codigo: str, classe_nome: str) -> dict:
+    filtros: dict[str, str | int] = {}
+    if params.livre:
+        filtros["livre"] = params.livre
+    if params.ementa:
+        filtros["ementa"] = params.ementa
+    if params.processo:
+        filtros["processo"] = params.processo
+    if classe_codigo:
+        filtros["classe"] = classe_codigo
+    if classe_nome:
+        filtros["classe_nome"] = classe_nome
+    if params.assunto:
+        filtros["assunto"] = params.assunto
+    if params.orgao_julgador:
+        filtros["orgao_julgador"] = params.orgao_julgador
+    if params.comarca:
+        filtros["comarca"] = params.comarca
+    if params.inicio:
+        filtros["inicio"] = params.inicio
+        filtros["fim"] = params.fim
+    if params.tipo != "A":
+        filtros["tipo"] = params.tipo
+    if params.pagina != 1:
+        filtros["pagina"] = params.pagina
+    return filtros
+
+
+def _form(params: SearchParams, classe_codigo: str = "") -> list[tuple[str, str]]:
     livre = params.livre
     if params.aspas and livre and not (livre.startswith('"') and livre.endswith('"')):
         livre = f'"{livre}"'
@@ -234,7 +279,7 @@ def _form(params: SearchParams) -> list[tuple[str, str]]:
         ("dados.buscaEmenta", params.ementa),
         ("dados.nuProcOrigem", params.processo),
         ("dados.nuRegistro", ""),
-        ("classesTreeSelection.values", params.classe),
+        ("classesTreeSelection.values", classe_codigo),
         ("classesTreeSelection.text", ""),
         ("assuntosTreeSelection.values", params.assunto),
         ("assuntosTreeSelection.text", ""),

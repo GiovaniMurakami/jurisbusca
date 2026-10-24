@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { api } from "./api";
 import { Wordmark } from "./brand";
+import { Icon } from "./icons";
 
 export function Login({
   onEnter,
@@ -59,6 +60,7 @@ export function Login({
         />
         {erro ? <p className="erro">{erro}</p> : null}
         <button type="submit" disabled={enviando}>
+          <Icon nome={criar ? "mais" : "entrada"} />
           {enviando ? "Aguarde…" : criar ? "Criar conta" : "Entrar"}
         </button>
         <button
@@ -69,9 +71,11 @@ export function Login({
             setErro("");
           }}
         >
+          <Icon nome={criar ? "entrada" : "mais"} />
           {criar ? "Já tenho conta" : "Criar conta"}
         </button>
         <button type="button" className="texto" onClick={onHome}>
+          <Icon nome="casa" />
           Página inicial
         </button>
       </form>

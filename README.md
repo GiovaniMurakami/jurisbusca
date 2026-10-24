@@ -2,6 +2,8 @@
 
 Um agente consulta os julgados de segundo grau publicados no e-SAJ e responde com o que a busca devolveu: número, órgão, data e ementa. A conversa fica no AgentCore Harness. A busca fica numa função Lambda, publicada por um AgentCore Gateway.
 
+O contrato HTTP está em `openapi.yaml`. O caminho de uma consulta está em `docs/arquitetura.md`. `AGENTS.md` é o contexto para quem altera o código com um assistente.
+
 A consulta pede uma página por vez, no máximo três, com até vinte decisões. Ela não baixa autos nem pasta digital.
 
 ## Busca local
@@ -33,7 +35,7 @@ O Amplify publica essa pasta. O endereço da função entra na variável `VITE_A
 
 ## Claude Code
 
-O Claude Code não chama a API direto. O projeto sobe um servidor MCP em stdio, e a skill diz quando usar a ferramenta `consultar_jurisprudencia`. O servidor reenvia `pergunta` e, se houver, o texto de uma petição para a função `Chat`.
+O Claude Code não chama a API direto. O projeto sobe um servidor MCP em stdio, e a skill diz quando usar a ferramenta `consultar_jurisprudencia`. O servidor reenvia `pergunta` e, se houver, o texto de uma petição para a função `Chat`. A função exige o cookie `tjsp_sessao`. Exporte `TJSP_SESSAO` com o token, ou `TJSP_EMAIL` e `TJSP_PASSWORD` para o servidor entrar uma vez.
 
 ```bash
 chmod +x scripts/mcp.sh

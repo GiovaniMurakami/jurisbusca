@@ -3,7 +3,9 @@ import { Answer } from "./Answer";
 import { ApiError, Conversa, ConversaAberta, Mensagem, api } from "./api";
 import { Wordmark } from "./brand";
 import { extractFile } from "./extract";
+import { Icon } from "./icons";
 import { definirSom, somAtivo, tocar } from "./sounds";
+import { useDitado } from "./speech";
 
 export function Workspace({
   email,
@@ -29,6 +31,7 @@ export function Workspace({
   const [som, setSom] = useState(somAtivo);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const fimRef = useRef<HTMLDivElement>(null);
+  const { ouvindo, comecar, parar } = useDitado(setPergunta, setErro);
 
   useEffect(() => {
     api<{ conversas: Conversa[] }>("/conversations")
@@ -55,6 +58,7 @@ export function Workspace({
   }
 
   function nova() {
+    parar();
     setAberta(null);
     setPergunta("");
     setDocumento("");
@@ -98,6 +102,7 @@ export function Workspace({
     if ((!texto && !documento) || enviando || extraindo) {
       return;
     }
+    parar();
     setEnviando(true);
     setErro("");
     setPergunta("");
@@ -173,6 +178,7 @@ export function Workspace({
         <div className="lado-topo">
           <Wordmark />
           <button type="button" onClick={nova}>
+            <Icon nome="mais" />
             Nova conversa
           </button>
         </div>
@@ -184,15 +190,22 @@ export function Workspace({
                 className={aberta?.id === conversa.id ? "item ativo" : "item"}
                 onClick={() => abrir(conversa.id)}
               >
-                <strong>{conversa.titulo}</strong>
-                <span>{conversa.previa || "Sem mensagens"}</span>
+                <Icon nome="mensagem" />
+                <span className="item-texto">
+                  <strong>{conversa.titulo}</strong>
+                  <span>{conversa.previa || "Sem mensagens"}</span>
+                </span>
               </button>
             </li>
           ))}
         </ul>
         <footer className="conta">
-          <span>{email}</span>
+          <span className="quem">
+            <Icon nome="pessoa" />
+            {email}
+          </span>
           <button type="button" className="texto" onClick={sair}>
+            <Icon nome="sair" />
             Sair
           </button>
         </footer>
@@ -200,6 +213,7 @@ export function Workspace({
       <section className="conversa">
         <header className="barra">
           <button type="button" className="texto menu" onClick={() => setMenu((value) => !value)}>
+            <Icon nome="menu" />
             Conversas
           </button>
           <h1>{aberta?.titulo || "Assessor"}</h1>
@@ -217,10 +231,12 @@ export function Workspace({
                 }
               }}
             >
+              <Icon nome={som ? "som" : "mudo"} />
               {som ? "Som" : "Mudo"}
             </button>
             {aberta ? (
               <button type="button" className="texto perigo" onClick={apagar}>
+                <Icon nome="lixeira" />
                 {confirmar ? "Confirmar" : "Apagar"}
               </button>
             ) : null}
@@ -246,8 +262,9 @@ export function Workspace({
             })
           ) : (
             <div className="vazio">
+              <Icon nome="busca" />
               <h2>O que o tribunal já decidiu?</h2>
-              <p>Escreva o tema ou anexe uma petição. A sua mensagem fica à direita e a resposta chega à esquerda.</p>
+              <p>Escreva, dite ou anexe uma petição. A sua mensagem fica à direita e a resposta chega à esquerda.</p>
             </div>
           )}
           {enviando ? (
@@ -274,18 +291,40 @@ export function Workspace({
             rows={2}
             maxLength={2000}
           />
+          {ouvindo ? <p className="ouvindo" role="status">Ouvindo… fale a pergunta</p> : null}
           <div className="acoes">
-            <label className="anexo" htmlFor="arquivo">
-              {extraindo ? "Lendo…" : arquivo || "Anexar"}
-            </label>
-            <input
-              ref={arquivoRef}
-              id="arquivo"
-              type="file"
-              accept=".pdf,.txt,application/pdf,text/plain"
-              onChange={onFile}
-            />
+            <div className="ferramentas">
+              <button
+                type="button"
+                className={ouvindo ? "microfone ativo" : "microfone"}
+                aria-pressed={ouvindo}
+                disabled={enviando}
+                onClick={() => {
+                  if (ouvindo) {
+                    parar();
+                    return;
+                  }
+                  setErro("");
+                  comecar(pergunta);
+                }}
+              >
+                <Icon nome="microfone" />
+                {ouvindo ? "Ouvindo" : "Ditar"}
+              </button>
+              <label className="anexo" htmlFor="arquivo">
+                <Icon nome="clipe" />
+                {extraindo ? "Lendo…" : arquivo || "Anexar"}
+              </label>
+              <input
+                ref={arquivoRef}
+                id="arquivo"
+                type="file"
+                accept=".pdf,.txt,application/pdf,text/plain"
+                onChange={onFile}
+              />
+            </div>
             <button type="submit" disabled={ocupado || !podeEnviar}>
+              <Icon nome="enviar" />
               {enviando ? "Enviando" : "Enviar"}
             </button>
           </div>

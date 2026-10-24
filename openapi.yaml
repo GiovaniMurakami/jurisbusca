@@ -1,0 +1,396 @@
+openapi: 3.1.0
+info:
+  title: Assessor — jurisprudência do TJSP
+  version: 0.1.0
+  summary: Conta, histórico e consulta de julgados de segundo grau.
+  description: |
+    A função de chat atende o site e o servidor MCP. O navegador chama os
+    caminhos abaixo no mesmo domínio, em `/api`, e a sessão viaja no cookie
+    `tjsp_sessao`. O MCP usa `POST /` com o mesmo cookie.
+
+    A resposta cita o que o e-SAJ devolveu. Não é parecer jurídico.
+servers:
+  - url: https://main.d34vbamn1fgnay.amplifyapp.com/api
+    description: Mesmo domínio da página. O cookie fica first-party.
+  - url: https://djnwfm337syssjcqdmbmylwani0dkrte.lambda-url.us-east-1.on.aws
+    description: Função de chat, usada pelo MCP em POST /.
+tags:
+  - name: conta
+  - name: conversas
+  - name: consulta
+security:
+  - sessao: []
+paths:
+  /signup:
+    post:
+      tags: [conta]
+      summary: Cria a conta e abre a sessão
+      operationId: criarConta
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credenciais"
+      responses:
+        "201":
+          description: Conta criada. O token vai só no cookie.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conta"
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "409":
+          description: Já existe conta com esse e-mail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+              example:
+                erro: Já existe uma conta com este e-mail.
+  /login:
+    post:
+      tags: [conta]
+      summary: Entra e abre a sessão
+      operationId: entrar
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credenciais"
+      responses:
+        "200":
+          description: Sessão aberta. O token vai só no cookie.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conta"
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "401":
+          description: E-mail ou senha não conferem.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+              example:
+                erro: E-mail ou senha incorretos.
+  /logout:
+    post:
+      tags: [conta]
+      summary: Encerra a sessão
+      operationId: sair
+      security: []
+      responses:
+        "204":
+          description: A sessão some e o cookie é apagado.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/ClearCookie"
+  /me:
+    get:
+      tags: [conta]
+      summary: Diz quem está na sessão
+      operationId: eu
+      responses:
+        "200":
+          description: E-mail da conta.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conta"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+  /conversations:
+    get:
+      tags: [conversas]
+      summary: Lista as conversas da conta
+      operationId: listarConversas
+      responses:
+        "200":
+          description: Mais recentes primeiro.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversas]
+                properties:
+                  conversas:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Conversa"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+    post:
+      tags: [conversas]
+      summary: Abre uma conversa vazia
+      operationId: criarConversa
+      responses:
+        "201":
+          description: Conversa nova, com memória própria do agente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversa"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+  /conversations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ConversaId"
+    get:
+      tags: [conversas]
+      summary: Lê uma conversa e as mensagens
+      operationId: lerConversa
+      responses:
+        "200":
+          description: Conversa com o fio gravado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversaAberta"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+        "404":
+          $ref: "#/components/responses/NaoEncontrada"
+    delete:
+      tags: [conversas]
+      summary: Apaga a conversa e as mensagens
+      operationId: apagarConversa
+      responses:
+        "204":
+          description: Conversa apagada.
+        "401":
+          $ref: "#/components/responses/SemSessao"
+        "404":
+          $ref: "#/components/responses/NaoEncontrada"
+  /conversations/{id}/messages:
+    parameters:
+      - $ref: "#/components/parameters/ConversaId"
+    post:
+      tags: [consulta]
+      summary: Envia uma mensagem e continua a conversa
+      operationId: enviarMensagem
+      description: |
+        O texto da petição, se houver, segue só nesta chamada. O histórico
+        guarda a pergunta e a marca de anexo, não o arquivo. A mesma conversa
+        reutiliza a memória do agente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MensagemNova"
+      responses:
+        "200":
+          description: Conversa já com a pergunta e a resposta.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversaAberta"
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+        "404":
+          $ref: "#/components/responses/NaoEncontrada"
+        "502":
+          description: O tribunal ou o agente não concluiu a consulta.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+              examples:
+                longa:
+                  value:
+                    erro: A consulta ficou longa demais para esta página. Envie de novo ou peça um recorte, como um período ou uma classe.
+                falha:
+                  value:
+                    erro: A consulta não foi concluída. Tente de novo em instantes.
+  /:
+    post:
+      tags: [consulta]
+      summary: Consulta avulsa da conta
+      operationId: consultarAvulso
+      description: |
+        Caminho do MCP. Exige o cookie `tjsp_sessao`. Não grava histórico.
+        O campo `sessao` continua a memória do agente entre chamadas do mesmo
+        processo. Uma sessão nova tem pelo menos 33 caracteres; se vier vazia,
+        a função cria uma.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsultaAvulsa"
+      responses:
+        "200":
+          description: Resposta do agente e a sessão para a próxima chamada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resposta, sessao]
+                properties:
+                  resposta:
+                    type: string
+                  sessao:
+                    type: string
+                    minLength: 33
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+        "502":
+          description: O tribunal ou o agente não concluiu a consulta.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+components:
+  securitySchemes:
+    sessao:
+      type: apiKey
+      in: cookie
+      name: tjsp_sessao
+      description: |
+        Cookie HttpOnly, SameSite=Lax, Path=/, Max-Age de 14 dias.
+        Em produção também é Secure. O corpo da resposta não traz o token.
+  headers:
+    SetCookie:
+      schema:
+        type: string
+      description: '`tjsp_sessao=<token>; HttpOnly; SameSite=Lax; Path=/; Max-Age=1209600; Secure`'
+    ClearCookie:
+      schema:
+        type: string
+      description: O mesmo cookie com Max-Age=0.
+  parameters:
+    ConversaId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    PedidoInvalido:
+      description: O corpo não passou na validação.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+    SemSessao:
+      description: Não há sessão válida.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+          example:
+            erro: Entre para continuar.
+    NaoEncontrada:
+      description: A conversa não é desta conta, ou o caminho não existe.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+  schemas:
+    Credenciais:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 200
+    Conta:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    Erro:
+      type: object
+      required: [erro]
+      properties:
+        erro:
+          type: string
+    Conversa:
+      type: object
+      required: [id, titulo, previa, atualizado]
+      properties:
+        id:
+          type: string
+          format: uuid
+        titulo:
+          type: string
+          description: As primeiras palavras da primeira pergunta, até 80 caracteres.
+        previa:
+          type: string
+          description: Começo da última resposta, até 140 caracteres.
+        atualizado:
+          type: string
+          format: date-time
+    Mensagem:
+      type: object
+      required: [papel, texto, quando]
+      properties:
+        papel:
+          type: string
+          enum: [user, assistant]
+        texto:
+          type: string
+        quando:
+          type: string
+          format: date-time
+        anexo:
+          type: boolean
+          description: Verdadeiro quando a pergunta levou texto de arquivo. O arquivo em si não é gravado.
+    ConversaAberta:
+      allOf:
+        - $ref: "#/components/schemas/Conversa"
+        - type: object
+          required: [mensagens]
+          properties:
+            mensagens:
+              type: array
+              items:
+                $ref: "#/components/schemas/Mensagem"
+    MensagemNova:
+      type: object
+      properties:
+        pergunta:
+          type: string
+          maxLength: 2000
+        documento:
+          type: string
+          maxLength: 12000
+          description: Texto já extraído de um PDF ou de um .txt. Não envie o arquivo binário.
+      description: É preciso haver pergunta ou documento.
+    ConsultaAvulsa:
+      type: object
+      properties:
+        pergunta:
+          type: string
+          maxLength: 2000
+        documento:
+          type: string
+          maxLength: 12000
+        sessao:
+          type: string
+          minLength: 33
+          description: Identificador da memória do agente. Repita para continuar a consulta.
+      description: É preciso haver pergunta ou documento.
