@@ -15,6 +15,22 @@ _REPETE = re.compile(
     r"\b(?:quais foram os resultados|mostra os resultados|repete a busca|"
     r"repetir a busca|repete os resultados)\b"
 )
+_PAGINA = re.compile(
+    r"\b(?:proxim[ao] pagin\w*|pagina\s*[123]|outra pagina|mais uma pagina|ver mais)\b"
+)
+_ABERTA = re.compile(
+    r"\b(?:por que|porque|explica|explique|resuma|resumir|resumo|tese|chance|"
+    r"procede|parecer|diferenca|compare|compara|obrigad|valeu|entendi|qual)\b"
+)
+_SOBRE = re.compile(r"\b(?:o que (?:diz|fala|ha) sobre|sobre)\b")
+_TAMBEM = re.compile(r"\btambem\b")
+_CONVERSA = {
+    "pode", "ser", "isso", "essa", "esse", "esses", "essas", "ver", "mais",
+    "mostra", "mostrar", "lista", "listar", "sim", "explica", "explique",
+    "porque", "por", "quando", "onde", "qual", "quais", "como", "assim",
+    "obrigado", "obrigada", "valeu", "entendi", "certo", "claro", "ta",
+    "proxima", "proximo", "pagina", "outro", "outra", "outros",
+}
 _CLASSE_LIVRE = re.compile(r"\b(?:qualquer classe|todas as classes|sem classe)\b")
 _CLASSE_FORA = re.compile(
     r"\b(?:menos|exceto|fora)\s+(?:a\s+)?(?:classe\s+)?"
@@ -63,6 +79,13 @@ def ementa_no_fio(frases: list[str], hoje: date) -> str:
     """A última ementa que a pessoa nomeou no fio, mesmo que a busca seguinte tenha trocado o termo."""
     ementa = ""
     for frase in frases:
+        dobrado = _dobrar(frase)
+        tambem = _TAMBEM.search(dobrado)
+        if tambem and ementa and not _SOBRE.search(dobrado) and not _PAGINA.search(dobrado):
+            extra = tema_dito(frase[tambem.end() :], hoje)
+            if extra:
+                ementa = f"{ementa} {extra}".strip()
+            continue
         ementa = _acumular_tema(ementa, tema_dito(frase, hoje))
     return ementa
 
@@ -73,7 +96,9 @@ def tema_dito(texto: str, hoje: date) -> str:
     if not original or _PROCESSO.fullmatch(original):
         return ""
     dobrado = _dobrar(original)
-    if _REPETE.search(dobrado):
+    if _REPETE.search(dobrado) or _PAGINA.search(dobrado):
+        return ""
+    if _ABERTA.search(dobrado) and not _SOBRE.search(dobrado):
         return ""
     periodos = _periodos(dobrado, hoje)
     termo = _termo_explicito(dobrado)
@@ -120,7 +145,9 @@ def entender(texto: str, filtros: dict[str, str] | None, hoje: date) -> dict[str
     if not any(item[3] for item in periodos) and not termo and exclusao is None:
         expressao = _expressao(_sem_trechos(alinhado, [(item[1], item[2]) for item in periodos]))
         if expressao is None:
-            return None
+            if periodos:
+                return None
+            return _seguinte(alinhado, dobrado, anterior)
         return _pedido_da_expressao(expressao, anterior, periodos)
     alinhado_tema = _sem_trechos(alinhado, [(exclusao[0], exclusao[1])]) if exclusao else alinhado
     tema = _tema(alinhado_tema, periodos, termo)
@@ -312,6 +339,50 @@ def _tema(alinhado: str, periodos: list[tuple[int, int, int, str, str]], termo: 
             continue
         palavras.append(limpa)
     return " ".join(palavras)
+
+
+def _seguinte(alinhado: str, dobrado: str, anterior: dict[str, str]) -> dict[str, str] | None:
+    """Um tema nomeado no fio troca a ementa. Também acrescenta o termo. Pergunta aberta fica de fora."""
+    if not any(anterior.get(chave) for chave in ("ementa", "livre", "processo")):
+        return None
+    if _PAGINA.search(dobrado) or _REPETE.search(dobrado):
+        return None
+    if _ABERTA.search(dobrado) and not _SOBRE.search(dobrado):
+        return None
+    inicio = anterior.get("inicio", "")
+    fim = anterior.get("fim", "")
+    tambem = _TAMBEM.search(dobrado)
+    if tambem and not _SOBRE.search(dobrado):
+        extra = _tema(alinhado[tambem.end() :], [], None)
+        base = anterior.get("ementa", "")
+        if not extra or not base or not _tema_util(extra):
+            return None
+        return _pedido(
+            ementa=f"{base} {extra}".strip(),
+            inicio=inicio,
+            fim=fim,
+            classe="" if anterior.get("excluir_classe") else anterior.get("classe", ""),
+            livre=anterior.get("livre", ""),
+            processo=anterior.get("processo", ""),
+            excluir_classe=anterior.get("excluir_classe"),
+        )
+    tema = _tema(alinhado, [], None)
+    if not _tema_util(tema):
+        return None
+    if not _SOBRE.search(dobrado):
+        conteudo = [palavra for palavra in dobrado.split() if palavra not in _SOLTAS]
+        if conteudo != [_dobrar(palavra) for palavra in tema.split()]:
+            return None
+        if len(dobrado.split()) > 8:
+            return None
+    return _pedido(ementa=tema, inicio=inicio, fim=fim, tema=tema)
+
+
+def _tema_util(tema: str) -> bool:
+    palavras = tema.split()
+    if not palavras or len(palavras) > 6:
+        return False
+    return all(_dobrar(palavra) not in _CONVERSA for palavra in palavras)
 
 
 def _sem_trechos(texto: str, trechos: list[tuple[int, int]]) -> str:
@@ -547,6 +618,14 @@ def _ano_passado(hoje: date) -> tuple[str, str] | None:
     return _limite(date(ano, 1, 1), date(ano, 12, 31), hoje)
 
 
+def _um_ano(hoje: date) -> tuple[str, str] | None:
+    try:
+        inicio = hoje.replace(year=hoje.year - 1)
+    except ValueError:
+        inicio = hoje - timedelta(days=365)
+    return _limite(inicio, hoje, hoje)
+
+
 def _ontem(hoje: date) -> tuple[str, str] | None:
     dia = hoje - timedelta(days=1)
     return _limite(dia, dia, hoje)
@@ -577,13 +656,14 @@ _EXPRESSOES = (
         ),
         _dia,
     ),
-    (28, re.compile(rf"\b(?:em\s+|de\s+)?({_MES})\s+de\s+(19\d{{2}}|20\d{{2}})\b"), _mes),
+    (28, re.compile(rf"\b(?:em\s+|de\s+)?({_MES})(?:\s+de)?\s+(19\d{{2}}|20\d{{2}})\b"), _mes),
     (25, re.compile(r"\b(?:no ano de\s+|ano de\s+|durante\s+|em\s+|de\s+)?(19\d{2}|20\d{2})\b"), _ano_solto),
     (20, re.compile(r"\bsemana passada\b"), _fixo(_semana_passada)),
     (20, re.compile(r"\b(?:nesta|nessa|desta|esta|essa)\s+semana\b"), _fixo(_semana_atual)),
     (20, re.compile(r"\bmes passado\b"), _fixo(_mes_passado)),
     (20, re.compile(r"\b(?:neste|nesse|deste|este|esse)\s+mes\b"), _fixo(_mes_atual)),
     (20, re.compile(r"\bano passado\b"), _fixo(_ano_passado)),
+    (20, re.compile(r"\bum ano\b"), _fixo(_um_ano)),
     (20, re.compile(r"\b(?:neste|nesse|deste|este|esse)\s+ano\b"), _fixo(_ano_atual)),
     (20, re.compile(r"\bontem\b"), _fixo(_ontem)),
     (20, re.compile(r"\bhoje\b"), _fixo(_hoje)),

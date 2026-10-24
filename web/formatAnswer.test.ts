@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { prepararResposta } from "./src/formatAnswer.ts";
+import { fraseDoPasso, partirResposta, podeVerMais, prepararResposta } from "./src/formatAnswer.ts";
 
 const criminal = "1532139-23.2023.8.26.0228";
 const civel = "1145600-02.2025.8.26.0053";
@@ -176,5 +176,32 @@ const ementaDoTitulo = comTitulo.split("\n").find((linha) => linha.startsWith("E
 assert.equal(ementaDoTitulo.includes("Próximos passos"), false);
 assert.ok(comTitulo.split("\n").some((linha) => linha.trim() === "### Próximos passos"));
 assert.ok(comTitulo.includes("- **Período:** o ano de 2026"));
+
+assert.equal(fraseDoPasso("Período: o ano de 2024."), "o ano de 2024");
+assert.equal(fraseDoPasso("Classe: Apelação Criminal."), "Apelação Criminal");
+assert.equal(fraseDoPasso('Expressão mais específica: "dano moral".'), "também dano moral");
+assert.equal(fraseDoPasso("Período: datas de início e fim do julgamento."), null);
+
+const amostra = [
+  "A busca é ampla. Encontrei 80 julgados, então as 2 decisões abaixo são uma amostra.",
+  "",
+  "Consulta no TJSP: ementa \"roubo\", página 1.",
+  "",
+  `1. Processo: ${criminal}`,
+  "Ementa: ROUBO.",
+  "",
+  `2. Processo: ${civel}`,
+  "Ementa: ROUBO majorado.",
+  "",
+  "Próximos passos",
+  "",
+  "- Período: o ano de 2024.",
+].join("\n");
+const partes = partirResposta(amostra);
+assert.match(partes.antes, /Consulta no TJSP/);
+assert.equal(partes.decisoes.length, 2);
+assert.match(partes.depois, /Próximos passos/);
+assert.equal(podeVerMais(amostra), true);
+assert.equal(podeVerMais(amostra.replace("página 1", "página 3")), false);
 
 console.log("formatAnswer ok");

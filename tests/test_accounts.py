@@ -54,7 +54,7 @@ def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
     second = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "e o que diz sobre dano moral?"},
+        {"pergunta": "por que a busca deu isso?"},
         cookie=token,
     )
 
@@ -733,7 +733,7 @@ def test_a_normal_thread_keeps_the_term_and_leaves_an_open_question_to_the_model
     assert "segue com o modelo" in enviar("embriaguez")
     ano = enviar("em 2024")
     confirmado = enviar("nao, eu quero o termo embriaguez e a data de filtro é o ano de 2024")
-    aberto = enviar("e o que diz sobre dano moral?")
+    aberto = enviar("por que a busca deu isso?")
 
     assert [item.ementa for item in buscas] == ["embriaguez", "embriaguez"]
     assert buscas[0].inicio == "01/01/2024"
@@ -743,6 +743,144 @@ def test_a_normal_thread_keeps_the_term_and_leaves_an_open_question_to_the_model
     assert "EMBRIAGUEZ AO VOLANTE." in confirmado
     assert aberto == "segue com o modelo"
     assert len(chamadas) == 2
+
+
+def test_a_thread_names_a_new_theme_and_shortens_the_later_close(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    chamadas = []
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        del sessao, documento
+        chamadas.append(pergunta)
+        return "segue com o modelo"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {
+            "total": 12,
+            "busca_ampla": False,
+            "filtros": {
+                "ementa": params.ementa,
+                "inicio": params.inicio,
+                "fim": params.fim,
+                "classe_nome": params.classe,
+                "pagina": params.pagina,
+            },
+            "decisoes": [
+                {
+                    "processo": "1501889-63.2022.8.26.0544",
+                    "classe": "Apelação Cível",
+                    "relator": "Ana Lima",
+                    "ementa": "DANO MORAL. Indenização por plataforma.",
+                    "data_julgamento": "02/03/2024",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=544&casChecked=true",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.tema@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+
+    def enviar(frase: str) -> str:
+        sent = _request(
+            "POST",
+            f"/conversations/{conversation_id}/messages",
+            {"pergunta": frase},
+            cookie=token,
+        )
+        assert sent["statusCode"] == 200, frase
+        return json.loads(sent["body"])["mensagens"][-1]["texto"]
+
+    primeira = enviar("embriaguez em 2024")
+    assunto = enviar("e o que diz sobre dano moral?")
+    plural = enviar("danos morais")
+    tambem = enviar("também plataforma")
+    classe = enviar("Apelação Criminal")
+    aberta = enviar("por que a busca deu isso?")
+
+    assert [item.ementa for item in buscas] == [
+        "embriaguez",
+        "dano moral",
+        "danos morais",
+        "danos morais plataforma",
+        "danos morais plataforma",
+    ]
+    assert buscas[0].inicio == "01/01/2024"
+    assert buscas[1].inicio == "01/01/2024"
+    assert buscas[1].fim == "31/12/2024"
+    assert buscas[4].classe == "Apelação Criminal"
+    assert "Consulta no TJSP" in primeira
+    assert 'ementa "embriaguez"' in primeira
+    assert "Relator: Ana Lima" in primeira
+    assert "Caso queira explorar mais julgados" in primeira
+    assert "Se precisar de outro recorte, é só dizer." in primeira
+    assert 'ementa "dano moral"' in assunto
+    assert "01/01/2024" in assunto
+    assert "Próximos passos" in assunto
+    assert "Caso queira explorar mais julgados" not in assunto
+    assert "Se precisar de outro recorte" not in assunto
+    assert "Singular e plural são consultas diferentes." in plural
+    assert 'ementa "danos morais plataforma"' in tambem
+    assert "classe Apelação Criminal" in classe
+    assert aberta == "segue com o modelo"
+    assert "danos morais plataforma" in chamadas[-1]
+    assert len(chamadas) == 1
+
+
+def test_a_period_is_dropped_on_tjdft_and_kept_as_juntada_on_trt15(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    buscas = []
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        filtros = {"ementa": params.ementa, "tribunal": params.tribunal or "TJSP"}
+        if params.inicio:
+            filtros["inicio"] = params.inicio
+            filtros["fim"] = params.fim
+        return {
+            "total": 2,
+            "busca_ampla": False,
+            "filtros": filtros,
+            "decisoes": [
+                {
+                    "processo": "0000001-11.2024.8.07.0001",
+                    "classe": "Apelação Cível",
+                    "relator": "Bruno",
+                    "ementa": "DANO MORAL.",
+                    "data_julgamento": "02/03/2024",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.corte@example.com")
+
+    def enviar(tribunal: str) -> str:
+        conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+        sent = _request(
+            "POST",
+            f"/conversations/{conversation_id}/messages",
+            {"pergunta": "dano moral em 2024", "tribunal": tribunal},
+            cookie=token,
+        )
+        assert sent["statusCode"] == 200
+        return json.loads(sent["body"])["mensagens"][-1]["texto"]
+
+    df = enviar("TJDFT")
+    trt = enviar("TRT15")
+
+    assert buscas[0].tribunal == "TJDFT"
+    assert buscas[0].inicio == ""
+    assert "Nesta corte a leitura não envia o período." in df
+    assert "A data é a de juntada." not in df
+    assert buscas[1].tribunal == "TRT15"
+    assert buscas[1].inicio == "01/01/2024"
+    assert "juntada de 01/01/2024 a 31/12/2024" in trt
+    assert "A data é a de juntada." in trt
 
 
 def test_a_date_alone_is_searched_without_a_theme(monkeypatch):

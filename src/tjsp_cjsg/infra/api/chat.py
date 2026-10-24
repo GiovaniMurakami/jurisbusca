@@ -36,6 +36,12 @@ _MAX_DOCUMENTO = 12000
 _MIN_SESSAO = 33
 _anotacoes: ContextVar[dict[str, str]] = ContextVar("anotacoes", default={})
 _consulta: ContextVar[dict[str, str]] = ContextVar("consulta", default={})
+_continuidade: ContextVar[bool] = ContextVar("continuidade", default=False)
+_anterior_ementa: ContextVar[str] = ContextVar("anterior_ementa", default="")
+_avisos: ContextVar[tuple[str, ...]] = ContextVar("avisos", default=())
+_corte: ContextVar[str] = ContextVar("corte", default="")
+_SEM_PERIODO = {"TJDFT", "TJES", "TJPA"}
+_JUNTADA = {"TJES", "TRT15"}
 _FILTROS = (
     "ementa",
     "livre",
@@ -211,10 +217,35 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
         raise ValueError("Escreva a pergunta ou envie um arquivo com texto.")
     casos.exigir_mensagem().executar(email)
     sessao = casos.sessao_do_agente().executar(email, conversation_id)
-    filtros = _filtros_do_fio(email, conversation_id)
+    filtros, seguinte = _filtros_do_fio(email, conversation_id)
+    token_continuidade = _continuidade.set(seguinte)
+    token_anterior = _anterior_ementa.set(filtros.get("ementa", ""))
+    token_avisos = _avisos.set(())
+    token_corte = _corte.set(tribunal or "TJSP")
     leitura = None if documento else _leitura(pergunta, filtros)
     pedido = _recorte(filtros, pergunta)
     _consulta.set({})
+    try:
+        return _enviar_mensagem(
+            email, conversation_id, pergunta, documento, tribunal, sessao, leitura, pedido
+        )
+    finally:
+        _continuidade.reset(token_continuidade)
+        _anterior_ementa.reset(token_anterior)
+        _avisos.reset(token_avisos)
+        _corte.reset(token_corte)
+
+
+def _enviar_mensagem(
+    email: str,
+    conversation_id: str,
+    pergunta: str,
+    documento: str,
+    tribunal: str,
+    sessao: str,
+    leitura: dict[str, str] | None,
+    pedido: str,
+) -> dict:
     if leitura is not None:
         resposta = _buscar_leitura(leitura, tribunal)
         saved = casos.registrar_troca().executar(
@@ -309,13 +340,15 @@ def _hoje_data():
     return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
-def _filtros_do_fio(email: str, conversation_id: str) -> dict[str, str]:
+def _filtros_do_fio(email: str, conversation_id: str) -> tuple[dict[str, str], bool]:
     conversa = casos.buscar_conversa()
     filtros = conversa.filtros(email, conversation_id)
     hoje = _hoje_data()
     frases = []
+    seguinte = False
     for mensagem in conversa.executar(email, conversation_id)["mensagens"]:
         if mensagem.get("papel") != "user":
+            seguinte = True
             continue
         texto = str(mensagem.get("texto") or "")
         dito = tema_dito(texto, hoje)
@@ -325,7 +358,7 @@ def _filtros_do_fio(email: str, conversation_id: str) -> dict[str, str]:
     ementa = ementa_no_fio(frases, hoje)
     if ementa:
         filtros = {**filtros, "ementa": ementa}
-    return filtros
+    return filtros, seguinte
 
 
 def _nome_de_classe(texto: str) -> str:
@@ -379,6 +412,8 @@ def _classe_no_lugar_do_tema(leitura: dict[str, str], filtros: dict[str, str]) -
 
 
 def _buscar_leitura(leitura: dict[str, str], tribunal: str) -> str:
+    leitura, avisos = _ajuste_da_corte(leitura, tribunal)
+    _avisos.set(tuple(avisos))
     excluir = leitura.get("excluir_classe", "")
     classe = "" if "excluir_classe" in leitura else leitura.get("classe", "")
     pedido = SearchParams(
@@ -445,18 +480,29 @@ def _sem_acento(texto: str) -> str:
     return "".join(char for char in normal if not unicodedata.combining(char)).casefold()
 
 
+def _ajuste_da_corte(leitura: dict[str, str], tribunal: str) -> tuple[dict[str, str], list[str]]:
+    """TJDFT, TJES e TJPA não recebem período. No TRT-15 e no TJES a data é a de juntada."""
+    avisos: list[str] = []
+    if tribunal in _SEM_PERIODO and (leitura.get("inicio") or leitura.get("fim")):
+        leitura = {**leitura, "inicio": "", "fim": ""}
+        avisos.append("Nesta corte a leitura não envia o período.")
+    if tribunal in _JUNTADA:
+        avisos.append("A data é a de juntada.")
+    return leitura, avisos
+
+
 def _resposta_lida(consulta: dict, leitura: dict[str, str]) -> str:
     frase = _frase_da_leitura(leitura)
     decisoes = list(consulta.get("decisoes") or [])
     if not decisoes:
+        aviso = " ".join(_avisos.get())
         if leitura.get("excluir_classe"):
-            return f"{frase} Nas páginas lidas, as decisões eram dessa classe.".strip()
+            return f"{frase} Nas páginas lidas, as decisões eram dessa classe. {aviso}".strip()
         vazio = "A consulta não encontrou julgados com esses filtros."
-        return f"{frase} {vazio}".strip()
+        return f"{frase} {vazio} {aviso}".strip()
     corpo = _texto_da_consulta(consulta)
-    texto = f"{frase}\n\n{corpo}" if frase else corpo
     return incluir_ementas(
-        texto,
+        corpo,
         decisoes,
         total=consulta.get("total") if isinstance(consulta.get("total"), int) else None,
         ampla=bool(consulta.get("busca_ampla")),
@@ -494,8 +540,8 @@ def _recorte(filtros: dict[str, str], pergunta: str) -> str:
     return (
         f"{hoje} A pessoa continua a mesma consulta. Repita estes filtros e mude só o recorte: {campos}. "
         "Semana passada, mês passado, ontem, hoje, um ano e um intervalo de datas vão em inicio e fim, "
-        "no formato DD/MM/AAAA, as duas datas. Um ano, como em 2024, substitui o período anterior: "
-        "use 01/01 e 31/12 desse ano. Não mantenha o período antigo e não coloque o ano em ementa nem em livre. "
+        "no formato DD/MM/AAAA, as duas datas. Um ano, sem um número, vai da mesma data no ano anterior até hoje. "
+        "Em 2024, use 01/01 e 31/12 desse ano. Não mantenha o período antigo e não coloque o ano em ementa nem em livre. "
         "Se ela disser qual é o termo, a ementa passa a ser só esse termo. "
         "A página volta a 1. Só use outra página se a pessoa pedir a próxima. "
         "Ou e não na frase viram OU e NÃO na ementa. O e-SAJ aplica esses operadores. "
@@ -737,19 +783,23 @@ _CONVITE = (
     "dá para ajustar o recorte e manter o tema."
 )
 _DESPEDIDA = "Se precisar de outro recorte, é só dizer."
+_PASSOS_GENERICOS = (
+    "- Período: datas de início e fim do julgamento.",
+    "- Classe: o tipo de processo, como uma apelação.",
+    "- Expressão mais específica: um termo mais estreito da ementa.",
+)
 _FECHAMENTO = "\n".join(
     [
         "Próximos passos",
         "",
         _CONVITE,
         "",
-        "- Período: datas de início e fim do julgamento.",
-        "- Classe: o tipo de processo, como uma apelação.",
-        "- Expressão mais específica: um termo mais estreito da ementa.",
+        *_PASSOS_GENERICOS,
         "",
         _DESPEDIDA,
     ]
 )
+_FECHAMENTO_CURTO = "\n".join(["Próximos passos", "", *_PASSOS_GENERICOS])
 def _com_fechamento(texto: str, decisoes: list[dict] | None = None, filtros: dict | None = None) -> str:
     """Se o modelo já fechou a conversa, o bloco fica. A função só escreve quando ele falta."""
     if not any(_PROCESSO_CAMPO.match(linha.replace("**", "")) for linha in texto.split("\n")):
@@ -763,14 +813,14 @@ def _montar_fechamento(decisoes: list[dict], filtros: dict) -> str:
     periodo = _sugerir_periodo(decisoes, filtros)
     classe = _sugerir_classe(decisoes, filtros)
     expressao = _sugerir_expressao(decisoes, filtros)
+    curto = _continuidade.get()
     if not any((periodo, classe, expressao)):
-        return _FECHAMENTO
-    return "\n".join(
+        return _FECHAMENTO_CURTO if curto else _FECHAMENTO
+    linhas = ["Próximos passos", ""]
+    if not curto:
+        linhas.extend([_CONVITE, ""])
+    linhas.extend(
         [
-            "Próximos passos",
-            "",
-            _CONVITE,
-            "",
             _passo("Período", f"o {periodo}" if periodo else "", "datas de início e fim do julgamento."),
             _passo("Classe", classe, "o tipo de processo, como uma apelação."),
             _passo(
@@ -778,10 +828,11 @@ def _montar_fechamento(decisoes: list[dict], filtros: dict) -> str:
                 f'"{expressao}"' if expressao else "",
                 "um termo mais estreito da ementa.",
             ),
-            "",
-            _DESPEDIDA,
         ]
     )
+    if not curto:
+        linhas.extend(["", _DESPEDIDA])
+    return "\n".join(linhas)
 
 
 def _passo(rotulo: str, valor: str, vazio: str) -> str:
@@ -918,6 +969,8 @@ def _texto_da_consulta(consulta: dict) -> str:
         linhas.append(f"Processo: {processo}")
         if item.get("classe"):
             linhas.append(f"Classe: {item['classe']}")
+        if item.get("relator"):
+            linhas.append(f"Relator: {item['relator']}")
         if item.get("orgao_julgador"):
             linhas.append(f"Órgão Julgador: {item['orgao_julgador']}")
         if item.get("data_julgamento"):
@@ -963,7 +1016,7 @@ def _com_total(
 ) -> str:
     """A quantidade é o total do tribunal. A lista devolvida pode ser só uma amostra."""
     if not isinstance(total, int) or mostradas <= 0 or (total == mostradas and not ampla):
-        return texto
+        return _com_linha(texto, filtros or {})
     linhas = texto.split("\n")
     corte = next(
         (i for i, linha in enumerate(linhas) if _PROCESSO_CAMPO.match(linha.replace("**", ""))),
@@ -984,7 +1037,97 @@ def _com_total(
         intro = [frase, "", *intro]
     elif mostradas < total and not re.search(r"amostra", junto, re.I):
         intro = _acrescentar_amostra(intro, mostradas)
-    return "\n".join(intro + linhas[corte:]).strip()
+    return _com_linha("\n".join(intro + linhas[corte:]).strip(), filtros or {})
+
+
+def _com_linha(texto: str, filtros: dict) -> str:
+    """A consulta que valeu fica numa linha, antes das decisões."""
+    linha = _linha_da_consulta(filtros)
+    if not linha or linha in texto:
+        return texto
+    partes = texto.split("\n\n", 1)
+    if partes and re.match(r"A busca é ampla|A consulta encontrou|Encontrei", partes[0]):
+        if len(partes) == 1:
+            return f"{partes[0]}\n\n{linha}"
+        return f"{partes[0]}\n\n{linha}\n\n{partes[1]}"
+    return f"{linha}\n\n{texto}" if texto else linha
+
+
+def _linha_da_consulta(filtros: dict) -> str:
+    if not isinstance(filtros, dict):
+        return ""
+    if not any(
+        str(filtros.get(chave) or "").strip()
+        for chave in ("ementa", "livre", "processo", "inicio", "classe", "classe_nome", "excluir_classe", "tribunal")
+    ):
+        return ""
+    corte = str(filtros.get("tribunal") or _corte.get() or "TJSP")
+    partes: list[str] = []
+    ementa = str(filtros.get("ementa") or "").strip()
+    if ementa:
+        partes.append(f'ementa "{ementa}"')
+    livre = str(filtros.get("livre") or "").strip()
+    if livre:
+        partes.append(f'expressão "{livre}"')
+    processo = str(filtros.get("processo") or "").strip()
+    if processo:
+        partes.append(f"processo {processo}")
+    inicio = str(filtros.get("inicio") or "").strip()
+    fim = str(filtros.get("fim") or "").strip()
+    if inicio and fim:
+        quando = "juntada" if corte in _JUNTADA else "julgamento"
+        partes.append(f"{quando} de {inicio} a {fim}")
+    excluir = str(filtros.get("excluir_classe") or "").strip()
+    classe = str(filtros.get("classe_nome") or "").strip()
+    if not classe:
+        bruto = str(filtros.get("classe") or "").strip()
+        if bruto and not bruto.isdigit():
+            classe = bruto
+    if excluir:
+        partes.append(f"a amostra deixa de fora a classe {excluir}")
+    elif classe:
+        partes.append(f"classe {classe}")
+    else:
+        partes.append("sem classe")
+    pagina = str(filtros.get("pagina") or "1")
+    partes.append(f"página {pagina}")
+    linha = f"Consulta no {corte}: " + ", ".join(partes) + "."
+    extras = list(_avisos.get())
+    if excluir:
+        extras.append("O total é o de todas as classes.")
+    atual = ementa
+    anterior = _anterior_ementa.get()
+    if _variante_de_numero(anterior, atual):
+        extras.append("Singular e plural são consultas diferentes.")
+    avisos = [aviso for aviso in extras if aviso not in linha]
+    if avisos:
+        linha = f"{linha} {' '.join(avisos)}"
+    return linha
+
+
+def _variante_de_numero(antes: str, depois: str) -> bool:
+    if not antes or not depois:
+        return False
+    if _sem_acento(antes) == _sem_acento(depois):
+        return False
+    return _radical(antes) == _radical(depois)
+
+
+def _radical(texto: str) -> str:
+    palavras = []
+    for palavra in _sem_acento(texto).split():
+        if palavra.endswith("oes") and len(palavra) > 4:
+            palavra = palavra[:-3] + "ao"
+        elif palavra.endswith("ais") and len(palavra) > 4:
+            palavra = palavra[:-3] + "al"
+        elif palavra.endswith("eis") and len(palavra) > 4:
+            palavra = palavra[:-3] + "el"
+        elif palavra.endswith("ns") and len(palavra) > 3:
+            palavra = palavra[:-2] + "m"
+        elif palavra.endswith("s") and not palavra.endswith("ss") and len(palavra) > 3:
+            palavra = palavra[:-1]
+        palavras.append(palavra)
+    return " ".join(palavras)
 
 
 def _frase_ampla(total: int, mostradas: int, termos: list[str]) -> str:

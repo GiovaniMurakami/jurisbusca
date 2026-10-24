@@ -116,8 +116,9 @@ def test_trt15_returns_the_pje_process_link():
 
     query = parse_qs(urlparse(client.urls[0]).query)
     assert query["tribunais"] == ["TRT15"]
-    assert query["texto"] == ["horas extras"]
-    assert query["pesquisaSomenteNasEmentas"] == ["true"]
+    assert query["texto"] == ['"horas extras"']
+    assert "pesquisaSomenteNasEmentas" not in query
+    assert "temEmenta" not in query
     assert query["page"] == ["0"]
     assert query["size"] == ["10"]
     assert query["dataInicio"] == ["2024-01-01"]
@@ -131,6 +132,91 @@ def test_trt15_returns_the_pje_process_link():
     assert decisao["orgao_julgador"] == "11ª Câmara"
     assert decisao["data_julgamento"] == "08/07/2020"
     assert "adicional" in decisao["ementa"]
+
+
+def test_trt15_quotes_only_a_phrase_and_uses_the_acordao_text():
+    client = FakeTrt(
+        200,
+        {
+            "quantidadeTotal": 1,
+            "documentos": [
+                {
+                    "numeroProcesso": "0010381-78.2025.5.15.0089",
+                    "classeProcesso": "Recurso Ordinário Trabalhista",
+                    "relator": "Nome do Relator",
+                    "turma": "12ª Câmara",
+                    "ementa": " ",
+                    "textoAcordao": "<p>" + ("cabeçalho " * 900) + "contrato de trabalho reconhecido.</p>",
+                    "dataJulgamento": "10/10/2026",
+                    "dataJuntada": "11/10/2026",
+                }
+            ],
+        },
+    )
+
+    payload = search_trt(
+        SearchParams(ementa="de contrato de trabalho NÃO voluntário", tribunal="TRT15"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    query = parse_qs(urlparse(client.urls[0]).query)
+    assert query["texto"] == ["de contrato de trabalho NÃO voluntário"]
+    decisao = payload["decisoes"][0]
+    assert decisao["ementa_truncada"] is True
+    assert decisao["ementa"].startswith("O tribunal não trouxe a ementa.")
+    assert "contrato de trabalho" in decisao["ementa"]
+
+
+def test_trt15_finds_the_phrase_when_the_acordao_has_an_accent():
+    client = FakeTrt(
+        200,
+        {
+            "quantidadeTotal": 1,
+            "documentos": [
+                {
+                    "numeroProcesso": "0010816-93.2026.5.15.0064",
+                    "classeProcesso": "Recurso Ordinário Trabalhista",
+                    "relator": "Nome do Relator",
+                    "turma": "3ª Câmara",
+                    "ementa": "",
+                    "textoAcordao": "<p>" + ("cabeçalho " * 900) + "Dissídio coletivo do setor de saúde.</p>",
+                    "dataJulgamento": "02/09/2026",
+                    "dataJuntada": "03/09/2026",
+                }
+            ],
+        },
+    )
+
+    payload = search_trt(
+        SearchParams(ementa="dissidio coletivo", tribunal="TRT15", inicio="01/09/2026", fim="30/09/2026"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    query = parse_qs(urlparse(client.urls[0]).query)
+    assert query["texto"] == ['"dissidio coletivo"']
+    assert query["dataInicio"] == ["2026-09-01"]
+    assert query["dataFim"] == ["2026-09-30"]
+    assert "pesquisaSomenteNasEmentas" not in query
+    decisao = payload["decisoes"][0]
+    assert "Dissídio coletivo" in decisao["ementa"]
+
+
+def test_trt15_quotes_each_added_word():
+    client = FakeTrt(200, {"quantidadeTotal": 0, "documentos": []})
+
+    search_trt(
+        SearchParams(ementa="contrato trabalho dissídio coletivo", tribunal="TRT15"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    query = parse_qs(urlparse(client.urls[0]).query)
+    assert query["texto"] == ['"contrato" "trabalho" "dissídio" "coletivo"']
 
 
 def test_trt15_reports_the_rate_limit():

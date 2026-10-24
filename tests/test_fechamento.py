@@ -73,6 +73,64 @@ def test_the_function_keeps_a_warm_close_the_model_already_wrote():
     assert "Se precisar de mais páginas ou ajustes, avise!" in texto
 
 
+def test_the_second_answer_keeps_the_steps_without_the_invitation():
+    from tjsp_cjsg.infra.api.chat import _continuidade
+
+    token = _continuidade.set(True)
+    try:
+        texto = incluir_ementas(
+            f"Processo: {NUMERO}\nClasse: Apelação Criminal",
+            [{"processo": NUMERO, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
+        )
+    finally:
+        _continuidade.reset(token)
+
+    assert "Próximos passos" in texto
+    assert "- Período" in texto
+    assert "- Classe" in texto
+    assert "- Expressão mais específica" in texto
+    assert "Caso queira explorar mais julgados" not in texto
+    assert "Se precisar de outro recorte, é só dizer." not in texto
+
+
+def test_the_answer_states_the_query_the_relator_and_a_plural_change():
+    from tjsp_cjsg.infra.api.chat import _anterior_ementa, _texto_da_consulta
+
+    numero = "1501889-63.2022.8.26.0544"
+    consulta = {
+        "total": 12,
+        "decisoes": [
+            {
+                "processo": numero,
+                "ementa": "DANOS MORAIS. Indenização.",
+                "classe": "Apelação Cível",
+                "relator": "Ana Lima",
+                "data_julgamento": "02/03/2024",
+                "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=544&casChecked=true",
+            }
+        ],
+        "filtros": {"ementa": "danos morais", "inicio": "01/01/2024", "fim": "31/12/2024"},
+    }
+    token = _anterior_ementa.set("dano moral")
+    try:
+        texto = incluir_ementas(
+            _texto_da_consulta(consulta),
+            consulta["decisoes"],
+            total=12,
+            mostradas=1,
+            filtros=consulta["filtros"],
+        )
+    finally:
+        _anterior_ementa.reset(token)
+
+    assert 'Consulta no TJSP: ementa "danos morais"' in texto
+    assert "julgamento de 01/01/2024 a 31/12/2024" in texto
+    assert "página 1" in texto
+    assert "Relator: Ana Lima" in texto
+    assert "Singular e plural são consultas diferentes." in texto
+    assert texto.index("Consulta no TJSP") < texto.index("Processo:")
+
+
 def test_a_search_without_a_decision_stays_without_the_close():
     texto = incluir_ementas("A consulta não encontrou julgados com esses filtros.", [])
 

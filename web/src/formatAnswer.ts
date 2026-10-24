@@ -336,3 +336,65 @@ function ehRoteiro(texto: string): boolean {
 function limpar(linhas: string[]): string {
   return linhas.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+
+const VAZIO_PASSO = /datas de início e fim|tipo de processo, como uma apelação|termo mais estreito da ementa/i;
+
+export function fraseDoPasso(item: string): string | null {
+  const limpo = semMarcacao(item).replace(/\.$/, "").trim();
+  const periodo = limpo.match(/^período:\s*(.+)$/i);
+  if (periodo) {
+    const valor = periodo[1].trim();
+    return VAZIO_PASSO.test(valor) ? null : valor;
+  }
+  const classe = limpo.match(/^classe:\s*(.+)$/i);
+  if (classe) {
+    const valor = classe[1].trim();
+    return VAZIO_PASSO.test(valor) ? null : valor;
+  }
+  const expressao = limpo.match(/^expressão mais específica:\s*(.+)$/i);
+  if (expressao) {
+    const valor = expressao[1].trim().replace(/^["“]|["”]$/g, "");
+    return VAZIO_PASSO.test(valor) ? null : `também ${valor}`;
+  }
+  return null;
+}
+
+export function podeVerMais(texto: string): boolean {
+  if (!/amostra|busca é ampla/i.test(texto)) {
+    return false;
+  }
+  const pagina = texto.match(/página\s+([123])\b/i);
+  const numero = pagina ? Number(pagina[1]) : 1;
+  return numero < 3;
+}
+
+export function partirResposta(texto: string): { antes: string; decisoes: string[]; depois: string } {
+  const linhas = texto.split("\n");
+  const inicioPassos = linhas.findIndex((linha) => {
+    const limpa = semMarcacao(linha).replace(/^#{1,3}\s+/, "").trim();
+    return /^próximos passos$/i.test(limpa);
+  });
+  const corpo = inicioPassos >= 0 ? linhas.slice(0, inicioPassos) : linhas;
+  const depois = inicioPassos >= 0 ? linhas.slice(inicioPassos).join("\n").trim() : "";
+  const decisoes: string[] = [];
+  const intro: string[] = [];
+  let atual: string[] | null = null;
+  for (const linha of corpo) {
+    if (PROCESSO.test(semMarcacao(linha))) {
+      if (atual) {
+        decisoes.push(atual.join("\n").trim());
+      }
+      atual = [linha];
+      continue;
+    }
+    if (atual) {
+      atual.push(linha);
+    } else {
+      intro.push(linha);
+    }
+  }
+  if (atual) {
+    decisoes.push(atual.join("\n").trim());
+  }
+  return { antes: intro.join("\n").trim(), decisoes, depois };
+}

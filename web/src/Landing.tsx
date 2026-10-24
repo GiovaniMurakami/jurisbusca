@@ -3,6 +3,7 @@ import { Retrato, Wordmark } from "./brand";
 import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
 import { Esqueleto, EsqueletoPlano } from "./Skeleton";
+import { BotaoTema } from "./modo";
 
 export function Landing({
   dentro,
@@ -34,6 +35,7 @@ export function Landing({
           <Wordmark />
           <nav>
             <a href="#planos">Planos</a>
+            <BotaoTema />
             {carregandoConta ? (
               <Esqueleto className="esqueleto-botao" />
             ) : (

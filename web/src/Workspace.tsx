@@ -9,6 +9,7 @@ import { Icon } from "./icons";
 import { tocar } from "./sounds";
 import { useDitado } from "./speech";
 import { Esqueleto, EsqueletoFio, EsqueletoLista, EsqueletoPainel } from "./Skeleton";
+import { BotaoTema } from "./modo";
 import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTribunal } from "./tribunais";
 
 const SEGURAR_EXCLUSAO = 900;
@@ -26,6 +27,7 @@ export function Workspace({
   const [arquivadas, setArquivadas] = useState(false);
   const [arquivoEstado, setArquivoEstado] = useState<Record<string, "andamento" | "feito">>({});
   const [avisoLista, setAvisoLista] = useState("");
+  const [avisoCopia, setAvisoCopia] = useState("");
   const [novaPronta, setNovaPronta] = useState(false);
   const [copiado, setCopiado] = useState("");
   const [aberta, setAberta] = useState<ConversaAberta | null>(null);
@@ -53,6 +55,7 @@ export function Workspace({
   const [tribunal, setTribunal] = useState<CodigoTribunal>(tribunalSalvo);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const avisoListaTimer = useRef(0);
+  const copiaTimer = useRef(0);
   const novaTimer = useRef(0);
   const perguntaRef = useRef<HTMLTextAreaElement>(null);
   const listaArquivo = useRef(false);
@@ -104,6 +107,7 @@ export function Workspace({
       window.cancelAnimationFrame(exclusaoRef.current);
     }
     window.clearTimeout(avisoListaTimer.current);
+    window.clearTimeout(copiaTimer.current);
     window.clearTimeout(novaTimer.current);
   }, []);
 
@@ -206,10 +210,22 @@ export function Workspace({
     }
   }
 
+  function pedirRecorte(texto: string) {
+    if (enviando || extraindo) {
+      return;
+    }
+    void enviarTexto(texto, true);
+  }
+
   async function enviar(event: FormEvent) {
     event.preventDefault();
-    const texto = pergunta.trim();
-    if ((!texto && !documento) || enviando || extraindo) {
+    await enviarTexto(pergunta, false);
+  }
+
+  async function enviarTexto(bruto: string, recorte: boolean) {
+    const texto = bruto.trim();
+    const anexo = recorte ? "" : documento;
+    if ((!texto && !anexo) || enviando || extraindo) {
       return;
     }
     parar();
@@ -226,7 +242,7 @@ export function Workspace({
       papel: "user",
       texto: texto || "Arquivo anexado",
       quando: "agora",
-      anexo: Boolean(documento),
+      anexo: Boolean(anexo),
       tribunal,
     });
     setDestaque("pendente");
@@ -241,7 +257,7 @@ export function Workspace({
       }
       const saved = await api<ConversaAberta>(`/conversations/${id}/messages`, {
         method: "POST",
-        body: JSON.stringify({ pergunta: texto, documento, tribunal }),
+        body: JSON.stringify({ pergunta: texto, documento: anexo, tribunal }),
       });
       setConversas((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
       if (envioRef.current !== envio) {
@@ -250,12 +266,14 @@ export function Workspace({
       setAberta(saved);
       setPendente(null);
       setDestaque(chave(saved.mensagens.length - 1));
-      setDocumento("");
-      setArquivo("");
-      tocar("chega");
-      if (arquivoRef.current) {
-        arquivoRef.current.value = "";
+      if (!recorte) {
+        setDocumento("");
+        setArquivo("");
+        if (arquivoRef.current) {
+          arquivoRef.current.value = "";
+        }
       }
+      tocar("chega");
     } catch (error) {
       if (novaId) {
         await api(`/conversations/${novaId}`, { method: "DELETE" }).catch(() => undefined);
@@ -326,10 +344,10 @@ export function Workspace({
     }
   }
 
-  function mostrarAvisoLista(texto: string) {
+  function mostrarAvisoLista(texto: string, duracao = 4000) {
     setAvisoLista(texto);
     window.clearTimeout(avisoListaTimer.current);
-    avisoListaTimer.current = window.setTimeout(() => setAvisoLista(""), 4000);
+    avisoListaTimer.current = window.setTimeout(() => setAvisoLista(""), duracao);
   }
 
   async function mudarArquivo(id: string) {
@@ -373,14 +391,21 @@ export function Workspace({
     try {
       const payload = await api<{ token: string }>(`/conversations/${id}/compartilhar`, { method: "POST" });
       const url = `${window.location.origin}/c/${payload.token}`;
-      try {
-        await navigator.clipboard.writeText(url);
-      } catch {
-        setErro(`O link é ${url}`);
+      const copiou = await copiarTexto(url);
+      window.clearTimeout(copiaTimer.current);
+      if (copiou) {
+        setCopiado(id);
+        setAvisoCopia("Link copiado.");
+        mostrarAvisoLista("Link copiado.", 5000);
+        copiaTimer.current = window.setTimeout(() => {
+          setCopiado("");
+          setAvisoCopia("");
+        }, 5000);
         return;
       }
-      setCopiado(id);
-      window.setTimeout(() => setCopiado((atual) => (atual === id ? "" : atual)), 2000);
+      setAvisoCopia(`Não foi possível copiar. Selecione o link: ${url}`);
+      mostrarAvisoLista(`Não foi possível copiar. O link é ${url}`, 12000);
+      copiaTimer.current = window.setTimeout(() => setAvisoCopia(""), 12000);
     } catch (error) {
       fail(error, onUnauthorized, setErro);
     }
@@ -421,7 +446,21 @@ export function Workspace({
               Arquivadas
             </button>
           </div>
-          {avisoLista ? <p className="lista-status" role="status">{avisoLista}</p> : null}
+          {avisoLista ? (
+            <p
+              className={
+                avisoLista === "Link copiado."
+                  ? "lista-status confirma"
+                  : avisoLista.startsWith("Não foi possível")
+                    ? "lista-status link"
+                    : "lista-status"
+              }
+              role="status"
+            >
+              {avisoLista === "Link copiado." ? <Icon nome="check" /> : null}
+              {avisoLista}
+            </p>
+          ) : null}
         </div>
         <ul className="lista">
           {carregando ? (
@@ -447,7 +486,9 @@ export function Workspace({
                   <Icon nome="mensagem" />
                   <span className="item-texto">
                     <strong>{conversa.titulo}</strong>
-                    <span className={estadoArquivo ? "item-aviso" : undefined}>{rotuloArquivo}</span>
+                    <span className={copiado === conversa.id || estadoArquivo ? "item-aviso" : undefined}>
+                      {copiado === conversa.id ? "Link copiado." : rotuloArquivo}
+                    </span>
                   </span>
                 </button>
                 <div className="item-acoes">
@@ -463,10 +504,14 @@ export function Workspace({
                 </button>
                 <button
                   type="button"
+                  className={copiado === conversa.id ? "copiado" : undefined}
                   aria-label={copiado === conversa.id ? `Link copiado de ${conversa.titulo}` : `Compartilhar ${conversa.titulo}`}
-                  onClick={() => compartilhar(conversa.id)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void compartilhar(conversa.id);
+                  }}
                 >
-                  <Icon nome="compartilhar" />
+                  <Icon nome={copiado === conversa.id ? "check" : "compartilhar"} />
                 </button>
                 <button
                   type="button"
@@ -618,6 +663,7 @@ export function Workspace({
             )}
           </h1>
           <div className="barra-acoes">
+            <BotaoTema />
             <label className="tribunal">
               <span className="sr">Tribunal</span>
               <select
@@ -626,20 +672,39 @@ export function Workspace({
                 disabled={enviando}
                 onChange={(event) => {
                   const codigo = event.target.value as CodigoTribunal;
+                  const item = TRIBUNAIS.find((entrada) => entrada.codigo === codigo);
+                  if (!item?.pronto) {
+                    return;
+                  }
                   setTribunal(codigo);
                   definirTribunal(codigo);
                 }}
               >
-                {TRIBUNAIS.map((item) => (
-                  <option key={item.codigo} value={item.codigo}>
-                    {item.nome}
-                  </option>
-                ))}
+                <optgroup label="Disponíveis">
+                  {TRIBUNAIS.filter((item) => item.pronto).map((item) => (
+                    <option key={item.codigo} value={item.codigo}>
+                      {item.nome}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Em breve">
+                  {TRIBUNAIS.filter((item) => !item.pronto).map((item) => (
+                    <option key={item.codigo} value={item.codigo} disabled>
+                      {item.nome} · em breve
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </label>
           </div>
         </header>
         <div className="fio">
+          {avisoCopia ? (
+            <p className={avisoCopia === "Link copiado." ? "copia-aviso" : "copia-aviso link"} role="status">
+              {avisoCopia === "Link copiado." ? <Icon nome="check" /> : null}
+              {avisoCopia}
+            </p>
+          ) : null}
           {abrindo ? (
             <EsqueletoFio rotulo="Carregando a conversa" />
           ) : mensagens.length ? (
@@ -658,7 +723,7 @@ export function Workspace({
                   <Retrato />
                   <div className="resposta">
                     <span className="sr">Assessor</span>
-                    <Answer text={mensagem.texto} />
+                    <Answer text={mensagem.texto} onRecorte={pedirRecorte} />
                   </div>
                 </div>
               );
@@ -764,6 +829,33 @@ export function Workspace({
       </section>
     </div>
   );
+}
+
+async function copiarTexto(texto: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    // A cópia pelo clipboard perde o clique depois do pedido. O campo selecionado ainda copia.
+  }
+  const campo = document.createElement("textarea");
+  campo.value = texto;
+  campo.setAttribute("readonly", "");
+  campo.style.position = "fixed";
+  campo.style.top = "0";
+  campo.style.left = "0";
+  campo.style.opacity = "0";
+  document.body.appendChild(campo);
+  campo.focus();
+  campo.select();
+  let copiou = false;
+  try {
+    copiou = document.execCommand("copy");
+  } catch {
+    copiou = false;
+  }
+  campo.remove();
+  return copiou;
 }
 
 function consultaEmAndamento(tribunal: string): string {

@@ -1,5 +1,5 @@
 import { Fragment, ReactNode } from "react";
-import { ehCampo, ehFechamento, prepararResposta, urlDeCampo } from "./formatAnswer";
+import { ehCampo, ehFechamento, fraseDoPasso, partirResposta, podeVerMais, prepararResposta, urlDeCampo } from "./formatAnswer";
 import { Icon } from "./icons";
 
 const INLINE =
@@ -22,9 +22,49 @@ export function openDecision(url: string): string {
   }
 }
 
-export function Answer({ text }: { text: string }) {
+export function Answer({
+  text,
+  onRecorte,
+}: {
+  text: string;
+  onRecorte?: (texto: string) => void;
+}) {
+  const preparado = comQuebras(semEmentaRepetida(prepararResposta(text)));
+  const partes = partirResposta(preparado);
+  const ampla = /a busca é ampla/i.test(preparado);
+  const visiveis = ampla ? partes.decisoes.slice(0, 1) : partes.decisoes;
+  const ocultas = ampla ? partes.decisoes.slice(1) : [];
+  return (
+    <article>
+      {partes.antes ? <Trecho text={partes.antes} onRecorte={onRecorte} /> : null}
+      {ampla && partes.depois ? <Trecho text={partes.depois} onRecorte={onRecorte} /> : null}
+      {visiveis.map((decisao, index) => (
+        <Trecho text={decisao} key={`decisao-${index}`} />
+      ))}
+      {ocultas.length ? (
+        <details className="amostra">
+          <summary>
+            {ocultas.length === 1 ? "Outra decisão da amostra" : `Outras ${ocultas.length} decisões da amostra`}
+          </summary>
+          {ocultas.map((decisao, index) => (
+            <Trecho text={decisao} key={`oculta-${index}`} />
+          ))}
+        </details>
+      ) : null}
+      {!ampla && partes.depois ? <Trecho text={partes.depois} onRecorte={onRecorte} /> : null}
+      {onRecorte && podeVerMais(preparado) ? (
+        <p className="mais">
+          <button type="button" onClick={() => onRecorte("próxima página")}>
+            Ver mais
+          </button>
+        </p>
+      ) : null}
+    </article>
+  );
+}
+
+function Trecho({ text, onRecorte }: { text: string; onRecorte?: (texto: string) => void }) {
   const blocks: ReactNode[] = [];
-  text = comQuebras(semEmentaRepetida(prepararResposta(text)));
   let paragraph: string[] = [];
   let list: string[] = [];
   let numerada = false;
@@ -45,9 +85,20 @@ export function Answer({ text }: { text: string }) {
     const Tag = numerada ? "ol" : "ul";
     blocks.push(
       <Tag key={blocks.length}>
-        {list.map((item, index) => (
-          <li key={index}>{inline(item)}</li>
-        ))}
+        {list.map((item, index) => {
+          const frase = onRecorte ? fraseDoPasso(item) : null;
+          return (
+            <li key={index}>
+              {frase ? (
+                <button type="button" className="recorte" onClick={() => onRecorte?.(frase)}>
+                  {inline(item)}
+                </button>
+              ) : (
+                inline(item)
+              )}
+            </li>
+          );
+        })}
       </Tag>,
     );
     list = [];
@@ -181,7 +232,7 @@ export function Answer({ text }: { text: string }) {
   flushParagraph();
   flushList();
 
-  return <article>{blocks}</article>;
+  return <>{blocks}</>;
 }
 
 function Ementa({ texto }: { texto: string }) {

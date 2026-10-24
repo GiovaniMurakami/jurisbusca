@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import string
+import unicodedata
 import urllib.error
 from dataclasses import replace
 import urllib.parse
@@ -86,7 +88,7 @@ def search_trt(
         raise SearchError("O TRT-15 não devolveu o total da consulta.")
     documentos = body.get("documentos") or []
     decisoes = tuple(
-        _decisao(item, params.tipo) for item in documentos if isinstance(item, dict)
+        _decisao(item, params.tipo, texto) for item in documentos if isinstance(item, dict)
     )
     consulta = params
     if params.processo:
@@ -126,7 +128,7 @@ def _texto(params: SearchParams) -> tuple[str, bool]:
 def _query(params: SearchParams, texto: str, somente: bool) -> dict[str, str]:
     alfabeto = string.ascii_lowercase + string.digits
     query = {
-        "texto": texto,
+        "texto": _frase(texto) if somente else texto,
         "colecao": "acordaos" if params.tipo == "A" else "decisoesmonocraticas",
         "sessionId": "_" + "".join(secrets.choice(alfabeto) for _ in range(7)),
         "page": str(params.pagina - 1),
@@ -134,19 +136,35 @@ def _query(params: SearchParams, texto: str, somente: bool) -> dict[str, str]:
         "tribunais": TRT15,
         "ordenacao": "mais_recente",
     }
-    if params.tipo == "A":
-        query["temEmenta"] = "true"
-    if somente:
-        query["pesquisaSomenteNasEmentas"] = "true"
     if params.inicio:
         query["dataInicio"] = _iso(params.inicio)
         query["dataFim"] = _iso(params.fim)
     return query
 
 
-def _decisao(item: dict, tipo: str) -> Decisao:
+def _frase(texto: str) -> str:
+    """A API descarta palavras comuns e, com o filtro de ementa, devolve total zero.
+
+    Até três palavras úteis vão numa frase. Um tema maior vira uma palavra entre aspas
+    de cada vez, para o acréscimo de "também" continuar encontrando julgados.
+    OU e NÃO ficam como o e-SAJ espera.
+    """
+    limpo = texto.strip()
+    if not limpo or (limpo.startswith('"') and limpo.endswith('"')):
+        return limpo
+    if re.search(r"\b(?:OU|NÃO)\b", limpo):
+        return limpo
+    uteis = [palavra for palavra in limpo.split() if len(palavra) >= 4]
+    if len(uteis) <= 1:
+        return limpo
+    if len(uteis) <= 3:
+        return f'"{limpo}"'
+    return " ".join(f'"{palavra}"' for palavra in uteis)
+
+
+def _decisao(item: dict, tipo: str, consulta: str) -> Decisao:
     processo = str(item.get("numeroProcesso") or "")
-    ementa, truncada = _ementa(item, tipo)
+    ementa, truncada = _ementa(item, tipo, consulta)
     orgao = item.get("turma") if tipo == "A" else item.get("orgaoJulgador")
     relator = item.get("relator") or item.get("nomeRedator") or ""
     identificador = item.get("idDocumentoAcordao") if tipo == "A" else item.get("idDocumento")
@@ -166,14 +184,47 @@ def _decisao(item: dict, tipo: str) -> Decisao:
     )
 
 
-def _ementa(item: dict, tipo: str) -> tuple[str, bool]:
+def _ementa(item: dict, tipo: str, consulta: str) -> tuple[str, bool]:
     bruto = item.get("ementa") if tipo == "A" else item.get("conteudoDocumento")
-    if not isinstance(bruto, str) or not bruto.strip():
+    if isinstance(bruto, str) and bruto.strip():
+        texto = html_text(bruto)
+        if tipo == "D" and len(texto) > _EMENTA_LIMITE:
+            return texto[:_EMENTA_LIMITE].rstrip(), True
+        return texto, False
+    if tipo != "A":
         return "", False
-    texto = html_text(bruto)
-    if tipo == "D" and len(texto) > _EMENTA_LIMITE:
-        return texto[:_EMENTA_LIMITE].rstrip(), True
-    return texto, False
+    corpo = item.get("textoAcordao") or item.get("highlightTextoAcordao") or ""
+    if not isinstance(corpo, str) or not corpo.strip():
+        return "", False
+    texto = html_text(corpo)
+    if not texto:
+        return "", False
+    trecho, cortado = _trecho(texto, consulta)
+    return f"O tribunal não trouxe a ementa. Trecho do acórdão: {trecho}", cortado
+
+
+def _trecho(texto: str, consulta: str) -> tuple[str, bool]:
+    if len(texto) <= _EMENTA_LIMITE:
+        return texto, False
+    baixo = _sem_acento(texto)
+    inicio = 0
+    for palavra in consulta.replace('"', " ").split():
+        if len(palavra) < 4:
+            continue
+        indice = baixo.find(_sem_acento(palavra))
+        if indice >= 0:
+            inicio = max(0, indice - 180)
+            break
+    return texto[inicio : inicio + _EMENTA_LIMITE].strip(), True
+
+
+def _sem_acento(texto: str) -> str:
+    partes = []
+    for char in texto:
+        base = unicodedata.normalize("NFKD", char)
+        base = "".join(item for item in base if not unicodedata.combining(item))
+        partes.append((base or char).casefold())
+    return "".join(partes)
 
 
 def _iso(value: str) -> str:

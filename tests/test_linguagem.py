@@ -100,8 +100,10 @@ def test_a_future_year_is_not_a_period():
 
 
 def test_a_question_without_a_period_stays_with_the_model():
-    assert entender("e o que diz sobre dano moral?", SEMANA, HOJE) is None
     assert entender("horas extras", {}, HOJE) is None
+    assert entender("por que a busca deu isso?", SEMANA, HOJE) is None
+    assert entender("próxima página", SEMANA, HOJE) is None
+    assert entender("pode ser", SEMANA, HOJE) is None
     semana = entender("da semana passada", {}, HOJE)
     assert semana["ementa"] == ""
     assert semana["inicio"] == "12/10/2026"
@@ -140,6 +142,17 @@ def test_relative_days_and_months():
     assert entender("mês passado", SEMANA, HOJE)["fim"] == "30/09/2026"
     assert entender("este ano", SEMANA, HOJE)["fim"] == "24/10/2026"
     assert entender("ano passado", SEMANA, HOJE)["inicio"] == "01/01/2025"
+    um_ano = entender("Um ano", {"ementa": "contrato de trabalho"}, HOJE)
+    assert um_ano["ementa"] == "contrato de trabalho"
+    assert um_ano["inicio"] == "24/10/2025"
+    assert um_ano["fim"] == "24/10/2026"
+    seguinte = entender("também dissídio coletivo", um_ano, HOJE)
+    assert seguinte["inicio"] == "24/10/2025"
+    assert seguinte["fim"] == "24/10/2026"
+    assert seguinte["ementa"] == "contrato de trabalho dissídio coletivo"
+    bissexto = entender("um ano", {}, date(2024, 2, 29))
+    assert bissexto["inicio"] == "01/03/2023"
+    assert bissexto["fim"] == "29/02/2024"
 
 
 def test_a_written_interval_can_arrive_reversed():
@@ -172,6 +185,16 @@ def test_a_period_that_cannot_be_read_does_not_start_a_search():
     assert ano["ementa"] == ""
     assert ano["inicio"] == "01/01/2024"
     assert ano["fim"] == "31/12/2024"
+
+
+def test_a_month_written_without_de_keeps_the_theme():
+    anterior = {"ementa": "dissidio coletivo"}
+
+    for frase in ("setembro 2026", "setembro de 2026", "em setembro 2026"):
+        leitura = entender(frase, anterior, HOJE)
+        assert leitura["ementa"] == "dissidio coletivo", frase
+        assert leitura["inicio"] == "01/09/2026", frase
+        assert leitura["fim"] == "30/09/2026", frase
 
 
 def test_a_month_and_a_semester_are_periods():
@@ -257,6 +280,40 @@ def test_a_later_period_keeps_the_excluded_class():
     assert leitura["classe"] == ""
     assert leitura["excluir_classe"] == "Apelação Cível"
     assert leitura["inicio"] == "01/01/2024"
+
+
+def test_what_it_says_about_replaces_the_theme_and_keeps_the_period():
+    leitura = entender("e o que diz sobre dano moral?", SEMANA, HOJE)
+
+    assert leitura["ementa"] == "dano moral"
+    assert leitura["inicio"] == "20/10/2026"
+    assert leitura["fim"] == "24/10/2026"
+    assert leitura["classe"] == ""
+    assert leitura["tema"] == "dano moral"
+
+
+def test_a_named_theme_replaces_the_previous_one():
+    leitura = entender("horas extras", SEMANA, HOJE)
+
+    assert leitura["ementa"] == "horas extras"
+    assert leitura["inicio"] == "20/10/2026"
+    assert leitura["fim"] == "24/10/2026"
+
+
+def test_also_appends_the_term_and_keeps_the_class():
+    leitura = entender("também volante", SEMANA, HOJE)
+
+    assert leitura["ementa"] == "embriaguez volante"
+    assert leitura["classe"] == "Apelação Criminal"
+    assert leitura["inicio"] == "20/10/2026"
+
+
+def test_also_appends_in_the_thread_theme():
+    from tjsp_cjsg.dominio.entidade.linguagem import ementa_no_fio
+
+    ementa = ementa_no_fio(["embriaguez em 2024", "também volante", "por que só esses?"], HOJE)
+
+    assert ementa == "embriaguez volante"
 
 
 def test_a_date_alone_does_not_invent_a_theme():

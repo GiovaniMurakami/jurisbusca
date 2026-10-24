@@ -2,6 +2,7 @@ import { FormEvent, ReactNode, useState } from "react";
 import { api } from "./api";
 import { Wordmark } from "./brand";
 import { Esqueleto } from "./Skeleton";
+import { BotaoTema } from "./modo";
 
 export const VERSAO_TERMOS = "2026-10-24";
 export const CONTATO = "giovani.murakami@outlook.com";
@@ -113,6 +114,7 @@ function Documento({
           <button type="button" className="marca-botao" onClick={onHome}>
             <Wordmark />
           </button>
+          <BotaoTema />
         </div>
       </header>
       <main className="documento">
@@ -177,6 +179,7 @@ export function Aceite({
   return (
     <main className="entrada">
       <form className="cartao" onSubmit={aceitar}>
+        <BotaoTema />
         <Wordmark />
         <h1>Termos e privacidade</h1>
         <p className="linha">

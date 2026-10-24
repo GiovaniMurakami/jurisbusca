@@ -3,6 +3,7 @@ import { api } from "./api";
 import { Wordmark } from "./brand";
 import { Icon } from "./icons";
 import { Esqueleto } from "./Skeleton";
+import { BotaoTema } from "./modo";
 
 export function Login({
   onEnter,
@@ -40,6 +41,7 @@ export function Login({
   return (
     <main className="entrada">
       <form className="cartao" onSubmit={onSubmit}>
+        <BotaoTema />
         <Wordmark />
         <h1>{criar ? "Criar conta" : "Entrar"}</h1>
         <p className="linha">O assessor de jurisprudência. A conversa fica na sua conta.</p>

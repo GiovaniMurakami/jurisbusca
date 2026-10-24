@@ -120,6 +120,13 @@ const TRACOS: Record<string, ReactNode> = {
     </>
   ),
   check: <path d="M5 12.5 9.5 17 19 7" />,
+  sol: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.1 5.1l1.8 1.8M17.1 17.1l1.8 1.8M18.9 5.1l-1.8 1.8M6.9 17.1l-1.8 1.8" />
+    </>
+  ),
+  lua: <path d="M16.5 3.5a8.5 8.5 0 1 0 4 14.2A7 7 0 0 1 16.5 3.5z" />,
 };
 
 export function Icon({ nome }: { nome: keyof typeof TRACOS }) {
