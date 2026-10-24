@@ -42,9 +42,11 @@ export function Landing({
             <p className="olho">Assistente para o advogado</p>
             <h1>Um assessor que consulta os tribunais e permanece na conversa.</h1>
             <p className="lead">
-              Descreva o caso, dite ou anexe a petição. O agente busca os julgados de segundo grau
-              do TJSP, do TJAC, do TJAL, do TJAM, do TJMS e do TRT-15, cita processo, classe,
-              órgão, data e ementa com o link da decisão, e a mensagem seguinte continua no mesmo fio.
+              Descreva o caso, dite ou anexe a petição. O agente busca os julgados de segundo grau,
+              cita processo, classe, órgão, data e ementa com o link da decisão, e a mensagem seguinte
+              continua no mesmo fio. O seletor traz os tribunais de justiça e o TRT-15. A leitura
+              automática cobre o e-SAJ, a Bahia, o Distrito Federal, o Espírito Santo, o Pará,
+              Santa Catarina e o TRT-15. Nas outras cortes a resposta explica o limite da página pública.
             </p>
             <div className="chamadas">
               <button type="button" className="acao" onClick={onEntrar}>
@@ -121,7 +123,7 @@ export function Landing({
 
         <section className="faixa limite">
           <p>
-            Pesquisa dos julgados de segundo grau do TJSP, do TJAC, do TJAL, do TJAM, do TJMS e do TRT-15.
+            Pesquisa dos julgados de segundo grau. O e-SAJ, a Bahia, o Distrito Federal, o Espírito Santo, o Pará, Santa Catarina e o TRT-15 têm leitura automática.
             A leitura é da ementa, uma página por vez. O texto acompanha a fonte e não substitui o acórdão nem um parecer.
           </p>
           <button type="button" className="acao" onClick={onEntrar}>

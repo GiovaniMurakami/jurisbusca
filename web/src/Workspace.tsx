@@ -9,6 +9,8 @@ import { definirSom, somAtivo, tocar } from "./sounds";
 import { useDitado } from "./speech";
 import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTribunal } from "./tribunais";
 
+const SEGURAR_EXCLUSAO = 900;
+
 export function Workspace({
   email,
   onLeave,
@@ -28,7 +30,8 @@ export function Workspace({
   const [extraindo, setExtraindo] = useState(false);
   const [menu, setMenu] = useState(false);
   const [carregando, setCarregando] = useState(true);
-  const [confirmar, setConfirmar] = useState("");
+  const [segurando, setSegurando] = useState("");
+  const [progresso, setProgresso] = useState(0);
   const [pendente, setPendente] = useState<Mensagem | null>(null);
   const [destaque, setDestaque] = useState("");
   const [som, setSom] = useState(somAtivo);
@@ -38,6 +41,8 @@ export function Workspace({
   const [tribunal, setTribunal] = useState<CodigoTribunal>(tribunalSalvo);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const fimRef = useRef<HTMLDivElement>(null);
+  const exclusaoRef = useRef<number | null>(null);
+  const exclusaoConcluida = useRef(false);
   const { ouvindo, comecar, parar } = useDitado(setPergunta, setErro);
 
   useEffect(() => {
@@ -76,6 +81,12 @@ export function Workspace({
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => () => {
+    if (exclusaoRef.current !== null) {
+      window.cancelAnimationFrame(exclusaoRef.current);
+    }
+  }, []);
+
   useEffect(() => {
     api<{ conversas: Conversa[] }>("/conversations")
       .then((payload) => setConversas(payload.conversas))
@@ -90,7 +101,7 @@ export function Workspace({
 
   async function abrir(id: string) {
     setErro("");
-    setConfirmar("");
+    soltarExclusao();
     setMenu(false);
     setPendente(null);
     setDestaque("");
@@ -108,7 +119,7 @@ export function Workspace({
     setDocumento("");
     setArquivo("");
     setErro("");
-    setConfirmar("");
+    soltarExclusao();
     setMenu(false);
     setPendente(null);
     setDestaque("");
@@ -193,20 +204,52 @@ export function Workspace({
     }
   }
 
-  async function apagar(id: string) {
-    if (confirmar !== id) {
-      setConfirmar(id);
+  function soltarExclusao() {
+    if (exclusaoConcluida.current) {
       return;
     }
+    if (exclusaoRef.current !== null) {
+      window.cancelAnimationFrame(exclusaoRef.current);
+      exclusaoRef.current = null;
+    }
+    setSegurando("");
+    setProgresso(0);
+  }
+
+  function segurarExclusao(id: string) {
+    if (exclusaoRef.current !== null || exclusaoConcluida.current) {
+      return;
+    }
+    const inicio = performance.now();
+    setSegurando(id);
+    setProgresso(0);
+    const quadro = (agora: number) => {
+      const fracao = Math.min(1, (agora - inicio) / SEGURAR_EXCLUSAO);
+      setProgresso(fracao);
+      if (fracao < 1) {
+        exclusaoRef.current = window.requestAnimationFrame(quadro);
+        return;
+      }
+      exclusaoRef.current = null;
+      exclusaoConcluida.current = true;
+      void apagar(id);
+    };
+    exclusaoRef.current = window.requestAnimationFrame(quadro);
+  }
+
+  async function apagar(id: string) {
     try {
       await api(`/conversations/${id}`, { method: "DELETE" });
       setConversas((current) => current.filter((item) => item.id !== id));
-      setConfirmar("");
       if (aberta?.id === id) {
         nova();
       }
     } catch (error) {
       fail(error, onUnauthorized, setErro);
+    } finally {
+      exclusaoConcluida.current = false;
+      setSegurando("");
+      setProgresso(0);
     }
   }
 
@@ -247,10 +290,36 @@ export function Workspace({
                 </button>
                 <button
                   type="button"
-                  className={confirmar === conversa.id ? "apagar confirmar" : "apagar"}
-                  aria-label={confirmar === conversa.id ? `Confirmar exclusão de ${conversa.titulo}` : `Apagar ${conversa.titulo}`}
-                  onClick={() => apagar(conversa.id)}
+                  className={segurando === conversa.id ? "apagar segurando" : "apagar"}
+                  aria-label={`Segure para apagar ${conversa.titulo}`}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) {
+                      return;
+                    }
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    segurarExclusao(conversa.id);
+                  }}
+                  onPointerUp={soltarExclusao}
+                  onPointerCancel={soltarExclusao}
+                  onKeyDown={(event) => {
+                    if (event.repeat || (event.key !== "Enter" && event.key !== " ")) {
+                      return;
+                    }
+                    event.preventDefault();
+                    segurarExclusao(conversa.id);
+                  }}
+                  onKeyUp={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      soltarExclusao();
+                    }
+                  }}
+                  onBlur={soltarExclusao}
+                  onContextMenu={(event) => event.preventDefault()}
                 >
+                  <span
+                    className="enchimento"
+                    style={{ transform: `scaleY(${segurando === conversa.id ? progresso : 0})` }}
+                  />
                   <Icon nome="lixeira" />
                 </button>
               </li>

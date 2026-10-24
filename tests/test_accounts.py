@@ -107,7 +107,7 @@ def test_an_unknown_court_is_refused(monkeypatch):
     response = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral", "tribunal": "TJRJ"},
+        {"pergunta": "dano moral", "tribunal": "TJXX"},
         cookie=token,
     )
 

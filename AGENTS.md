@@ -1,6 +1,6 @@
 # Contexto para assistentes
 
-O Assessor pesquisa jurisprudência publicada de segundo grau. Sem tribunal na pergunta, a busca é o TJSP. O mesmo cliente lê o e-SAJ do TJAC, do TJAL, do TJAM e do TJMS. O TRT-15 entra pela consulta pública da jurisprudência nacional da Justiça do Trabalho, filtrada para esse tribunal; a página do TRT-15 exige captcha e não recebe a consulta automática. Isto é pesquisa do que o tribunal publicou. Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado.
+O Assessor pesquisa jurisprudência publicada de segundo grau. Sem tribunal na pergunta, a busca é o TJSP. O mesmo cliente lê o e-SAJ do TJAC, do TJAL, do TJAM e do TJMS. TJBA, TJDFT, TJES, TJPA e TJSC têm leitura da consulta pública de cada corte. As outras siglas estaduais entram no seletor e a busca explica o limite da página: captcha, recusa ou leitura ainda não disponível. O TRT-15 entra pela consulta pública da jurisprudência nacional da Justiça do Trabalho, filtrada para esse tribunal; a página do TRT-15 exige captcha e não recebe a consulta automática. Isto é pesquisa do que o tribunal publicou. Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado.
 
 O pacote R `tjsp` não entra em execução. A busca fala direto com o tribunal.
 

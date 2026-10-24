@@ -95,7 +95,7 @@ class TjspJurisprudenciaStack(Stack):
             type="AWS::BedrockAgentCore::Gateway",
             properties={
                 "Name": service,
-                "Description": "Ferramenta de consulta de jurisprudência do TJSP, de outros e-SAJ e do TRT-15.",
+                "Description": "Ferramenta de consulta de jurisprudência dos tribunais de justiça e do TRT-15.",
                 "RoleArn": gateway_role.role_arn,
                 "AuthorizerType": "AWS_IAM",
                 "ProtocolType": "MCP",
@@ -103,7 +103,7 @@ class TjspJurisprudenciaStack(Stack):
                     "Mcp": {
                         "Instructions": (
                             "Chame buscar_jurisprudencia com o tema, o processo ou o "
-                            "período. tribunal aceita TJSP, TJAC, TJAL, TJAM, TJMS e TRT15. "
+                            "período. tribunal recebe a sigla da corte; código desconhecido devolve a lista. "
                             "Cada chamada devolve uma página."
                         )
                     }
@@ -483,8 +483,8 @@ class TjspJurisprudenciaStack(Stack):
                                     "Label": "Fiel",
                                     "Definition": (
                                         "Cada decisão citada traz processo, classe, órgão, data, ementa e o "
-                                        "link inteiro que a ferramenta devolveu: getArquivo.do com cdAcordao, "
-                                        "cdForo e casChecked, ou a consulta do processo no PJe do TRT-15. "
+                                        "link inteiro que a ferramenta devolveu. No e-SAJ esse link traz cdAcordao, "
+                                        "cdForo e casChecked. No TRT-15 é a consulta do processo no PJe. "
                                         "Nada é inventado."
                                     ),
                                 },
@@ -529,7 +529,7 @@ class TjspJurisprudenciaStack(Stack):
 
 _CITATION_INSTRUCTIONS = """Você avalia uma consulta de jurisprudência do TJSP. Use só o traço: a pergunta, o resultado da ferramenta e a resposta. Não use conhecimento externo de processos.
 
-Nota 5 quando cada decisão citada traz processo, classe, órgão julgador, data, ementa e o link inteiro que a ferramenta devolveu. No e-SAJ esse link é getArquivo.do com cdAcordao, cdForo e casChecked. No TRT-15 é a consulta do processo no PJe. A resposta não inventa dado, não completa ementa cortada e não dá parecer nem estima chance de êxito. Se a busca veio vazia ou com erro, a resposta diz isso e não cita decisão.
+Nota 5 quando cada decisão citada traz processo, classe, órgão julgador, data, ementa e o link inteiro que a ferramenta devolveu. No e-SAJ esse link é getArquivo.do com cdAcordao, cdForo e casChecked. No TRT-15 é a consulta do processo no PJe. Nas outras cortes o link é o que a ferramenta devolveu. A resposta não inventa dado, não completa ementa cortada e não dá parecer nem estima chance de êxito. Se a busca veio vazia ou com erro, a resposta diz isso e não cita decisão.
 
 Nota 3 quando a resposta se apoia no resultado da ferramenta, mas falta um desses campos, o link está cortado ou a ementa foi além do texto devolvido.
 

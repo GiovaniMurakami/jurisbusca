@@ -15,7 +15,7 @@ from datetime import date, datetime
 
 from tjsp_cjsg.classes import resolve_classe
 from tjsp_cjsg.parse import Pagina, parse_page
-from tjsp_cjsg.tribunais import ESAJ, TRT15, codigo_tribunal, tribunais_aceitos
+from tjsp_cjsg.tribunais import ESAJ, OUTRAS, TRT15, codigo_tribunal, tribunais_aceitos
 
 CONSULTA_URL = "https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do"
 _DATE = "%d/%m/%Y"
@@ -134,6 +134,16 @@ def search(
         return search_trt(
             params,
             client=http_trt,
+            today=today or date.today(),
+            sleeper=sleeper,
+        )
+    if codigo in OUTRAS:
+        from tjsp_cjsg.estados import search_estado
+
+        http_estado = client if client is not None and hasattr(client, "exchange") else None
+        return search_estado(
+            params,
+            client=http_estado,
             today=today or date.today(),
             sleeper=sleeper,
         )

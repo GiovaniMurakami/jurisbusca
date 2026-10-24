@@ -1,15 +1,16 @@
 ---
 name: tjsp-jurisprudencia
 description: >-
-  Consulta jurisprudência publicada de segundo grau no e-SAJ do TJSP, TJAC,
-  TJAL, TJAM e TJMS, e no TRT-15. Use quando a pessoa pedir acórdão, ementa,
-  jurisprudência, julgado desses tribunais, número de processo, ou quiser
-  cruzar uma petição com decisões de segundo grau.
+  Consulta jurisprudência publicada de segundo grau no e-SAJ, no TJBA, no
+  TJDFT, no TJES, no TJPA, no TJSC e no TRT-15. As outras siglas estaduais
+  entram na ferramenta e a resposta explica o limite da página pública. Use
+  quando a pessoa pedir acórdão, ementa, jurisprudência, julgado, número de
+  processo, ou quiser cruzar uma petição com decisões de segundo grau.
 ---
 
 # Jurisprudência do TJSP
 
-A consulta é a ferramenta MCP `consultar_jurisprudencia` do servidor `tjsp-jurisprudencia`. Ela chama a API do projeto. A API pesquisa o tribunal e devolve o que encontrou. Sem tribunal na pergunta, a busca é o TJSP. Os códigos são TJSP, TJAC, TJAL, TJAM, TJMS e TRT15.
+A consulta é a ferramenta MCP `consultar_jurisprudencia` do servidor `tjsp-jurisprudencia`. Ela chama a API do projeto. A API pesquisa o tribunal e devolve o que encontrou. Sem tribunal na pergunta, a busca é o TJSP. O campo é a sigla, como TJSP ou TJBA. Código desconhecido devolve a lista aceita.
 
 Não busque o julgado na web e não invente processo, relator, data, órgão ou ementa. Se a ferramenta falhar, diga a falha. Isto não é parecer jurídico.
 
@@ -24,4 +25,4 @@ A mesma conversa reutiliza a sessão. Se a resposta disser que a consulta ficou 
 
 ## O que citar
 
-Para cada decisão devolvida, traga o número do processo, a classe, o órgão julgador, a data do julgamento, a ementa e o campo `link` inteiro. No e-SAJ ele inclui `cdForo` e `casChecked` no host daquele tribunal. Sem esses parâmetros o e-SAJ diz que não conseguiu exibir a decisão. No TRT-15 o link é a consulta do processo no PJe. Se a resposta disser que a busca é ampla, mostre o recorte e peça período, classe ou uma expressão menor.
+Para cada decisão devolvida, traga o número do processo, a classe, o órgão julgador, a data do julgamento, a ementa e o campo `link` inteiro. No e-SAJ ele inclui `cdForo` e `casChecked` no host daquele tribunal. Sem esses parâmetros o e-SAJ diz que não conseguiu exibir a decisão. No TRT-15 o link é a consulta do processo no PJe. Nas outras cortes copie o link que a ferramenta devolveu. Se a resposta disser que a busca é ampla, mostre o recorte e peça período, classe ou uma expressão menor. Se a ferramenta disser que a corte pede verificação ou que a leitura ainda não alcança a página, explique isso e não invente julgado.

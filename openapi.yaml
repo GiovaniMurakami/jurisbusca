@@ -8,8 +8,9 @@ info:
     caminhos abaixo no mesmo domínio, em `/api`, e a sessão viaja no cookie
     `tjsp_sessao`. O MCP usa `POST /` com o mesmo cookie.
 
-    A resposta cita o que o tribunal devolveu: o e-SAJ do TJSP, TJAC, TJAL,
-    TJAM e TJMS, ou o TRT-15. Não é parecer jurídico.
+    A resposta cita o que o tribunal devolveu: o e-SAJ, a consulta pública do
+    TJBA, do TJDFT, do TJES, do TJPA e do TJSC, ou o TRT-15. Nas outras cortes
+    a resposta explica o limite da página pública. Não é parecer jurídico.
 servers:
   - url: https://main.d34vbamn1fgnay.amplifyapp.com/api
     description: Mesmo domínio da página. O cookie fica first-party.
@@ -523,7 +524,7 @@ components:
           description: Verdadeiro quando a pergunta levou texto de arquivo. O arquivo em si não é gravado.
         tribunal:
           type: string
-          description: Corte escolhida na pergunta. TJSP, TJAC, TJAL, TJAM, TJMS ou TRT15.
+          description: Sigla da corte, como TJSP ou TJBA. Vazio continua no TJSP.
     ConversaAberta:
       allOf:
         - $ref: "#/components/schemas/Conversa"
@@ -546,7 +547,7 @@ components:
           description: Texto já extraído de um PDF ou de um .txt. Não envie o arquivo binário.
         tribunal:
           type: string
-          description: Corte da consulta. TJSP, TJAC, TJAL, TJAM, TJMS ou TRT15. Vazio continua no TJSP.
+          description: Sigla da corte, como TJSP ou TJBA. Vazio continua no TJSP.
       description: É preciso haver pergunta ou documento.
     ConsultaAvulsa:
       type: object
@@ -563,5 +564,5 @@ components:
           description: Identificador da memória do agente. Repita para continuar a consulta.
         tribunal:
           type: string
-          description: Corte da consulta. TJSP, TJAC, TJAL, TJAM, TJMS ou TRT15. Vazio continua no TJSP.
+          description: Sigla da corte, como TJSP ou TJBA. Vazio continua no TJSP.
       description: É preciso haver pergunta ou documento.

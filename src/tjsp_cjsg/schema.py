@@ -13,10 +13,13 @@ ALLOWED_TOOLS = [
 TOOL_DESCRIPTION = (
     "Busca uma página de julgados de segundo grau. "
     "Sem tribunal, a busca é o e-SAJ do TJSP. "
-    "tribunal também aceita TJAC, TJAL, TJAM, TJMS e TRT15. "
+    "tribunal recebe a sigla da corte, como TJSP, TJBA ou TRT15. "
+    "Código desconhecido devolve a lista aceita. "
     "TJAC, TJAL, TJAM e TJMS usam o e-SAJ do respectivo estado. "
+    "TJBA, TJDFT, TJES, TJPA e TJSC têm leitura da consulta pública da corte. "
     "TRT15 é o Tribunal Regional do Trabalho da 15ª Região, pela consulta pública "
     "da jurisprudência nacional da Justiça do Trabalho. "
+    "Nas outras siglas a ferramenta explica o limite da página pública. "
     "No e-SAJ a página tem até 20 decisões; no TRT15, até 10. "
     "Informe ao menos um entre livre, ementa e processo. "
     "Datas no formato DD/MM/AAAA, as duas juntas. No TRT15 elas filtram a juntada. "
@@ -35,8 +38,8 @@ INPUT_SCHEMA = {
         "tribunal": {
             "type": "string",
             "description": (
-                "Corte da consulta: TJSP, TJAC, TJAL, TJAM, TJMS ou TRT15. "
-                "Vazio é o TJSP. Não invente outro código."
+                "Sigla da corte, como TJSP ou TJBA. "
+                "Vazio é o TJSP. Código desconhecido devolve a lista aceita."
             ),
         },
         "livre": {

@@ -75,7 +75,7 @@ def test_class_code_stays_on_tjsp():
 
 def test_unknown_court_names_the_accepted_list():
     with pytest.raises(SearchError, match="TRT15"):
-        search(SearchParams(ementa="dano moral", tribunal="TJRJ"), today=TODAY)
+        search(SearchParams(ementa="dano moral", tribunal="TJXX"), today=TODAY)
 
 
 def test_tjac_total_uses_the_shorter_field_id():
@@ -143,3 +143,172 @@ def test_trt15_reports_the_rate_limit():
             today=TODAY,
             sleeper=lambda _seconds: None,
         )
+
+
+class FakeEstado:
+    def __init__(self, status: int, body: bytes) -> None:
+        self.status = status
+        self.body = body
+        self.calls: list[tuple] = []
+
+    def exchange(self, method: str, url: str, body: bytes | None = None, headers=None):
+        self.calls.append((method, url, body, headers))
+        return self.status, self.body
+
+
+def test_tjba_opens_the_full_text_from_the_hash():
+    client = FakeEstado(
+        200,
+        b"""{"data":{"filter":{"itemCount":1,"decisoes":[{
+            "dataPublicacao":"2025-01-31T03:00:00Z",
+            "relator":{"nome":"Relatora"},
+            "orgaoJulgador":{"nome":"Quinta Camara Civel"},
+            "classe":{"descricao":"Apelacao"},
+            "ementa":"Dano moral. A indenizacao foi mantida.",
+            "hash":"79fba3af-58db-39d1-b184-64125b513988",
+            "numeroProcesso":"0500500-14.2018.8.05.0244"
+        }]}}}""",
+    )
+
+    payload = search(
+        SearchParams(ementa="dano moral", tribunal="TJBA"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert client.calls[0][0] == "POST"
+    assert client.calls[0][1] == "https://jurisprudenciaws.tjba.jus.br/graphql"
+    decisao = payload["decisoes"][0]
+    assert decisao["processo"] == "0500500-14.2018.8.05.0244"
+    assert decisao["link"] == (
+        "https://jurisprudenciaws.tjba.jus.br/inteiroTeor/79fba3af-58db-39d1-b184-64125b513988"
+    )
+    assert decisao["data_julgamento"] == "31/01/2025"
+    assert "indenizacao" in decisao["ementa"]
+
+
+def test_tjdft_uses_the_acordao_route():
+    client = FakeEstado(
+        200,
+        b"""{"hits":{"value":2},"registros":[{
+            "identificador":2191306,
+            "uuid":"3c41cfd4-93a2-44f3-a823-90b63d1010ec",
+            "processo":"0704828-95.2025.8.07.0019",
+            "nomeRelator":"Relator",
+            "descricaoOrgaoJulgador":"2a Turma Criminal",
+            "dataJulgamento":"2026-10-14T03:00:00.000Z",
+            "dataPublicacao":"2026-10-23T18:39:00.000Z",
+            "ementa":"Dano moral. A turma manteve a indenizacao."
+        }]}""",
+    )
+
+    payload = search(
+        SearchParams(ementa="dano moral", tribunal="TJDFT"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert payload["decisoes"][0]["link"] == (
+        "https://jurisdf.tjdft.jus.br/acordaos/2191306/inteiro-teor/3c41cfd4-93a2-44f3-a823-90b63d1010ec"
+    )
+    assert payload["resultados_por_pagina"] == 20
+
+
+def test_tjes_filters_the_second_degree_core():
+    client = FakeEstado(
+        200,
+        b"""{"total":1,"docs":[{
+            "nr_processo":"0009613-14.2020.8.08.0012",
+            "classe_judicial":"APELACAO CIVEL",
+            "orgao_julgador":"4a Camara Civel",
+            "magistrado":"Relator",
+            "dt_juntada":"2026-05-15T21:57:21.391Z",
+            "ementa":"Dano moral. O recurso foi desprovido."
+        }]}""",
+    )
+
+    payload = search(
+        SearchParams(ementa="dano moral", tribunal="TJES"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert "core=pje2g" in client.calls[0][1]
+    assert "juntada" in payload["aviso"]
+    assert payload["decisoes"][0]["data_julgamento"] == "15/05/2026"
+    assert payload["decisoes"][0]["link"] == "https://sistemas.tjes.jus.br/consulta-jurisprudencia/"
+
+
+def test_tjpa_rejects_a_period_and_links_the_document():
+    with pytest.raises(SearchError, match="TJPA"):
+        search(
+            SearchParams(ementa="dano moral", tribunal="TJPA", inicio="01/01/2025", fim="31/01/2025"),
+            today=TODAY,
+        )
+
+    client = FakeEstado(
+        200,
+        b"""{"data":{"totalElements":1,"content":[{
+            "id":36027620,
+            "numeroprocesso":"0800462-53.2022.8.14.0044",
+            "classe":{"nome":"APELACAO CIVEL"},
+            "orgaojulgador":{"nome":"Desembargadora"},
+            "orgaojulgadorcolegiado":{"nome":"3a Turma de Direito Publico"},
+            "datajulgamento":"2026-04-23",
+            "datapublicacao":"2026-05-07",
+            "textoementa":"Dano moral. O recurso foi provido."
+        }]}}""",
+    )
+    payload = search(
+        SearchParams(ementa="dano moral", tribunal="tjpa"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert payload["decisoes"][0]["link"] == "https://jurisprudencia.tjpa.jus.br/documento/36027620"
+    assert payload["decisoes"][0]["orgao_julgador"] == "3a Turma de Direito Publico"
+    assert payload["filtros"]["tribunal"] == "TJPA"
+
+
+def test_tjsc_reads_the_public_process_link():
+    html = """
+        <a href="https://eproc1g.tjsc.jus.br/eproc/externo_controlador.php?acao=processo_seleciona_publica&num_processo=50389619220268240090" class="numero-processo">
+            5038961-92.2026.8.24.0090/SC
+        </a>
+        <span>RCIJEF - RECURSO CIVEL</span>
+        <div class="resLabel">ORGAO JULGADOR</div><div class="resValue">2a Turma Recursal</div>
+        <div class="resLabel">DATA DO JULGAMENTO</div><div class="resValue">23/01/2026</div>
+        <div class="resLabel">RELATOR</div><div class="resValue">Relator</div>
+        <div class="resLabel">EMENTA</div><div class="resValue">Dano moral. O recurso foi conhecido.</div>
+        12 registros encontrados
+    """.encode()
+    client = FakeEstado(200, html)
+
+    payload = search(
+        SearchParams(ementa="dano moral", tribunal="TJSC"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    decisao = payload["decisoes"][0]
+    assert decisao["processo"] == "5038961-92.2026.8.24.0090"
+    assert decisao["classe"] == "RECURSO CIVEL"
+    assert decisao["orgao_julgador"] == "2a Turma Recursal"
+    assert "num_processo=50389619220268240090" in decisao["link"]
+    assert payload["total"] == 12
+    assert payload["resultados_por_pagina"] == 10
+
+
+def test_captcha_court_stops_before_the_request():
+    with pytest.raises(SearchError, match="verificação"):
+        search(SearchParams(ementa="dano moral", tribunal="TJAP"), today=TODAY)
+
+
+def test_a_court_without_a_reader_explains_the_limit():
+    with pytest.raises(SearchError, match="TJRJ"):
+        search(SearchParams(ementa="dano moral", tribunal="TJRJ"), today=TODAY)

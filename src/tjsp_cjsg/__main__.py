@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fim", default="")
     parser.add_argument("--tipo", default="A", choices=("A", "D"))
     parser.add_argument("--pagina", type=int, default=1)
-    parser.add_argument("--tribunal", default="", help="TJSP, TJAC, TJAL, TJAM, TJMS ou TRT15.")
+    parser.add_argument("--tribunal", default="", help="Sigla da corte. Vazio é o TJSP.")
     args = parser.parse_args(argv)
     params = SearchParams(
         livre=args.livre,

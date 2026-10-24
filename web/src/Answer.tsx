@@ -2,7 +2,7 @@ import { Fragment, ReactNode } from "react";
 import { Icon } from "./icons";
 
 const INLINE =
-  /\*\*(.+?)\*\*|\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|(https:\/\/(?:[a-z0-9-]+\.)+jus\.br\/(?:cjsg\/getArquivo\.do\?|consultaprocessual\/detalhe-processo\/)[^\s)>\]]+)|\*(.+?)\*/g;
+  /\*\*(.+?)\*\*|\[([^\]]+)\]\((https:\/\/[^)\s]+)\)|(https:\/\/(?:[a-z0-9-]+\.)+jus\.br\/[^\s)>\]]+)|\*(.+?)\*/g;
 
 export function openDecision(url: string): string {
   try {
@@ -83,13 +83,7 @@ export function Answer({ text }: { text: string }) {
     }
     if (line.startsWith("Ementa:")) {
       flushParagraph();
-      const ementa = line.slice("Ementa:".length).trim();
-      blocks.push(
-        <blockquote key={blocks.length}>
-          <span className="rotulo">Ementa</span>
-          {inline(ementa)}
-        </blockquote>,
-      );
+      blocks.push(<Ementa key={blocks.length} texto={line.slice("Ementa:".length).trim()} />);
       continue;
     }
     paragraph.push(line);
@@ -98,6 +92,48 @@ export function Answer({ text }: { text: string }) {
   flushList();
 
   return <article>{blocks}</article>;
+}
+
+function Ementa({ texto }: { texto: string }) {
+  const previa = previaDaEmenta(texto);
+  if (!previa) {
+    return (
+      <blockquote>
+        <span className="rotulo">Ementa</span>
+        {inline(texto)}
+      </blockquote>
+    );
+  }
+  return (
+    <details className="ementa">
+      <summary>
+        <span className="ementa-topo">
+          <span className="rotulo">Ementa</span>
+          <span className="mostrar">
+            Mostrar
+            <Icon nome="seta" />
+          </span>
+          <span className="recolher">
+            Recolher
+            <Icon nome="seta" />
+          </span>
+        </span>
+        <span className="recorte">{previa}</span>
+      </summary>
+      <div className="corpo">{inline(texto)}</div>
+    </details>
+  );
+}
+
+function previaDaEmenta(texto: string): string | null {
+  const limpo = texto.replace(/\s+/g, " ").trim();
+  if (limpo.length <= 160) {
+    return null;
+  }
+  const corte = limpo.slice(0, 140);
+  const espaco = corte.lastIndexOf(" ");
+  const base = (espaco > 80 ? corte.slice(0, espaco) : corte).replace(/[ ,;:]+$/, "");
+  return `${base}…`;
 }
 
 function DecisionLink({ href }: { href: string }) {
@@ -110,9 +146,7 @@ function DecisionLink({ href }: { href: string }) {
 }
 
 function decisaoUrl(value: string): boolean {
-  return /https:\/\/(?:[a-z0-9-]+\.)+jus\.br\/(?:cjsg\/getArquivo\.do\?|consultaprocessual\/detalhe-processo\/)/.test(
-    value,
-  );
+  return /https:\/\/(?:[a-z0-9-]+\.)+jus\.br\//.test(value);
 }
 
 function semEmentaRepetida(text: string): string {
