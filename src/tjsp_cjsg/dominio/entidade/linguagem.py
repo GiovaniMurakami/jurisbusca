@@ -127,6 +127,14 @@ def entender(texto: str, filtros: dict[str, str] | None, hoje: date) -> dict[str
     inicio, fim = _escolher(periodos)
     ementa = tema or _tirar_ano(anterior.get("ementa", ""), inicio, fim)
     if not ementa and not anterior.get("livre") and not anterior.get("processo"):
+        if inicio and fim:
+            excluir = anterior.get("excluir_classe", "")
+            return _pedido(
+                inicio=inicio,
+                fim=fim,
+                classe="" if excluir else anterior.get("classe", ""),
+                excluir_classe=excluir or None,
+            )
         return None
     if not periodos:
         inicio = anterior.get("inicio", "")

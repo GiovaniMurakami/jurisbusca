@@ -14,7 +14,7 @@ Cada corte com leitura tem a própria ferramenta, no formato `tjsp-cjsg___buscar
 
 O tema vai no campo `ementa`, com duas a quatro palavras. Ou e não ditos na frase viram OU e NÃO na ementa, e o e-SAJ aplica esses operadores. O campo `livre` é uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca.
 
-A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. A resposta leva no máximo cinco decisões, também quando o total é menor que 40. Um recorte novo volta à página 1. Se a página consultada não tiver decisão e o total for maior que zero, a resposta usa a primeira página. Se o total passa de 40, a primeira frase diz que a busca é ampla, informa o total e sugere termos mais específicos tirados das ementas. A resposta pede um recorte: período, classe, comarca ou uma expressão mais específica. O número que a resposta diz ter encontrado é o campo `total`. Não é a quantidade de decisões dessa amostra. Se o modelo contar a amostra, ou se a geração estourar o limite, a função monta a resposta com o total, as cinco decisões e o fechamento.
+A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. A resposta leva no máximo cinco decisões, também quando o total é menor que 40. Um recorte novo volta à página 1. Se a página consultada não tiver decisão e o total for maior que zero, a resposta usa a primeira página. Se o total passa de 40, a primeira frase diz que a busca é ampla, informa o total e sugere termos mais específicos tirados das ementas. A resposta pede um recorte: período, classe ou uma expressão mais específica. O número que a resposta diz ter encontrado é o campo `total`. Não é a quantidade de decisões dessa amostra. Se o modelo contar a amostra, ou se a geração estourar o limite, a função monta a resposta com o total, as cinco decisões e o fechamento.
 
 Datas vão no formato `DD/MM/AAAA`, as duas juntas. No TJSP elas filtram a data do julgamento. No TRT-15 e a data mostrada no TJES são a de juntada. No TJSC o período filtra a data da decisão. TJDFT, TJES e TJPA não recebem período nesta leitura, e a resposta repete esse aviso.
 
@@ -29,6 +29,24 @@ A mensagem seguinte continua a mesma consulta. O recorte mantém a ementa, a cla
 Semana passada, mês passado, ontem, hoje, um ano e um intervalo de datas são período. Entram em `inicio` e `fim`. Não viram texto de ementa nem de `livre`. Um ano, como em 2024, substitui o período já usado e vai de 01/01 a 31/12. Primeiro de setembro, ou 1º de setembro, é só esse dia, com o ano dito na frase. A ementa dessa busca é a última que a pessoa nomeou no fio, não o termo gravado na última consulta. Se a frase disser o termo, a ementa passa a ser só esse termo. Quando a função lê esse período ou esse termo, ela mesma faz a busca e escreve a resposta. A função grava os filtros da última ferramenta na conversa e os recoloca na mensagem seguinte, junto com a data de hoje em `America/Sao_Paulo`. O texto que a pessoa escreveu continua o que aparece na bolha. Uma consulta nova só começa quando o assunto muda.
 
 A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Esse id permanece na conversa. Se a ferramenta já devolveu as decisões, mesmo com o JSON cortado ou a geração no teto de tokens, a função monta a resposta com o total, no máximo cinco ementas e o fechamento, e a sessão permanece. Se a ferramenta não chegou, a função troca o id e tenta a mesma pergunta mais uma vez. A tentativa que falha não entra no histórico. A mensagem seguinte não abre outra sessão e não reenvia as ementas já citadas.
+
+## Por que a função lê a frase
+
+O modelo, com a instrução de repetir o período, manteve a semana já usada e colocou 2024 dentro da ementa. Na tentativa seguinte escreveu a chamada da ferramenta em prosa e disse que a consulta tinha zero julgados. A mesma busca no e-SAJ, embriaguez de 01/01/2024 a 31/12/2024, encontrou 2.005. Uma frase com período ou termo claro passa a ser lida pela função, que faz a busca e escreve a resposta. Petição, pergunta aberta e assunto novo continuam com o modelo. Na conta, "e o que diz sobre dano moral?" foi para o modelo, e ele repetiu embriaguez em 2024.
+
+"Primeiro de setembro de 2019" é o dia 01/09/2019. Ler "primeiro" como ementa e setembro como o mês inteiro citou embargos de declaração. A ementa é a última que a pessoa nomeou no fio, mesmo quando o filtro gravado na última busca ficou com a palavra errada. Uma frase que só diz a data, sem tema anterior, busca esse dia e não inventa ementa. O nome de uma classe no fio, como Apelação Criminal, é classe.
+
+O manual do TJSP descreve E, OU, NÃO, aspas, `*` e `?` na pesquisa livre. Os mesmos operadores no campo `dados.buscaEmenta` mudam o total: embriaguez encontrou 28.378, embriaguez NÃO volante encontrou 8.057, e embriaguez OU direção encontrou 57.910. A mesma frase com NÃO na pesquisa livre encontrou 39.104, porque esse campo percorre o acórdão inteiro. A frase da pessoa vai na ementa. O E é o padrão quando as palavras vêm juntas. "Não, eu quero" e "não quero" continuam uma correção. "Não whatsapp", depois de um tema, acrescenta NÃO e a data seguinte mantém a expressão. "Menos whatsapp" vira NÃO, porque whatsapp não é classe. "Menos apelação cível" não vai como NÃO: o formulário só recebe os códigos de classe que entram na busca. A amostra, em até três páginas, deixa essa classe de fora. O total continua o de todas as classes. Na conta, esse total ficou em 310 e a amostra trouxe agravo e embargos. No dia 01/09/2019, as páginas lidas dessa expressão eram Apelação Cível.
+
+Um tema novo substitui o anterior. "Dano moral ou dano material", depois de "danos morais" em 2024, encontrou 46.033. "Danos morais" no mesmo ano encontrou 155.250. O singular é outra consulta.
+
+A palavra depois de NÃO não precisa aparecer na ementa para a decisão permanecer. Com OU, basta um dos termos. Sem isso, o tribunal devolve a decisão e o filtro local a descarta.
+
+Trinta e sete julgados ocupam as páginas 1 e 2. O modelo avançou sozinho até a página 3, o total continuou 37 e a lista veio vazia. A sessão do harness ainda lembra o número da página. A função, depois da ferramenta, refaz a busca na página 1, salvo quando a pessoa pede a próxima. Uma página pedida, vazia, com total maior que zero, também usa a primeira.
+
+Enquanto uma busca está no ar, Nova conversa precisa abrir o fio vazio. O pedido que já saiu continua e, ao terminar, entra só na lista. Arquivar, restaurar e abrir conversa nova mostram o andamento no próprio botão. No plano, os botões do rodapé ocupam a largura do painel. Sair abre a página pública. Uma sessão que expira abre `/entrar`.
+
+A suíte importa o `botocore`. Instalar só o extra `dev` interrompe o deploy antes da stack. O workflow instala `dev` e `aws`.
 
 ## O que a resposta contém
 
@@ -94,4 +112,4 @@ O site de produção é `https://main.d34vbamn1fgnay.amplifyapp.com`. Homologaç
 
 O deploy pelo Actions repete o `cdk deploy`. Não muda modelo, teto de tokens nem prompt. No commit que criou os workflows, a URL da função de chat passou a aceitar só as origens do site e do localhost, com credencial, e o pacote da função passou a levar o pacote `tjsp_cjsg` inteiro. Sem `--context contact`, o User-Agent da busca fica `consulta-pontual`.
 
-A release `v0.2.0` está em `main`. O recorte que guarda os filtros da consulta anterior entrou no código depois dessa release e segue no próximo publish.
+A release `v0.3.0` está em `main`. Ela publica a leitura do período, do OU, do NÃO e da classe deixada de fora, e a volta para a primeira página quando a pessoa não pediu outra. A `v0.2.0` limitou a geração a 2048 tokens, separou as stacks e acrescentou arquivar, compartilhar e o seletor das cortes.

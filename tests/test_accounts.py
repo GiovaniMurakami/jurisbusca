@@ -149,14 +149,19 @@ def test_a_second_token_failure_stays_out_of_the_history(monkeypatch):
 def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
     recebidas = []
+    buscas = []
 
     def responder(pergunta, sessao, documento=""):
         recebidas.append(pergunta)
-        if "semana" not in pergunta:
-            anotar_filtros({"classe_nome": "Apelação Criminal", "classe": "417"})
+        anotar_filtros({"classe_nome": "Apelação Criminal", "classe": "417"})
         return "achei"
 
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {"total": 0, "busca_ampla": False, "filtros": {"classe_nome": params.classe}, "decisoes": []}
+
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
     token = _token(_request("POST", "/signup", {"email": "eva@example.com", "password": "senha-forte"})["cookies"][0])
     conceder_plano(
         "eva@example.com",
@@ -179,12 +184,15 @@ def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
         cookie=token,
     )
 
-    assert "classe=Apelação Criminal" in recebidas[1]
-    assert "417" not in recebidas[1]
-    assert "inicio e fim" in recebidas[1]
-    assert "da semana passada" in recebidas[1]
-    mensagens = json.loads(second["body"])["mensagens"]
-    assert mensagens[2]["texto"] == "da semana passada"
+    assert len(recebidas) == 1
+    assert buscas[0].ementa == ""
+    assert buscas[0].classe == "Apelação Criminal"
+    assert buscas[0].inicio
+    assert buscas[0].fim
+    assert buscas[0].inicio != buscas[0].fim
+    texto = json.loads(second["body"])["mensagens"][-1]["texto"]
+    assert buscas[0].inicio in texto
+    assert "divida" not in texto.lower()
 
 
 def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypatch):
@@ -735,6 +743,41 @@ def test_a_normal_thread_keeps_the_term_and_leaves_an_open_question_to_the_model
     assert "EMBRIAGUEZ AO VOLANTE." in confirmado
     assert aberto == "segue com o modelo"
     assert len(chamadas) == 2
+
+
+def test_a_date_alone_is_searched_without_a_theme(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    chamadas = []
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        del sessao, documento
+        chamadas.append(pergunta)
+        return "julgados de divida ativa tributaria"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {"total": 0, "busca_ampla": False, "filtros": {"inicio": params.inicio, "fim": params.fim}, "decisoes": []}
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.data@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "28 de fevereiro de 2001"},
+        cookie=token,
+    )
+
+    texto = json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert chamadas == []
+    assert buscas[0].ementa == ""
+    assert buscas[0].inicio == "28/02/2001"
+    assert buscas[0].fim == "28/02/2001"
+    assert "divida" not in texto.lower()
+    assert "28/02/2001" in texto
+    assert "Próximos passos" not in texto
 
 
 def test_cookie_header_is_httponly():

@@ -311,7 +311,7 @@ def _fold(text: str) -> str:
 
 
 def validate(params: SearchParams, *, today: date, tribunal: str = "TJSP") -> None:
-    if not any((params.livre, params.ementa, params.processo)):
+    if not any((params.livre, params.ementa, params.processo, params.inicio)):
         raise SearchError("Informe um texto em livre ou ementa, ou o número do processo.")
     if params.tipo not in {"A", "D"}:
         raise SearchError("tipo deve ser A para acórdão ou D para decisão monocrática.")

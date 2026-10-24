@@ -102,7 +102,10 @@ def test_a_future_year_is_not_a_period():
 def test_a_question_without_a_period_stays_with_the_model():
     assert entender("e o que diz sobre dano moral?", SEMANA, HOJE) is None
     assert entender("horas extras", {}, HOJE) is None
-    assert entender("da semana passada", {}, HOJE) is None
+    semana = entender("da semana passada", {}, HOJE)
+    assert semana["ementa"] == ""
+    assert semana["inicio"] == "12/10/2026"
+    assert semana["fim"] == "18/10/2026"
 
 
 def test_asking_for_the_results_repeats_the_last_search():
@@ -160,12 +163,15 @@ def test_a_span_of_years_and_the_second_semester():
 
 def test_a_period_that_cannot_be_read_does_not_start_a_search():
     assert entender("", SEMANA, HOJE) is None
-    assert entender("em 2024", {}, HOJE) is None
     assert entender("de 32/01/2024 a 01/02/2024", SEMANA, HOJE) is None
     assert entender("de 01/11/2026 a 30/11/2026", SEMANA, HOJE) is None
     assert entender("segundo semestre de 2030", SEMANA, HOJE) is None
     assert entender("de novembro a dezembro de 2030", SEMANA, HOJE) is None
     assert entender("em janeiro de 1980", SEMANA, HOJE) is None
+    ano = entender("em 2024", {}, HOJE)
+    assert ano["ementa"] == ""
+    assert ano["inicio"] == "01/01/2024"
+    assert ano["fim"] == "31/12/2024"
 
 
 def test_a_month_and_a_semester_are_periods():
@@ -251,3 +257,14 @@ def test_a_later_period_keeps_the_excluded_class():
     assert leitura["classe"] == ""
     assert leitura["excluir_classe"] == "Apelação Cível"
     assert leitura["inicio"] == "01/01/2024"
+
+
+def test_a_date_alone_does_not_invent_a_theme():
+    sozinha = entender("28 de fevereiro de 2001", {}, HOJE)
+    com_tema = entender("28 de fevereiro de 2001", {"ementa": "danos morais"}, HOJE)
+
+    assert sozinha["ementa"] == ""
+    assert sozinha["inicio"] == "28/02/2001"
+    assert sozinha["fim"] == "28/02/2001"
+    assert com_tema["ementa"] == "danos morais"
+    assert com_tema["inicio"] == "28/02/2001"
