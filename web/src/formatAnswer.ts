@@ -105,7 +105,7 @@ export function prepararResposta(texto: string): string {
     }
     saida.push(linha);
   });
-  return limpar(normalizarPassos(saida));
+  return limpar(separarPassos(saida));
 }
 
 function quebrarCampos(texto: string): string[] {
@@ -172,34 +172,13 @@ function ehTraco(linha: string): boolean {
   return /^[-–—_]{1,3}$/.test(linha.trim());
 }
 
-const PASSOS = [
-  "Para reduzir o resultado:",
-  "1. Período",
-  "2. Classe",
-  "3. Comarca",
-  "4. Expressão mais específica",
-];
+const PASSO = /\d{1,2}\.\s+(?:período|periodo|classe|comarca|expressão mais específica|expressao mais especifica)\b/i;
 
-function normalizarPassos(linhas: string[]): string[] {
-  if (linhas.join("\n").includes(PASSOS.join("\n"))) {
-    return linhas;
-  }
-  const inicio = linhas.findIndex((linha) => {
-    const limpa = semMarcacao(linha);
-    return /^pr[óo]ximos passos\b/i.test(limpa) || /\d{1,2}\.\s+(?:período|periodo|classe|comarca|expressão|expressao)\b/i.test(limpa);
+function separarPassos(linhas: string[]): string[] {
+  return linhas.flatMap((linha) => {
+    const partes = linha.split(new RegExp(`(?=${PASSO.source})`, "i")).map((parte) => parte.trim()).filter(Boolean);
+    return partes.length > 1 ? partes : [linha];
   });
-  if (inicio < 0) {
-    return linhas;
-  }
-  const cauda = linhas.slice(inicio).join("\n");
-  if (!/(período|periodo|classe|comarca|expressão|expressao)/i.test(cauda)) {
-    return linhas;
-  }
-  const antes = linhas.slice(0, inicio);
-  while (antes.length > 0 && antes[antes.length - 1].trim() === "") {
-    antes.pop();
-  }
-  return [...antes, "", ...PASSOS];
 }
 
 function limpar(linhas: string[]): string {

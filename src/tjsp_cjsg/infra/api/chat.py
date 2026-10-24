@@ -22,7 +22,7 @@ from tjsp_cjsg.helpers.seguranca import (
     sanitizar,
 )
 from tjsp_cjsg.dominio.entidade.corte import codigo_tribunal, tribunais_aceitos
-from tjsp_cjsg.casos_de_uso.conta.regras import clear_cookie, cookie_header, read_cookie
+from tjsp_cjsg.casos_de_uso.conta.cookie import clear_cookie, cookie_header, read_cookie
 from tjsp_cjsg.dominio.erros import AuthError
 
 _MAX_PERGUNTA = 2000
@@ -166,9 +166,14 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
     if not pergunta and not documento:
         raise ValueError("Escreva a pergunta ou envie um arquivo com texto.")
     casos.exigir_mensagem().executar(email)
+    anteriores = casos.buscar_conversa().executar(email, conversation_id).get("mensagens") or []
+    pedido = pergunta
+    if anteriores:
+        casos.trocar_sessao_do_agente().executar(email, conversation_id)
+        pedido = _continuidade(anteriores, pergunta)
     sessao = casos.sessao_do_agente().executar(email, conversation_id)
     try:
-        resposta = _perguntar(com_tribunal(pergunta, tribunal), sessao, documento)
+        resposta = _perguntar(com_tribunal(pedido, tribunal), sessao, documento)
     except Exception as exc:
         message = erro_publico(exc)
         if "longa demais" in message:
@@ -184,6 +189,37 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
     )
     casos.registrar_mensagem().executar(email)
     return _http(200, saved)
+
+
+def _continuidade(mensagens: list[dict], pergunta: str) -> str:
+    partes = []
+    for mensagem in mensagens:
+        if mensagem.get("papel") == "user":
+            texto = str(mensagem.get("texto") or "").strip()
+            if texto:
+                partes.append(f"Pessoa: {texto[:800]}")
+            continue
+        resumo = _sem_ementa(str(mensagem.get("texto") or ""))
+        if resumo:
+            partes.append(f"Resposta anterior, sem as ementas:\n{resumo[:1800]}")
+    return (
+        f"{'\n'.join(partes)}\n\n"
+        "A pessoa continua a mesma consulta. Mantenha a ementa e os filtros já usados "
+        "e aplique só o recorte novo. Não transcreva a ementa.\n\n"
+        f"{pergunta}"
+    )
+
+
+def _sem_ementa(texto: str) -> str:
+    linhas = []
+    for linha in texto.splitlines():
+        limpa = linha.strip()
+        if limpa.lower().startswith("ementa"):
+            continue
+        if len(limpa) > 500:
+            continue
+        linhas.append(linha)
+    return "\n".join(linhas).strip()
 
 
 def _webhook(event: dict) -> dict:

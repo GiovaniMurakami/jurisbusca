@@ -9,9 +9,9 @@ O pacote R `tjsp` não entra em execução. A busca fala direto com o tribunal.
 A consulta segue a mesma separação do campeonato: domínio, casos de uso, infraestrutura e composição. O caso de uso não importa o DynamoDB nem o Stripe. A composição entrega o repositório. A função HTTP só encaminha.
 
 - `src/tjsp_cjsg/dominio/` tem as cortes, o catálogo de planos, os erros e os protocolos da tabela e do pagamento.
-- `src/tjsp_cjsg/casos_de_uso/` tem conta, conversa e assinatura. Cada ação é uma classe com `criar` e `executar`.
+- `src/tjsp_cjsg/casos_de_uso/` tem conta, conversa e assinatura. Cada ação é uma classe com `criar` e `executar`, no próprio arquivo.
 - `src/tjsp_cjsg/infra/` tem o DynamoDB, a leitura dos tribunais, as duas Lambdas e o MCP.
-- `src/tjsp_cjsg/composicao/casos.py` monta os casos de uso.
+- `src/tjsp_cjsg/composicao/` monta os casos de uso: `conta.py`, `conversa.py` e `assinatura.py`. `casos.py` reúne os três.
 - `src/tjsp_cjsg/handler.py` é a Lambda que o Gateway chama. `chat.py` é a Lambda da página. Os dois só encaminham.
 - `agent/system_prompt.txt` é a instrução do harness.
 - A avaliação online fica na stack: avaliador `CitacaoFiel` e configuração `TjspQualidade`, amostra de 10%. `scripts/recommend.py` pede a otimização e não aplica o texto.
@@ -22,7 +22,7 @@ A consulta segue a mesma separação do campeonato: domínio, casos de uso, infr
 
 ## Regras que o código já cumpre
 
-A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página; no TRT-15, dez. Se o total passa de 40, a resposta leva no máximo cinco e pede um recorte. O tema vai no campo `ementa`, com duas a quatro palavras. O campo `livre` é para uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca. Um recorte na mesma conversa mantém a ementa já usada e acrescenta o filtro novo. O campo `classe` aceita o nome da classe no TJSP; a busca troca pelo código do e-SAJ. Nos outros tribunais o código de classe, assunto, órgão e comarca fica vazio.
+A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página; no TRT-15, dez. Se o total passa de 40, a resposta leva no máximo cinco e sugere um recorte com o que as decisões citadas mostram. O tema vai no campo `ementa`, com duas a quatro palavras. O campo `livre` é para uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca. Um recorte na mesma conversa mantém a ementa já usada e acrescenta o filtro novo. O campo `classe` aceita o nome da classe no TJSP; a busca troca pelo código do e-SAJ. Nos outros tribunais o código de classe, assunto, órgão e comarca fica vazio.
 
 Cada decisão citada leva processo, classe, órgão, data, ementa e o campo `link` inteiro. No e-SAJ o link é `getArquivo.do` do host daquele tribunal, com `cdAcordao`, `cdForo` e `casChecked=true`. Sem `cdForo`, o e-SAJ diz que não conseguiu exibir a decisão. No TRT-15 o link é a consulta do processo no PJe.
 
@@ -32,7 +32,7 @@ A sessão da pessoa é o cookie `tjsp_sessao`, HttpOnly, `SameSite=Lax` e `Secur
 
 A mensagem só segue para o agente se a conta tem assinatura vigente. O plano publicado é o Teste: R$ 1 por mês, mensagens ilimitadas, lookup `assessor_teste` na conta Stripe do Assessor. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` e `STRIPE_PRICE_TESTE` ficam no ambiente da função e não entram no repositório. O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `PROFILE` traz `plano` `bypass`, `franquia` `ilimitado` e `periodoFim` no futuro. O Stripe não grava nem substitui esse plano.
 
-A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Se a consulta ficar longa demais, esse id troca e a troca falha não entra no histórico.
+A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Na mensagem seguinte esse id troca: o texto leva o recorte anterior sem as ementas, para a consulta não reescrever o fio inteiro. Se a troca falhar, a falha não entra no histórico.
 
 Entre uma página e outra do e-SAJ há uma pausa de um segundo. A consulta do TRT-15 também espera um segundo. O User-Agent leva `TJSP_CONTACT`. No TRT-15 ele segue o formato de um navegador, porque o portal recusa os outros.
 

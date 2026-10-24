@@ -50,7 +50,7 @@ class StripePagamento:
         return _stripe("GET", f"/subscriptions/{urllib.parse.quote(subscription_id)}")
 
     def buscar(self, email: str) -> dict | None:
-        from tjsp_cjsg.casos_de_uso.assinatura.gestao import plano_da_assinatura
+        from tjsp_cjsg.casos_de_uso.assinatura.plano_da_assinatura import plano_da_assinatura
 
         found = _stripe(
             "GET",
