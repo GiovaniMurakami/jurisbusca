@@ -154,16 +154,16 @@ aside {
 
 .item {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 1fr auto;
   align-items: start;
   gap: 4px 8px;
   border-radius: 12px;
-  padding: 8px 8px 8px 4px;
+  padding: 8px 4px 8px 8px;
 }
 
 .item .apagar {
   grid-row: 1;
-  grid-column: 1;
+  grid-column: 2;
   align-self: start;
   display: inline-flex;
   align-items: center;
@@ -180,7 +180,7 @@ aside {
 
 .item-abrir {
   grid-row: 1;
-  grid-column: 2;
+  grid-column: 1;
   width: 100%;
   display: flex;
   align-items: center;
@@ -238,7 +238,59 @@ aside {
   gap: 6px;
   min-width: 0;
   overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 0;
+}
+
+.quem span {
+  display: grid;
+  min-width: 0;
+}
+
+.quem strong,
+.quem small {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.quem strong { font-weight: 590; }
+
+.quem small { font-size: 12px; }
+
+.painel {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.painel-cartao {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  border-radius: 20px;
+  background: #fff;
+  color: #1d1d1f;
+}
+
+.painel-cartao h2 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+
+.painel-cartao p { margin: 0; }
+
+.painel-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .conversa {
@@ -883,7 +935,9 @@ button.menu { display: none; }
 
   .lead, .passos span, .grade p, .limite p, .rodape p { color: #98989d; }
 
-  .amostra, .passos li, .grade article, .plano { background: #2c2c2e; }
+  .amostra, .passos li, .grade article, .plano, .painel-cartao { background: #2c2c2e; }
+
+  .painel-cartao { color: #f5f5f7; }
 
   .plano .preco span { color: #98989d; }
 

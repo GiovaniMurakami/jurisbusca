@@ -167,6 +167,37 @@ paths:
           $ref: "#/components/responses/PedidoInvalido"
         "401":
           $ref: "#/components/responses/SemSessao"
+  /assinatura/renovacao:
+    post:
+      tags: [conta]
+      summary: Cancela ou retoma a renovação do plano vigente
+      operationId: renovarAssinatura
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [manter]
+              properties:
+                manter:
+                  type: boolean
+                  description: Verdadeiro retoma a renovação. Falso encerra no fim do período.
+      responses:
+        "200":
+          description: Assinatura depois da mudança.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assinatura]
+                properties:
+                  assinatura:
+                    $ref: "#/components/schemas/Assinatura"
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "401":
+          $ref: "#/components/responses/SemSessao"
   /stripe/webhook:
     post:
       tags: [conta]
@@ -433,14 +464,19 @@ components:
           type: boolean
     Assinatura:
       type: object
-      required: [id, nome, ilimitado, usadas, ate]
+      required: [id, nome, preco, ilimitado, usadas, ate, renova]
       properties:
         id:
           type: string
         nome:
           type: string
+        preco:
+          type: string
         ilimitado:
           type: boolean
+        renova:
+          type: boolean
+          description: Falso quando a renovação foi cancelada e o período ainda não acabou.
         mensagens:
           type: [integer, "null"]
         usadas:

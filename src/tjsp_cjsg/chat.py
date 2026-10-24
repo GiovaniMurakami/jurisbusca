@@ -10,6 +10,7 @@ import uuid
 
 from tjsp_cjsg.billing import (
     abrir_checkout,
+    alterar_renovacao,
     exigir_mensagem,
     listar_planos,
     receber_evento,
@@ -100,6 +101,10 @@ def _route(event: dict, method: str, path: str) -> dict:
     if path == "/assinatura/checkout" and method == "POST":
         url = abrir_checkout(email, str(body.get("plano") or ""), str(body.get("retorno") or ""))
         return _http(200, {"url": url})
+    if path == "/assinatura/renovacao" and method == "POST":
+        if not isinstance(body.get("manter"), bool):
+            raise ValueError("Diga se a renovação continua.")
+        return _http(200, {"assinatura": alterar_renovacao(email, body["manter"])})
     if path == "/conversations" and method == "GET":
         return _http(200, {"conversas": list_conversations(email)})
     if path == "/conversations" and method == "POST":

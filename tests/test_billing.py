@@ -38,6 +38,19 @@ class _Stripe:
             "customer": "cus_teste",
         }
 
+    def buscar(self, email: str) -> dict | None:
+        return getattr(self, "encontrada", None)
+
+    def definir_renovacao(self, subscription_id: str, manter: bool) -> dict:
+        return {
+            "id": subscription_id,
+            "status": "active",
+            "current_period_end": 4102444800,
+            "customer": "cus_teste",
+            "cancel_at_period_end": not manter,
+            "metadata": {"plano": "teste", "email": "ana@example.com"},
+        }
+
 
 def setup_function():
     set_store(MemoryStore())
@@ -144,6 +157,44 @@ def test_a_finite_allowance_stops_the_next_message(monkeypatch):
     assert first["statusCode"] == 200
     assert second["statusCode"] == 402
     assert "acabaram" in json.loads(second["body"])["erro"]
+
+
+def test_me_adopts_the_active_subscription():
+    stripe = _Stripe()
+    stripe.encontrada = {
+        "id": "sub_teste",
+        "status": "active",
+        "current_period_end": 4102444800,
+        "customer": "cus_teste",
+        "cancel_at_period_end": False,
+        "metadata": {"plano": "teste", "email": "ana@example.com"},
+    }
+    set_pagamento(stripe)
+    token = _conta()
+
+    me = _request("GET", "/me", cookie=token)
+
+    assinatura = json.loads(me["body"])["assinatura"]
+    assert assinatura["id"] == "teste"
+    assert assinatura["preco"] == "R$ 1,00"
+    assert assinatura["renova"] is True
+
+
+def test_renewal_can_be_stopped_and_kept():
+    token = _conta()
+    conceder_plano(
+        "ana@example.com",
+        "teste",
+        customer_id="cus_teste",
+        subscription_id="sub_teste",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
+
+    parado = _request("POST", "/assinatura/renovacao", {"manter": False}, cookie=token)
+    mantido = _request("POST", "/assinatura/renovacao", {"manter": True}, cookie=token)
+
+    assert json.loads(parado["body"])["assinatura"]["renova"] is False
+    assert json.loads(mantido["body"])["assinatura"]["renova"] is True
 
 
 def test_signature_accepts_the_stripe_header():

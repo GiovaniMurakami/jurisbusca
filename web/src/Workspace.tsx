@@ -1,7 +1,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Answer } from "./Answer";
 import { ApiError, Conversa, ConversaAberta, Mensagem, api } from "./api";
-import { abrirCheckout, type Assinatura } from "./billing";
+import { abrirCheckout, alterarRenovacao, type Assinatura } from "./billing";
 import { Retrato, Wordmark } from "./brand";
 import { extractFile } from "./extract";
 import { Icon } from "./icons";
@@ -33,6 +33,8 @@ export function Workspace({
   const [destaque, setDestaque] = useState("");
   const [som, setSom] = useState(somAtivo);
   const [assinatura, setAssinatura] = useState<Assinatura | null | undefined>(undefined);
+  const [painel, setPainel] = useState(false);
+  const [confirmarRenovacao, setConfirmarRenovacao] = useState(false);
   const [tribunal, setTribunal] = useState<CodigoTribunal>(tribunalSalvo);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const fimRef = useRef<HTMLDivElement>(null);
@@ -236,6 +238,13 @@ export function Workspace({
           ) : (
             conversas.map((conversa) => (
               <li key={conversa.id} className={aberta?.id === conversa.id ? "item ativo" : "item"}>
+                <button type="button" className="item-abrir" onClick={() => abrir(conversa.id)}>
+                  <Icon nome="mensagem" />
+                  <span className="item-texto">
+                    <strong>{conversa.titulo}</strong>
+                    <span>{conversa.previa || "Sem mensagens"}</span>
+                  </span>
+                </button>
                 <button
                   type="button"
                   className={confirmar === conversa.id ? "apagar confirmar" : "apagar"}
@@ -244,28 +253,47 @@ export function Workspace({
                 >
                   <Icon nome="lixeira" />
                 </button>
-                <button type="button" className="item-abrir" onClick={() => abrir(conversa.id)}>
-                  <Icon nome="mensagem" />
-                  <span className="item-texto">
-                    <strong>{conversa.titulo}</strong>
-                    <span>{conversa.previa || "Sem mensagens"}</span>
-                  </span>
-                </button>
               </li>
             ))
           )}
         </ul>
         <footer className="conta">
-          <span className="quem">
+          <button type="button" className="quem" aria-label="Gerenciar plano" onClick={() => setPainel(true)}>
             <Icon nome="pessoa" />
-            {email}
-          </span>
+            <span>
+              <strong>{email}</strong>
+              <small>{assinatura ? `Plano ${assinatura.nome}` : "Sem plano"}</small>
+            </span>
+          </button>
           <button type="button" className="texto" onClick={sair}>
             <Icon nome="sair" />
             Sair
           </button>
         </footer>
       </aside>
+      {painel ? (
+        <PainelPlano
+          assinatura={assinatura}
+          confirmar={confirmarRenovacao}
+          onFechar={() => {
+            setPainel(false);
+            setConfirmarRenovacao(false);
+          }}
+          onAssinar={() => assinar(setErro)}
+          onRenovar={async (manter) => {
+            if (!manter && !confirmarRenovacao) {
+              setConfirmarRenovacao(true);
+              return;
+            }
+            try {
+              setAssinatura(await alterarRenovacao(manter));
+              setConfirmarRenovacao(false);
+            } catch (error) {
+              fail(error, onUnauthorized, setErro);
+            }
+          }}
+        />
+      ) : null}
       <section className="conversa">
         <header className="barra">
           <button type="button" className="texto menu" onClick={() => setMenu((value) => !value)}>
@@ -416,6 +444,69 @@ export function Workspace({
       </section>
     </div>
   );
+}
+
+function PainelPlano({
+  assinatura,
+  confirmar,
+  onFechar,
+  onAssinar,
+  onRenovar,
+}: {
+  assinatura: Assinatura | null | undefined;
+  confirmar: boolean;
+  onFechar: () => void;
+  onAssinar: () => void;
+  onRenovar: (manter: boolean) => void;
+}) {
+  const ate = assinatura ? dataPorExtenso(assinatura.ate) : "";
+  return (
+    <div className="painel" role="presentation" onClick={onFechar}>
+      <div
+        className="painel-cartao"
+        role="dialog"
+        aria-labelledby="plano-titulo"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <p className="olho">Seu plano</p>
+        <h2 id="plano-titulo">{assinatura ? assinatura.nome : "Sem plano"}</h2>
+        {assinatura ? (
+          <>
+            <p>{assinatura.preco} por mês. {assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`}</p>
+            <p>{assinatura.renova ? `A renovação é em ${ate}.` : `A renovação está cancelada. O plano segue até ${ate}.`}</p>
+            <div className="painel-acoes">
+              {assinatura.renova ? (
+                <button type="button" className={confirmar ? "acao" : "texto"} onClick={() => onRenovar(false)}>
+                  {confirmar ? "Confirmar cancelamento" : "Cancelar renovação"}
+                </button>
+              ) : (
+                <button type="button" className="acao" onClick={() => onRenovar(true)}>
+                  Manter renovação
+                </button>
+              )}
+              <button type="button" className="texto" onClick={onFechar}>Fechar</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>O plano Teste custa R$ 1 por mês e libera mensagens ilimitadas.</p>
+            <div className="painel-acoes">
+              <button type="button" className="acao" onClick={onAssinar}>Assinar</button>
+              <button type="button" className="texto" onClick={onFechar}>Fechar</button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function dataPorExtenso(iso: string) {
+  const data = new Date(iso);
+  if (Number.isNaN(data.getTime())) {
+    return iso;
+  }
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(data);
 }
 
 function assinar(setErro: (value: string) => void) {

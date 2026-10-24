@@ -62,6 +62,12 @@ class Pagamento:
     def assinatura(self, subscription_id: str) -> dict:
         raise NotImplementedError
 
+    def buscar(self, email: str) -> dict | None:
+        return None
+
+    def definir_renovacao(self, subscription_id: str, manter: bool) -> dict:
+        raise NotImplementedError
+
 
 class StripePagamento(Pagamento):
     def checkout(self, *, email: str, plano: Plano, retorno: str, customer_id: str) -> str:
@@ -94,6 +100,45 @@ class StripePagamento(Pagamento):
 
     def assinatura(self, subscription_id: str) -> dict:
         return _stripe("GET", f"/subscriptions/{urllib.parse.quote(subscription_id)}")
+
+    def buscar(self, email: str) -> dict | None:
+        found = _stripe(
+            "GET",
+            "/customers?" + urllib.parse.urlencode({"email": email, "limit": "1"}),
+        )
+        data = found.get("data") if isinstance(found.get("data"), list) else []
+        if not data or not isinstance(data[0], dict):
+            return None
+        customer_id = str(data[0].get("id") or "")
+        if not customer_id:
+            return None
+        for status in ("active", "trialing"):
+            listed = _stripe(
+                "GET",
+                "/subscriptions?"
+                + urllib.parse.urlencode(
+                    {"customer": customer_id, "status": status, "limit": "10"}
+                ),
+            )
+            items = listed.get("data") if isinstance(listed.get("data"), list) else []
+            for sub in items:
+                if not isinstance(sub, dict):
+                    continue
+                plano_id = _plano_da_assinatura(sub)
+                if plano_id is None:
+                    continue
+                metadata = dict(sub.get("metadata") or {})
+                metadata["email"] = email
+                metadata["plano"] = plano_id
+                return {**sub, "customer": customer_id, "metadata": metadata}
+        return None
+
+    def definir_renovacao(self, subscription_id: str, manter: bool) -> dict:
+        return _stripe(
+            "POST",
+            f"/subscriptions/{urllib.parse.quote(subscription_id)}",
+            {"cancel_at_period_end": "false" if manter else "true"},
+        )
 
 
 _pagamento: Pagamento | None = None
@@ -128,7 +173,11 @@ def listar_planos() -> list[dict]:
 
 
 def resumo(email: str, store: Store | None = None) -> dict | None:
-    profile = _profile(store or get_store(), email)
+    table = store or get_store()
+    profile = _profile(table, email)
+    if profile is not None and not _vigente(profile):
+        _puxar(email, table)
+        profile = _profile(table, email)
     if profile is None or not _vigente(profile):
         return None
     plano = PLANOS.get(str(profile.get("plano") or ""))
@@ -137,15 +186,21 @@ def resumo(email: str, store: Store | None = None) -> dict | None:
     return {
         "id": str(profile.get("plano") or ""),
         "nome": plano.nome if plano else str(profile.get("plano") or ""),
+        "preco": _reais(plano.centavos) if plano else "",
         "ilimitado": ilimitado,
         "mensagens": None if ilimitado else int(franquia),
         "usadas": int(profile.get("usadas") or 0),
         "ate": str(profile.get("periodoFim") or ""),
+        "renova": profile.get("renova", True) is not False,
     }
 
 
 def exigir_mensagem(email: str, store: Store | None = None) -> None:
-    profile = _profile(store or get_store(), email)
+    table = store or get_store()
+    profile = _profile(table, email)
+    if profile is not None and not _vigente(profile):
+        _puxar(email, table)
+        profile = _profile(table, email)
     if profile is None or not _vigente(profile):
         raise AuthError(
             "Assine o plano Teste para enviar mensagens. Ele custa R$ 1 por mês e não tem limite.",
@@ -175,6 +230,7 @@ def conceder_plano(
     subscription_id: str,
     periodo_fim: str,
     franquia: int | str | None = None,
+    renova: bool = True,
     store: Store | None = None,
 ) -> None:
     plano = PLANOS[plano_id]
@@ -188,6 +244,7 @@ def conceder_plano(
     profile["periodoFim"] = periodo_fim
     profile["stripeCustomerId"] = customer_id
     profile["stripeSubscriptionId"] = subscription_id
+    profile["renova"] = renova
     if not mesmo:
         profile["usadas"] = 0
     table.put(profile)
@@ -204,6 +261,25 @@ def abrir_checkout(email: str, plano_id: str, retorno: str, store: Store | None 
         raise AuthError("Entre para continuar.", 401)
     customer = str(profile.get("stripeCustomerId") or "")
     return get_pagamento().checkout(email=email, plano=plano, retorno=origem, customer_id=customer)
+
+
+def alterar_renovacao(email: str, manter: bool, store: Store | None = None) -> dict | None:
+    table = store or get_store()
+    profile = _profile(table, email)
+    if profile is None or not _vigente(profile):
+        raise ValueError("Não há uma assinatura para gerenciar.")
+    subscription_id = str(profile.get("stripeSubscriptionId") or "")
+    if not subscription_id:
+        raise ValueError("Não há uma assinatura para gerenciar.")
+    sub = get_pagamento().definir_renovacao(subscription_id, manter)
+    metadata = dict(sub.get("metadata") or {})
+    metadata.setdefault("email", email)
+    metadata.setdefault("plano", str(profile.get("plano") or ""))
+    _aplicar_assinatura({**sub, "metadata": metadata}, table)
+    atual = resumo(email, table)
+    if atual is None:
+        raise ValueError("Não há uma assinatura para gerenciar.")
+    return atual
 
 
 def receber_evento(payload: bytes, signature: str, store: Store | None = None) -> None:
@@ -312,7 +388,7 @@ def _sincronizar(
         profile["stripeCustomerId"] = customer_id
     status = str(sub.get("status") or "")
     if status not in {"active", "trialing"}:
-        for key in ("plano", "franquia", "usadas", "periodoFim", "stripeSubscriptionId"):
+        for key in ("plano", "franquia", "usadas", "periodoFim", "stripeSubscriptionId", "renova"):
             profile.pop(key, None)
         table.put(profile)
         return
@@ -322,8 +398,38 @@ def _sincronizar(
         customer_id=customer_id or str(profile.get("stripeCustomerId") or ""),
         subscription_id=subscription_id,
         periodo_fim=_periodo(sub),
+        renova=not bool(sub.get("cancel_at_period_end")),
         store=table,
     )
+
+
+def _puxar(email: str, table: Store) -> None:
+    try:
+        sub = get_pagamento().buscar(email)
+    except ValueError:
+        return
+    if sub:
+        _aplicar_assinatura(sub, table)
+
+
+def _plano_da_assinatura(sub: dict) -> str | None:
+    metadata = sub.get("metadata") if isinstance(sub.get("metadata"), dict) else {}
+    plano_id = str(metadata.get("plano") or "")
+    if plano_id in PLANOS:
+        return plano_id
+    items = sub.get("items") if isinstance(sub.get("items"), dict) else {}
+    data = items.get("data") if isinstance(items.get("data"), list) else []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        price = item.get("price") if isinstance(item.get("price"), dict) else {}
+        lookup = str(price.get("lookup_key") or "")
+        price_id = str(price.get("id") or "")
+        for plano in PLANOS.values():
+            esperado = os.environ.get(f"STRIPE_PRICE_{plano.id.upper()}")
+            if lookup == plano.lookup_key or (esperado and price_id == esperado):
+                return plano.id
+    return None
 
 
 def _periodo(sub: dict) -> str:
