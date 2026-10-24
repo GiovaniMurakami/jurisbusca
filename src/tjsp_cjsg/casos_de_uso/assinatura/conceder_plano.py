@@ -25,7 +25,10 @@ def conceder_plano(
         return
     mesmo = item.get("periodoFim") == periodo_fim and item.get("plano") == plano_id
     item["plano"] = plano_id
-    item["franquia"] = franquia_do_plano(plano) if franquia is None else franquia
+    limite = franquia_do_plano(plano) if franquia is None else franquia
+    if mesmo and franquia is None and item.get("franquia") == "ilimitado":
+        limite = "ilimitado"
+    item["franquia"] = limite
     item["periodoFim"] = periodo_fim
     item["stripeCustomerId"] = customer_id
     item["stripeSubscriptionId"] = subscription_id

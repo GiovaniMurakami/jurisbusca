@@ -34,10 +34,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Credenciais"
+              $ref: "#/components/schemas/Cadastro"
       responses:
         "201":
-          description: Conta criada. O token vai só no cookie.
+          description: Conta criada. O token vai só no cookie. O perfil grava a versão dos termos e a data do aceite.
           headers:
             Set-Cookie:
               $ref: "#/components/headers/SetCookie"
@@ -106,13 +106,77 @@ paths:
       operationId: eu
       responses:
         "200":
-          description: E-mail da conta.
+          description: E-mail da conta, a assinatura e o aceite dos termos.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Conta"
         "401":
           $ref: "#/components/responses/SemSessao"
+  /termos:
+    get:
+      tags: [conta]
+      summary: Informa a versão vigente dos termos e o contato
+      operationId: lerTermos
+      security: []
+      responses:
+        "200":
+          description: Versão e e-mail do responsável.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TermosPublicos"
+  /conta/termos:
+    post:
+      tags: [conta]
+      summary: Grava o aceite da versão vigente
+      operationId: aceitarTermos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aceite]
+              properties:
+                aceite:
+                  type: boolean
+      responses:
+        "204":
+          description: O aceite foi gravado.
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+  /conta:
+    delete:
+      tags: [conta]
+      summary: Apaga a conta, as conversas, os links e o cliente no Stripe
+      operationId: apagarConta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        "204":
+          description: A conta saiu e o cookie foi apagado.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/ClearCookie"
+        "401":
+          description: A senha não confere.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "502":
+          description: O Stripe não encerrou o cliente. A conta continua.
   /planos:
     get:
       tags: [conta]
@@ -121,7 +185,7 @@ paths:
       security: []
       responses:
         "200":
-          description: Planos publicados. Mensagens nulas significam franquia ilimitada.
+          description: Planos publicados. Mensagens nulas significam franquia ilimitada. O Teste inclui 15 mensagens por mês.
           content:
             application/json:
               schema:
@@ -542,6 +606,35 @@ components:
           type: string
           minLength: 8
           maxLength: 200
+    Cadastro:
+      allOf:
+        - $ref: "#/components/schemas/Credenciais"
+        - type: object
+          required: [aceite]
+          properties:
+            aceite:
+              type: boolean
+              description: Aceite da versão vigente dos termos e da política de privacidade.
+    TermosPublicos:
+      type: object
+      required: [versao, contato]
+      properties:
+        versao:
+          type: string
+        contato:
+          type: string
+          format: email
+    Termos:
+      type: object
+      required: [versao, aceito, contato]
+      properties:
+        versao:
+          type: string
+        aceito:
+          type: boolean
+        contato:
+          type: string
+          format: email
     Conta:
       type: object
       required: [email]
@@ -549,6 +642,8 @@ components:
         email:
           type: string
           format: email
+        termos:
+          $ref: "#/components/schemas/Termos"
         assinatura:
           oneOf:
             - $ref: "#/components/schemas/Assinatura"

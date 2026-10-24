@@ -49,12 +49,21 @@ def digest(token: str) -> str:
 
 def abrir_sessao(table: Store, address: str) -> str:
     token = secrets.token_urlsafe(32)
+    chave = digest(token)
+    expira = epoca() + _SESSION_DAYS * 24 * 60 * 60
     table.put(
         {
-            "pk": f"SESSION#{digest(token)}",
+            "pk": f"SESSION#{chave}",
             "sk": "SESSION",
             "email": address,
-            "ttl": epoca() + _SESSION_DAYS * 24 * 60 * 60,
+            "ttl": expira,
+        }
+    )
+    table.put(
+        {
+            "pk": f"USER#{address}",
+            "sk": f"SESSION#{chave}",
+            "ttl": expira,
         }
     )
     return token

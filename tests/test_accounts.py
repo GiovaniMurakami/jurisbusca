@@ -12,7 +12,7 @@ def setup_function():
 
 def test_login_sets_an_httponly_cookie(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "true")
-    created = _request("POST", "/signup", {"email": "ana@example.com", "password": "senha-forte"})
+    created = _request("POST", "/signup", {"email": "ana@example.com", "password": "senha-forte", "aceite": True})
 
     assert created["statusCode"] == 201
     cookie = created["cookies"][0]
@@ -34,7 +34,7 @@ def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
         "tjsp_cjsg.chat.perguntar",
         lambda pergunta, sessao, documento="": sessions.append(sessao) or f"achei {pergunta}",
     )
-    token = _token(_request("POST", "/signup", {"email": "bia@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "bia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "bia@example.com",
         "teste",
@@ -77,7 +77,7 @@ def test_a_token_limit_without_decisions_is_retried_on_a_new_session(monkeypatch
         return "A consulta encontrou 10 julgados."
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    token = _token(_request("POST", "/signup", {"email": "lia@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "lia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "lia@example.com",
         "teste",
@@ -113,7 +113,7 @@ def test_a_second_token_failure_stays_out_of_the_history(monkeypatch):
         return "A consulta encontrou 4 julgados."
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    token = _token(_request("POST", "/signup", {"email": "rui@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "rui@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "rui@example.com",
         "teste",
@@ -162,7 +162,7 @@ def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
     monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
-    token = _token(_request("POST", "/signup", {"email": "eva@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "eva@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "eva@example.com",
         "teste",
@@ -202,7 +202,7 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
         "tjsp_cjsg.chat.perguntar",
         lambda pergunta, sessao, documento="": recebidas.append(pergunta) or "achei",
     )
-    token = _token(_request("POST", "/signup", {"email": "cia@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "cia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "cia@example.com",
         "teste",
@@ -230,7 +230,7 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
 
 def test_an_unknown_court_is_refused(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
-    token = _token(_request("POST", "/signup", {"email": "dio@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "dio@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "dio@example.com",
         "teste",
@@ -333,7 +333,7 @@ def test_a_share_link_reads_the_thread_without_a_session(monkeypatch):
 
 
 def _conta(email: str) -> str:
-    token = _token(_request("POST", "/signup", {"email": email, "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": email, "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         email,
         "teste",
@@ -786,6 +786,114 @@ def test_cookie_header_is_httponly():
     assert "HttpOnly" in header
     assert "Secure" in header
     assert header.startswith("tjsp_sessao=segredo;")
+
+
+def test_signup_without_acceptance_is_refused():
+    recusado = _request("POST", "/signup", {"email": "sem@example.com", "password": "senha-forte"})
+    termos = _request("GET", "/termos")
+
+    assert recusado["statusCode"] == 400
+    assert "termos" in json.loads(recusado["body"])["erro"]
+    publicado = json.loads(termos["body"])
+    assert publicado["versao"] == "2026-10-24"
+    assert "@" in publicado["contato"]
+
+
+def test_an_existing_account_accepts_before_the_next_message():
+    from tjsp_cjsg.store import get_store
+
+    token = _token(
+        _request(
+            "POST",
+            "/signup",
+            {"email": "velha@example.com", "password": "senha-forte", "aceite": True},
+        )["cookies"][0]
+    )
+    conceder_plano(
+        "velha@example.com",
+        "teste",
+        customer_id="cus",
+        subscription_id="sub",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    perfil = get_store().get("USER#velha@example.com", "PROFILE")
+    perfil.pop("termosVersao")
+    perfil.pop("termosAceitosEm")
+    get_store().put(perfil)
+
+    bloqueada = _request("POST", "/conversations", cookie=token)
+    mensagem = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "dano moral"},
+        cookie=token,
+    )
+    legado = _request("POST", "/", {"pergunta": "dano moral"}, cookie=token)
+    checkout = _request(
+        "POST",
+        "/assinatura/checkout",
+        {"plano": "teste", "retorno": "https://main.d34vbamn1fgnay.amplifyapp.com"},
+        cookie=token,
+    )
+    sem_aceite = _request("POST", "/conta/termos", {"aceite": False}, cookie=token)
+    aceite = _request("POST", "/conta/termos", {"aceite": True}, cookie=token)
+    criada = _request("POST", "/conversations", cookie=token)
+
+    assert bloqueada["statusCode"] == 403
+    assert mensagem["statusCode"] == 403
+    assert legado["statusCode"] == 403
+    assert checkout["statusCode"] == 403
+    assert sem_aceite["statusCode"] == 400
+    assert aceite["statusCode"] == 204
+    assert criada["statusCode"] == 201
+    assert json.loads(_request("GET", "/me", cookie=token)["body"])["termos"]["aceito"] is True
+
+
+def test_deleting_the_account_removes_the_thread_the_link_and_the_stripe_customer():
+    from tjsp_cjsg.billing import set_pagamento
+    from tjsp_cjsg.store import get_store
+
+    class _Pagamento:
+        def __init__(self) -> None:
+            self.cliente = ""
+            self.falha = False
+
+        def encerrar(self, customer_id: str) -> None:
+            if self.falha:
+                raise ValueError("Não foi possível falar com o Stripe.")
+            self.cliente = customer_id
+
+    pagamento = _Pagamento()
+    set_pagamento(pagamento)
+    try:
+        token = _conta("apaga@example.com")
+        outro = _token(
+            _request("POST", "/login", {"email": "apaga@example.com", "password": "senha-forte"})["cookies"][0]
+        )
+        conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+        link = json.loads(
+            _request("POST", f"/conversations/{conversation_id}/compartilhar", cookie=token)["body"]
+        )["token"]
+        errada = _request("DELETE", "/conta", {"password": "senha-errada"}, cookie=token)
+        pagamento.falha = True
+        falha = _request("DELETE", "/conta", {"password": "senha-forte"}, cookie=token)
+        ainda = _request("GET", "/me", cookie=token)
+        pagamento.falha = False
+        apagada = _request("DELETE", "/conta", {"password": "senha-forte"}, cookie=token)
+
+        assert errada["statusCode"] == 401
+        assert falha["statusCode"] == 502
+        assert "continua" in json.loads(falha["body"])["erro"]
+        assert ainda["statusCode"] == 200
+        assert _request("GET", "/me", cookie=token)["statusCode"] == 401
+        assert _request("GET", "/me", cookie=outro)["statusCode"] == 401
+        assert _request("GET", f"/compartilhamentos/{link}")["statusCode"] == 404
+        assert apagada["statusCode"] == 204
+        assert pagamento.cliente == "cus"
+        assert get_store().get("USER#apaga@example.com", "PROFILE") is None
+    finally:
+        set_pagamento(None)
 
 
 def _request(method: str, path: str, body: dict | None = None, cookie: str = "") -> dict:

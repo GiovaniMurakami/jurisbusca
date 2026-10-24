@@ -111,6 +111,7 @@ def _legacy(event) -> dict:
     if email is None:
         return _http(401, {"erro": "Entre para continuar."})
     try:
+        casos.exigir_termos().executar(email)
         casos.exigir_mensagem().executar(email)
         pergunta, documento, sessao, tribunal = parse_body(event)
         resposta = _perguntar(com_tribunal(pergunta, tribunal), sessao, documento)
@@ -127,16 +128,20 @@ def _legacy(event) -> dict:
 def _route(event: dict, method: str, path: str, body: dict) -> dict:
     secure = os.environ.get("COOKIE_SECURE", "true") != "false"
     if path == "/signup" and method == "POST":
-        token = casos.cadastrar_conta().executar(str(body.get("email") or ""), str(body.get("password") or ""))
-        return _http(201, {"email": str(body.get("email") or "").strip().lower()}, [cookie_header(token, secure=secure)])
+        email = str(body.get("email") or "").strip().lower()
+        token = casos.cadastrar_conta().executar(email, str(body.get("password") or ""), body.get("aceite") is True)
+        return _http(201, {"email": email, "termos": casos.ler_termos().executar(email)}, [cookie_header(token, secure=secure)])
     if path == "/login" and method == "POST":
-        token = casos.entrar().executar(str(body.get("email") or ""), str(body.get("password") or ""))
-        return _http(200, {"email": str(body.get("email") or "").strip().lower()}, [cookie_header(token, secure=secure)])
+        email = str(body.get("email") or "").strip().lower()
+        token = casos.entrar().executar(email, str(body.get("password") or ""))
+        return _http(200, {"email": email, "termos": casos.ler_termos().executar(email)}, [cookie_header(token, secure=secure)])
     if path == "/logout" and method == "POST":
         casos.sair().executar(read_cookie(event))
         return _http(204, "", [clear_cookie(secure=secure)])
     if path == "/planos" and method == "GET":
         return _http(200, {"planos": casos.listar_planos().executar()})
+    if path == "/termos" and method == "GET":
+        return _http(200, casos.ler_termos().publico())
     share_token = _share_path(path)
     if share_token and method == "GET":
         return _http(200, casos.ler_compartilhamento().executar(share_token))
@@ -144,8 +149,24 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
     if email is None:
         raise AuthError("Entre para continuar.", 401)
     if path == "/me" and method == "GET":
-        return _http(200, {"email": email, "assinatura": casos.resumir_assinatura().executar(email)})
+        return _http(
+            200,
+            {
+                "email": email,
+                "assinatura": casos.resumir_assinatura().executar(email),
+                "termos": casos.ler_termos().executar(email),
+            },
+        )
+    if path == "/conta/termos" and method == "POST":
+        if body.get("aceite") is not True:
+            raise AuthError("Aceite os termos e a política de privacidade para continuar.")
+        casos.aceitar_termos().executar(email)
+        return _http(204, "")
+    if path == "/conta" and method == "DELETE":
+        casos.apagar_conta().executar(email, str(body.get("password") or ""), read_cookie(event))
+        return _http(204, "", [clear_cookie(secure=secure)])
     if path == "/assinatura/checkout" and method == "POST":
+        casos.exigir_termos().executar(email)
         url = casos.abrir_checkout().executar(email, str(body.get("plano") or ""), str(body.get("retorno") or ""))
         return _http(200, {"url": url})
     if path == "/assinatura/renovacao" and method == "POST":
@@ -157,6 +178,7 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
     if path == "/conversations/arquivadas" and method == "GET":
         return _http(200, {"conversas": casos.listar_conversas().executar(email, arquivadas=True)})
     if path == "/conversations" and method == "POST":
+        casos.exigir_termos().executar(email)
         casos.exigir_mensagem().executar(email)
         return _http(201, casos.criar_conversa().executar(email))
     conversation_id, action = _conversation_path(path)
@@ -177,6 +199,7 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
 
 
 def _send(email: str, conversation_id: str, body: dict) -> dict:
+    casos.exigir_termos().executar(email)
     pergunta = str(body.get("pergunta") or "").strip()
     documento = str(body.get("documento") or "").strip()
     tribunal = tribunal_informado(body.get("tribunal"))

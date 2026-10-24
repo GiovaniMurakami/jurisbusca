@@ -21,14 +21,17 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 
 | Item | pk | sk | Conteúdo |
 | --- | --- | --- | --- |
-| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim` e os ids do Stripe. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout |
+| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao` e `termosAceitosEm`. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. O plano Teste publicado inclui 15 mensagens no período |
 | Evento Stripe | `STRIPE#id` | `EVENT` | marca do webhook já aplicado, com `ttl` |
 | Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |
+| Ponteiro da sessão | `USER#email` | `SESSION#sha256` | permite apagar as sessões junto com a conta |
 | Conversa | `USER#email` | `CONV#uuid` | título, prévia, `harnessSessionId`, `archivedAt` e `shareToken` |
 | Mensagem | `CONV#uuid` | `MSG#` + nanossegundos | papel, texto e a marca de anexo |
 | Compartilhamento | `SHARE#token` | `SHARE` | e-mail e id da conversa. Some quando a conversa é apagada |
 
-O hash da senha usa scrypt com `n=2**14`, `r=8`, `p=1`. O cookie guarda o token cru. A tabela guarda o SHA-256.
+O hash da senha usa scrypt com `n=2**14`, `r=8`, `p=1`. O cookie guarda o token cru. A tabela guarda o SHA-256. A tabela tem recuperação pontual. Em produção, a remoção da stack não apaga a tabela.
+
+Apagar a conta pede a senha, encerra o cliente no Stripe e apaga o perfil, as conversas, os links e as sessões. Sem o perfil, uma sessão que tenha ficado para trás deixa de abrir.
 
 Há duas memórias. O DynamoDB é o histórico que a pessoa relê. O `harnessSessionId` é a memória do agente, e é ela que faz a mensagem seguinte continuar a pesquisa. O navegador não reenvia o fio.
 
@@ -50,7 +53,7 @@ https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=ID&cdForo=FORO&casChecked=
 
 ## A página
 
-`/` é a apresentação do Assessor. `/entrar` cria a conta ou entra. `/app` é o chat. O compositor tem a lista de tribunais. A escolha fica no `localStorage`, na chave `assessor-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
+`/` é a apresentação do Assessor. `/entrar` cria a conta ou entra. `/app` é o chat. `/termos` e `/privacidade` são públicos. O compositor tem a lista de tribunais. A escolha fica no `localStorage`, na chave `assessor-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
 
 A bolha da pessoa aparece no envio. A resposta substitui a espera quando a função devolve a conversa inteira. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `assessor-som`.
 

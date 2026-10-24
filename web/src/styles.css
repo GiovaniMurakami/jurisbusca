@@ -1015,6 +1015,73 @@ button.menu { display: none; }
   margin: 0 auto;
 }
 
+.rodape nav {
+  display: flex;
+  gap: 16px;
+}
+
+.rodape a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.marca-botao {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.documento {
+  width: min(720px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 32px 0 64px;
+}
+
+.documento h1 {
+  margin: 8px 0 20px;
+  font-size: 40px;
+  letter-spacing: -0.03em;
+}
+
+.documento h2 {
+  margin: 32px 0 8px;
+  font-size: 22px;
+}
+
+.documento p {
+  margin: 0 0 12px;
+}
+
+.documento a, .cartao a, .linha a {
+  color: #007aff;
+}
+
+.aceite {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 8px;
+  color: #6e6e73;
+  font-size: 14px;
+}
+
+.aceite input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  padding: 0;
+}
+
+.apagar-conta {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: #ff3b30;
+  padding: 0;
+  min-height: 32px;
+  font-weight: 510;
+}
+
 .topo {
   position: sticky;
   top: 0;

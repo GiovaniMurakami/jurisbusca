@@ -11,6 +11,8 @@ from botocore.exceptions import ClientError
 from tjsp_cjsg.__main__ import main
 from tjsp_cjsg.casos_de_uso.assinatura.plano_da_assinatura import plano_da_assinatura
 from tjsp_cjsg.casos_de_uso.conta.cookie import clear_cookie, cookie_header, read_cookie
+from tjsp_cjsg.casos_de_uso.conta.apoio import abrir_sessao
+from tjsp_cjsg.casos_de_uso.conta.identificar_sessao import email_from_token
 from tjsp_cjsg.casos_de_uso.conta.sair import logout
 from tjsp_cjsg.dominio.caso_de_uso import CasoDeUso
 from tjsp_cjsg.dominio.entidade.plano import PLANOS
@@ -139,7 +141,19 @@ def test_logout_removes_the_session() -> None:
     loja = MemoryStore()
     logout("", loja)
     logout("abc", loja)
+    token = abrir_sessao(loja, "ana@example.com")
+    assert any(sk.startswith("SESSION#") for (_pk, sk) in loja.rows)
+    logout(token, loja)
     assert loja.rows == {}
+
+
+def test_a_session_without_a_profile_does_not_open() -> None:
+    loja = MemoryStore()
+    token = abrir_sessao(loja, "ana@example.com")
+
+    assert email_from_token(token, loja) is None
+    loja.put({"pk": "USER#ana@example.com", "sk": "PROFILE", "email": "ana@example.com"})
+    assert email_from_token(token, loja) == "ana@example.com"
 
 
 def test_dynamo_store_reads_and_writes_without_calling_aws() -> None:
@@ -189,6 +203,42 @@ def test_plano_da_assinatura_reads_metadata_and_the_price(monkeypatch: pytest.Mo
     assert plano_da_assinatura({"items": {"data": [{"price": {"id": "price_teste"}}]}}) == "teste"
     assert plano_da_assinatura({"items": {"data": [{"price": {"id": "price_outro"}}]}}) is None
     assert plano_da_assinatura({}) is None
+
+
+def test_stripe_customer_delete_treats_a_missing_customer_as_done(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test")
+    StripePagamento().encerrar("")
+    _abrir(monkeypatch, [_Resposta({"id": "cus_1", "deleted": True})])
+    StripePagamento().encerrar("cus_1")
+    _abrir(
+        monkeypatch,
+        [
+            urllib.error.HTTPError(
+                "https://api.stripe.com/v1/customers/cus_1",
+                404,
+                "missing",
+                hdrs=None,
+                fp=io.BytesIO(b"{}"),
+            )
+        ],
+    )
+    StripePagamento().encerrar("cus_1")
+    _abrir(
+        monkeypatch,
+        [
+            urllib.error.HTTPError(
+                "https://api.stripe.com/v1/customers/cus_1",
+                500,
+                "erro",
+                hdrs=None,
+                fp=io.BytesIO(b"{}"),
+            )
+        ],
+    )
+    with pytest.raises(ValueError, match="falar com o Stripe"):
+        StripePagamento().encerrar("cus_1")
 
 
 def test_stripe_checkout_and_lookup(monkeypatch: pytest.MonkeyPatch) -> None:

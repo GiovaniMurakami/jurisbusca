@@ -1185,7 +1185,7 @@ def _conta() -> str:
     created = chat_handler(
         {
             "requestContext": {"http": {"method": "POST", "path": "/signup"}},
-            "body": json.dumps({"email": "ana@example.com", "password": "senha-forte"}),
+            "body": json.dumps({"email": "ana@example.com", "password": "senha-forte", "aceite": True}),
         },
         None,
     )

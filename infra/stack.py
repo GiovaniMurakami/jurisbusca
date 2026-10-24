@@ -292,6 +292,7 @@ class TjspJurisprudenciaStack(Stack):
             retention=logs.RetentionDays.ONE_WEEK,
             removal_policy=RemovalPolicy.DESTROY,
         )
+        produzir = stage == "production"
         table = dynamodb.Table(
             self,
             "App",
@@ -300,7 +301,11 @@ class TjspJurisprudenciaStack(Stack):
             sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
             time_to_live_attribute="ttl",
-            removal_policy=RemovalPolicy.DESTROY,
+            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
+                point_in_time_recovery_enabled=True,
+            ),
+            deletion_protection=produzir,
+            removal_policy=RemovalPolicy.RETAIN if produzir else RemovalPolicy.DESTROY,
         )
         chat_fn = lambda_.Function(
             self,

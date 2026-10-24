@@ -1,5 +1,6 @@
 import { Plano } from "./billing";
 import { Retrato, Wordmark } from "./brand";
+import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
 import { Esqueleto, EsqueletoPlano } from "./Skeleton";
 
@@ -11,6 +12,7 @@ export function Landing({
   planosProntos,
   assinando,
   onEntrar,
+  onAbrir,
   onAssinar,
 }: {
   dentro: boolean;
@@ -20,6 +22,7 @@ export function Landing({
   planosProntos: boolean;
   assinando: string;
   onEntrar: () => void;
+  onAbrir: (path: string) => void;
   onAssinar: (plano: string) => void;
 }) {
   const entrar = dentro ? "Abrir conversas" : "Começar";
@@ -155,10 +158,7 @@ export function Landing({
         </section>
       </main>
 
-      <footer className="rodape">
-        <Wordmark />
-        <p>Jurisprudência de segundo grau</p>
-      </footer>
+      <Rodape onAbrir={onAbrir} />
     </div>
   );
 }

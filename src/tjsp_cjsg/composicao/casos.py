@@ -9,7 +9,16 @@ from tjsp_cjsg.composicao.assinatura import (
     registrar_mensagem,
     resumir_assinatura,
 )
-from tjsp_cjsg.composicao.conta import cadastrar_conta, entrar, identificar_sessao, sair
+from tjsp_cjsg.composicao.conta import (
+    aceitar_termos,
+    apagar_conta,
+    cadastrar_conta,
+    entrar,
+    exigir_termos,
+    identificar_sessao,
+    ler_termos,
+    sair,
+)
 from tjsp_cjsg.composicao.conversa import (
     apagar_conversa,
     arquivar_conversa,
@@ -25,7 +34,9 @@ from tjsp_cjsg.composicao.conversa import (
 
 __all__ = [
     "abrir_checkout",
+    "aceitar_termos",
     "alterar_renovacao",
+    "apagar_conta",
     "apagar_conversa",
     "arquivar_conversa",
     "buscar_conversa",
@@ -34,8 +45,10 @@ __all__ = [
     "criar_conversa",
     "entrar",
     "exigir_mensagem",
+    "exigir_termos",
     "identificar_sessao",
     "ler_compartilhamento",
+    "ler_termos",
     "listar_conversas",
     "listar_planos",
     "receber_evento_stripe",

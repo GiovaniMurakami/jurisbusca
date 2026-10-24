@@ -2,6 +2,7 @@
 
 from tjsp_cjsg.casos_de_uso.assinatura.apoio import profile, repositorio, vigente
 from tjsp_cjsg.casos_de_uso.assinatura.sincronizar import puxar
+from tjsp_cjsg.dominio.entidade.plano import PLANOS
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.dominio.gateway.repositorio import Store
 
@@ -20,8 +21,9 @@ class ExigirMensagem:
             puxar(email, self.repositorio)
             item = profile(self.repositorio, email)
         if item is None or not vigente(item):
+            plano = PLANOS["teste"]
             raise AuthError(
-                "Assine o plano Teste para enviar mensagens. Ele custa R$ 1 por mês e não tem limite.",
+                f"Assine o plano {plano.nome} para enviar mensagens. Ele custa R$ 1 por mês e inclui {plano.mensagens} mensagens.",
                 402,
             )
         limite = item.get("franquia")

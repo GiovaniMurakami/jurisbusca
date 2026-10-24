@@ -2,6 +2,7 @@ import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Answer } from "./Answer";
 import { ApiError, Conversa, ConversaAberta, Mensagem, api } from "./api";
 import { abrirCheckout, alterarRenovacao, type Assinatura } from "./billing";
+import { PainelApagar } from "./Documentos";
 import { Retrato, Wordmark } from "./brand";
 import { extractFile } from "./extract";
 import { Icon } from "./icons";
@@ -44,6 +45,7 @@ export function Workspace({
   const [destaque, setDestaque] = useState("");
   const [assinatura, setAssinatura] = useState<Assinatura | null | undefined>(undefined);
   const [painel, setPainel] = useState(false);
+  const [apagandoConta, setApagandoConta] = useState(false);
   const [confirmarRenovacao, setConfirmarRenovacao] = useState(false);
   const [renovando, setRenovando] = useState<"" | "manter" | "cancelar">("");
   const [avisoRenovacao, setAvisoRenovacao] = useState("");
@@ -212,7 +214,7 @@ export function Workspace({
     }
     parar();
     if (assinatura === null) {
-      setErro("Assine o plano Teste para enviar mensagens. Ele custa R$ 1 por mês e não tem limite.");
+      setErro("Assine o plano Teste para enviar mensagens. Ele custa R$ 1 por mês e inclui 15 mensagens.");
       return;
     }
     const envio = envioRef.current + 1;
@@ -556,6 +558,10 @@ export function Workspace({
           }}
           assinando={assinando}
           onAssinar={() => assinarPlano(setErro, setAssinando)}
+          onApagar={() => {
+            setPainel(false);
+            setApagandoConta(true);
+          }}
           onRenovar={async (manter) => {
             if (renovandoRef.current) {
               return;
@@ -583,6 +589,15 @@ export function Workspace({
               renovandoRef.current = false;
               setRenovando("");
             }
+          }}
+        />
+      ) : null}
+      {apagandoConta ? (
+        <PainelApagar
+          onFechar={() => setApagandoConta(false)}
+          onApagada={() => {
+            setApagandoConta(false);
+            onLeave();
           }}
         />
       ) : null}
@@ -675,7 +690,7 @@ export function Workspace({
             </div>
           ) : assinatura === null ? (
             <div className="aviso-plano">
-              <p>O plano Teste custa R$ 1 por mês e libera mensagens ilimitadas.</p>
+              <p>O plano Teste custa R$ 1 por mês e inclui 15 mensagens.</p>
               <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={() => assinarPlano(setErro, setAssinando)}>
                 {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
               </button>
@@ -764,6 +779,7 @@ function PainelPlano({
   assinando,
   onFechar,
   onAssinar,
+  onApagar,
   onRenovar,
 }: {
   assinatura: Assinatura | null | undefined;
@@ -774,6 +790,7 @@ function PainelPlano({
   assinando: boolean;
   onFechar: () => void;
   onAssinar: () => void;
+  onApagar: () => void;
   onRenovar: (manter: boolean) => void;
 }) {
   const ate = assinatura ? dataPorExtenso(assinatura.ate) : "";
@@ -835,7 +852,7 @@ function PainelPlano({
           </>
         ) : (
           <>
-            <p>O plano Teste custa R$ 1 por mês e libera mensagens ilimitadas.</p>
+            <p>O plano Teste custa R$ 1 por mês e inclui 15 mensagens.</p>
             <div className="painel-acoes">
               <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={onAssinar}>
                 {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
@@ -844,6 +861,11 @@ function PainelPlano({
             </div>
           </>
         )}
+        {assinatura !== undefined ? (
+          <button type="button" className="apagar-conta" disabled={renovando !== ""} onClick={onApagar}>
+            Apagar conta
+          </button>
+        ) : null}
       </div>
     </div>
   );

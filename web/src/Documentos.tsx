@@ -1,0 +1,258 @@
+import { FormEvent, ReactNode, useState } from "react";
+import { api } from "./api";
+import { Wordmark } from "./brand";
+import { Esqueleto } from "./Skeleton";
+
+export const VERSAO_TERMOS = "2026-10-24";
+export const CONTATO = "giovani.murakami@outlook.com";
+
+export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path: string) => void }) {
+  return (
+    <Documento titulo="Termos de uso" onHome={onHome} onAbrir={onAbrir}>
+      <p>
+        O Assessor pesquisa jurisprudência publicada de segundo grau. Sem tribunal na pergunta, a busca é o TJSP.
+        O mesmo serviço lê o e-SAJ do TJAC, do TJAL, do TJAM e do TJMS, a consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e o TRT-15 na consulta nacional da Justiça do Trabalho.
+        As outras siglas estaduais entram no seletor e a resposta explica o limite da página.
+      </p>
+      <h2>O que a resposta é</h2>
+      <p>
+        A leitura é do que o tribunal publicou. Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado.
+        Cada decisão citada traz processo, classe, órgão, data, a ementa oficial e o link. A resposta lista no máximo cinco decisões.
+        O número informado como quantidade encontrada é o total do tribunal, não o tamanho dessa amostra.
+      </p>
+      <p>
+        Uma frase que a leitura da conta resolve vira a consulta direto. Uma pergunta aberta ainda pode seguir para o modelo.
+        Quando a ferramenta devolve decisões, o texto da resposta sai delas. Quando não devolve, a frase pode ser do modelo e não substitui o acórdão.
+      </p>
+      <h2>Plano e pagamento</h2>
+      <p>
+        O plano Teste custa R$ 1 por mês e inclui 15 mensagens naquele período. Cada envio concluído na conversa conta uma mensagem.
+        O pagamento é feito no Stripe. Cancelar a renovação mantém o plano até o fim do período já pago.
+        Uma franquia ilimitada já gravada neste período segue até a renovação. O período seguinte entra com as 15 mensagens.
+      </p>
+      <p>
+        Nos sete dias seguintes à primeira cobrança, dá para pedir o cancelamento e a devolução pelo e-mail {CONTATO}.
+        Apagar a conta encerra o cliente no Stripe a partir desse momento.
+      </p>
+      <h2>A página do tribunal</h2>
+      <p>
+        A consulta lê a página pública do tribunal, uma página por vez. O tribunal pode recusar, pedir captcha ou ficar fora do ar.
+        O texto de uma petição segue uma vez para a consulta e não fica gravado. O histórico guarda a pergunta, a resposta e só a marca de que houve anexo.
+      </p>
+      <h2>A conta</h2>
+      <p>
+        A pessoa pode apagar a conta com a senha. Saem o perfil, as conversas, os links compartilhados e as sessões.
+        Um link compartilhado fica público para quem o tiver, até a conversa ou a conta ser apagada.
+      </p>
+    </Documento>
+  );
+}
+
+export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path: string) => void }) {
+  return (
+    <Documento titulo="Política de privacidade" onHome={onHome} onAbrir={onAbrir}>
+      <p>
+        Esta política descreve o que o Assessor trata para prestar a pesquisa. A versão vigente é {VERSAO_TERMOS}.
+        O contato do responsável, também para os direitos da LGPD, é {CONTATO}.
+      </p>
+      <h2>Dados da conta</h2>
+      <p>
+        A conta guarda e-mail, hash da senha, a versão dos termos aceita e a data desse aceite.
+        A sessão fica no cookie <code>tjsp_sessao</code>, HttpOnly, por 14 dias. O token não vai para o armazenamento da página.
+        Som e corte escolhida ficam no navegador, nas chaves locais, e não seguem para o servidor.
+      </p>
+      <h2>Dados da pesquisa</h2>
+      <p>
+        A conversa guarda a pergunta e a resposta. O texto integral de uma petição anexada não fica gravado.
+        A pergunta pode trazer nome e dado de cliente do advogado. Quem cola esse conteúdo responde pela base que autoriza o envio.
+        Compartilhar a conversa cria um link. Quem tem o link lê o título e as mensagens, sem conta.
+      </p>
+      <h2>Quem recebe</h2>
+      <p>
+        A conta, as conversas e os registros de uso ficam na Amazon Web Services, na região us-east-1.
+        A pergunta segue para o Amazon Bedrock, na mesma região, para gerar a resposta quando a leitura da frase não resolve a consulta.
+        O pagamento fica com o Stripe, que recebe o e-mail e os identificadores da assinatura.
+        A consulta também chega à página pública do tribunal escolhido.
+      </p>
+      <p>
+        Essa guarda nos Estados Unidos é transferência internacional. Os contratos da AWS e do Stripe cobrem o tratamento feito por eles.
+      </p>
+      <h2>Por quanto tempo</h2>
+      <p>
+        A conversa permanece até ser apagada, ou até a conta ser apagada. A sessão expira em 14 dias.
+        O registro da função guarda o pedido por uma semana e pode conter a pergunta.
+      </p>
+      <h2>Direitos</h2>
+      <p>
+        Dá para confirmar o tratamento, acessar as conversas na própria conta, corrigir o que foi escrito numa conversa nova e apagar a conta.
+        Apagar a conta não depende de um aceite novo. Para acesso em outro formato, correção do e-mail ou uma dúvida, escreva para {CONTATO}.
+      </p>
+      <p>
+        Sem o aceite da versão vigente, a conta nova não abre e a conta já existente não envia mensagem nova nem inicia outro pagamento.
+        A leitura das conversas, o cancelamento da renovação e a exclusão da conta continuam disponíveis.
+      </p>
+    </Documento>
+  );
+}
+
+function Documento({
+  titulo,
+  onHome,
+  onAbrir,
+  children,
+}: {
+  titulo: string;
+  onHome: () => void;
+  onAbrir: (path: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="inicio">
+      <header className="topo">
+        <div className="topo-miolo">
+          <button type="button" className="marca-botao" onClick={onHome}>
+            <Wordmark />
+          </button>
+        </div>
+      </header>
+      <main className="documento">
+        <p className="olho">Versão {VERSAO_TERMOS}</p>
+        <h1>{titulo}</h1>
+        {children}
+      </main>
+      <footer className="rodape">
+        <Wordmark />
+        <nav>
+          <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>Termos</a>
+          <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>Privacidade</a>
+        </nav>
+      </footer>
+    </div>
+  );
+}
+
+export function Rodape({ onAbrir }: { onAbrir: (path: string) => void }) {
+  return (
+    <footer className="rodape">
+      <Wordmark />
+      <nav>
+        <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>Termos</a>
+        <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>Privacidade</a>
+      </nav>
+    </footer>
+  );
+}
+
+export function Aceite({
+  onAceito,
+  onLeave,
+  onAbrir,
+}: {
+  onAceito: () => void;
+  onLeave: () => void;
+  onAbrir: (path: string) => void;
+}) {
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [apagando, setApagando] = useState(false);
+
+  async function aceitar(event: FormEvent) {
+    event.preventDefault();
+    setEnviando(true);
+    setErro("");
+    try {
+      await api("/conta/termos", { method: "POST", body: JSON.stringify({ aceite: true }) });
+      onAceito();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível registrar o aceite.");
+      setEnviando(false);
+    }
+  }
+
+  async function sair() {
+    await api("/logout", { method: "POST" }).catch(() => undefined);
+    onLeave();
+  }
+
+  return (
+    <main className="entrada">
+      <form className="cartao" onSubmit={aceitar}>
+        <Wordmark />
+        <h1>Termos e privacidade</h1>
+        <p className="linha">
+          Para continuar, aceite a versão {VERSAO_TERMOS} dos{" "}
+          <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>termos de uso</a>
+          {" "}e da{" "}
+          <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>política de privacidade</a>.
+        </p>
+        {erro ? <p className="erro">{erro}</p> : null}
+        <button type="submit" disabled={enviando} aria-busy={enviando}>
+          {enviando ? <Esqueleto className="esqueleto-no-botao" /> : "Aceitar e continuar"}
+        </button>
+        <button type="button" className="texto" onClick={() => setApagando(true)}>
+          Apagar conta
+        </button>
+        <button type="button" className="texto" onClick={sair}>
+          Sair
+        </button>
+      </form>
+      {apagando ? <PainelApagar onFechar={() => setApagando(false)} onApagada={onLeave} /> : null}
+    </main>
+  );
+}
+
+export function PainelApagar({ onFechar, onApagada }: { onFechar: () => void; onApagada: () => void }) {
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  async function confirmar(event: FormEvent) {
+    event.preventDefault();
+    setEnviando(true);
+    setErro("");
+    try {
+      await api("/conta", { method: "DELETE", body: JSON.stringify({ password: senha }) });
+      onApagada();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível apagar a conta.");
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div className="painel" role="presentation" onClick={enviando ? undefined : onFechar}>
+      <form
+        className="painel-cartao"
+        role="dialog"
+        aria-labelledby="apagar-titulo"
+        onSubmit={confirmar}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <p className="olho">Conta</p>
+        <h2 id="apagar-titulo">Apagar conta</h2>
+        <p>As conversas, os links compartilhados e a assinatura no Stripe saem juntos. A sessão nos outros aparelhos deixa de valer.</p>
+        <label htmlFor="senha-apagar">Senha</label>
+        <input
+          id="senha-apagar"
+          type="password"
+          autoComplete="current-password"
+          value={senha}
+          onChange={(event) => setSenha(event.target.value)}
+          required
+        />
+        {erro ? <p className="erro" role="alert">{erro}</p> : null}
+        <div className="painel-acoes">
+          <button type="submit" className="perigo" disabled={enviando} aria-busy={enviando}>
+            {enviando ? <Esqueleto className="esqueleto-no-botao" /> : "Apagar conta"}
+          </button>
+          <button type="button" className="secundario" disabled={enviando} onClick={onFechar}>Cancelar</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function abrir(event: { preventDefault: () => void }, path: string, onAbrir: (path: string) => void) {
+  event.preventDefault();
+  onAbrir(path);
+}
