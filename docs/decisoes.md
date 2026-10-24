@@ -1,0 +1,79 @@
+# Decisões
+
+O Assessor pesquisa jurisprudência publicada de segundo grau. O registro abaixo é o que o código já cumpre. `docs/arquitetura.md` descreve o caminho de uma consulta.
+
+## O que a pesquisa é
+
+A resposta cita o que o tribunal publicou. Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado. O pacote R `tjsp` não entra em execução. A busca fala direto com o tribunal.
+
+Sem tribunal na pergunta, a busca é o TJSP. TJAC, TJAL, TJAM e TJMS usam o e-SAJ de cada estado. TJBA, TJDFT, TJES, TJPA e TJSC usam a consulta pública da corte. O TRT-15 entra pela consulta pública da jurisprudência nacional da Justiça do Trabalho, filtrada para esse tribunal. A página do próprio TRT-15 pede captcha e não recebe a consulta automática. As outras siglas estaduais aparecem no seletor, e a resposta explica o limite da página: captcha, recusa ou leitura ainda não disponível.
+
+Cada corte com leitura tem a própria ferramenta, no formato `tjsp-cjsg___buscar_` e a sigla. O Nova Pro desta conta quebra nesse nome, porque ele contém `___`. O modelo no ar é o Nova Lite, `us.amazon.nova-2-lite-v1:0`.
+
+## Como a busca filtra
+
+O tema vai no campo `ementa`, com duas a quatro palavras. O campo `livre` é uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca.
+
+A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. Se o total passa de 40, a resposta leva no máximo cinco e pede um recorte: período, classe, comarca ou uma expressão mais específica.
+
+Datas vão no formato `DD/MM/AAAA`, as duas juntas. No TJSP elas filtram a data do julgamento. No TRT-15 e a data mostrada no TJES são a de juntada. No TJSC o período filtra a data da decisão. TJDFT, TJES e TJPA não recebem período nesta leitura, e a resposta repete esse aviso.
+
+No TJSP, `classe` aceita o nome, como Apelação Criminal, e a busca troca pelo código do e-SAJ. Assunto, órgão e comarca por código também só existem nessa ferramenta. Nas outras, esses códigos ficam vazios. O nome da câmara, da comarca ou do relator, quando não há código, vai na ementa.
+
+A primeira página do e-SAJ sai na hora. A pausa de um segundo fica antes da página 2 e de novo antes da página 3. A consulta do TRT-15 também espera um segundo. O User-Agent leva `TJSP_CONTACT`. No TRT-15 ele segue o formato de um navegador, porque o portal recusa os outros. A função de busca reserva duas execuções ao mesmo tempo.
+
+## A mensagem seguinte
+
+A mensagem seguinte continua a mesma consulta. O recorte mantém a ementa, a classe e os demais filtros, e muda só o que a pessoa pediu. A ementa da busca fica como está, mesmo com mais de quatro palavras.
+
+Semana passada, mês passado, ontem, hoje e um intervalo de datas são período. Entram em `inicio` e `fim`. Não viram texto de ementa nem de `livre`. A função grava os filtros da última ferramenta na conversa e os recoloca na mensagem seguinte, junto com a data de hoje em `America/Sao_Paulo`. O texto que a pessoa escreveu continua o que aparece na bolha. Uma consulta nova só começa quando o assunto muda.
+
+A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Esse id permanece na conversa. Ele só troca se a consulta ficar longa demais, e a troca que falha não entra no histórico. A mensagem seguinte não abre outra sessão e não reenvia as ementas já citadas.
+
+## O que a resposta contém
+
+Cada decisão citada leva processo, classe, órgão, data, ementa e o campo `link` inteiro. O modelo escreve a citação curta, numa linha que começa com `Processo:`, e não escreve nem resume a ementa. A função cola, logo depois dessa linha, o texto inteiro que a ferramenta devolveu. A página mostra essa ementa recolhida. A ementa que não achou o processo citado não vai para o fim da mensagem. A geração do modelo para em 2048 tokens. O teto do harness continua em 24000, para a ementa da ferramenta caber no retorno.
+
+O site corta a espera por volta de 30 segundos. A resposta precisa voltar antes disso. Copiar cinco ementas na geração passava desse tempo e a página recebia 504, mesmo com a função ainda trabalhando.
+
+No e-SAJ o link é `getArquivo.do` do host daquele tribunal, com `cdAcordao`, `cdForo` e `casChecked=true`. Sem `cdForo`, o e-SAJ diz que não conseguiu exibir a decisão. No TRT-15 o link é a consulta do processo no PJe. Nas outras cortes o link é a URL que a ferramenta devolveu. O endereço não é encurtado e o host não é trocado.
+
+Quando a resposta traz decisões, ela fecha com o título Próximos passos e as linhas 1. Período, 2. Classe, 3. Comarca e 4. Expressão mais específica. Esse fechamento permanece. A página não o apaga e não o esconde dentro da ementa.
+
+## Conta, sessão e assinatura
+
+A sessão é o cookie `tjsp_sessao`, HttpOnly, `SameSite=Lax` e `Secure` fora do desenvolvimento local. O token não vai no JSON nem no `localStorage`. A função recusa origem fora da lista, corta o corpo em 100 KB e tira marcação HTML e byte nulo do texto.
+
+Login e cadastro aceitam 60 tentativas em 15 minutos. Leitura, 120. Mutação, 72. Consulta ao agente, 48. O contador fica na tabela, em `RATE#`.
+
+A mensagem só segue para o agente se a conta tem assinatura vigente. O plano publicado é o Teste: R$ 1 por mês, mensagens ilimitadas, lookup `assessor_teste`. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
+
+O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `PROFILE` traz `plano` `bypass`, `franquia` `ilimitado` e `periodoFim` no futuro. O Stripe não grava nem substitui esse plano.
+
+O texto de uma petição segue uma vez para a consulta e não é gravado. O histórico guarda só a marca de anexo. Arquivar tira a conversa da lista e mantém o fio. Compartilhar grava um token, e a leitura pública devolve título e mensagens. Apagar a conversa apaga o token.
+
+`POST /` é o caminho do MCP e exige o mesmo cookie da página. Sem sessão a função responde 401 e não chama o agente.
+
+A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `assessor-tribunal`.
+
+## Página
+
+`/` é a apresentação. `/entrar` cria a conta ou entra. `/app` é o chat. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
+
+No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do Assessor é o assistente robô.
+
+## Código
+
+O domínio não importa o DynamoDB nem o Stripe. A composição entrega o repositório. A função HTTP só encaminha para `executar`. Cada ação de conta, conversa e assinatura é uma classe com `criar` e `executar`, no próprio arquivo. `composicao/casos.py` reúne as três composições.
+
+## Publicação
+
+A região é `us-east-1`. A conta AWS é `164704185653`. Pull request em `main` ou `homolog` só roda a suíte. Push em `homolog` publica a stack de homologação. Push em `main` publica a de produção e o site no Amplify. A branch `production` acompanha o mesmo commit, e o workflow que publica a stack escuta `main`.
+
+Os nomes físicos de produção não levam sufixo. Homologação usa o sufixo `homolog` na função, na tabela, no gateway e no harness, e não cria a avaliação online. A avaliação de produção é o avaliador `CitacaoFiel` e a configuração `TjspQualidade`, numa amostra de 10%. `scripts/recommend.py` pede uma sugestão e não aplica o texto.
+
+O site de produção é `https://main.d34vbamn1fgnay.amplifyapp.com`. Homologação fica em `https://homolog.d34vbamn1fgnay.amplifyapp.com` e define `VITE_API_BASE=/homolog-api`. A regra `/api/<*>` encaminha para a função de chat de produção e `/homolog-api/<*>` para a de homologação. As duas tiram o prefixo.
+
+O deploy pelo Actions repete o `cdk deploy`. Não muda modelo, teto de tokens nem prompt. No commit que criou os workflows, a URL da função de chat passou a aceitar só as origens do site e do localhost, com credencial, e o pacote da função passou a levar o pacote `tjsp_cjsg` inteiro. Sem `--context contact`, o User-Agent da busca fica `consulta-pontual`.
+
+A release `v0.2.0` está em `main`. O recorte que guarda os filtros da consulta anterior entrou no código depois dessa release e segue no próximo publish.

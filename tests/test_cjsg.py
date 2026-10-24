@@ -155,21 +155,52 @@ class FakeEsaj:
         return self.pages[url]
 
 
-def test_search_reads_the_requested_page_after_the_warmup():
+def test_search_reads_page_one_without_the_pause():
     page_one = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=1"
     page_two = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=2"
     client = FakeEsaj({page_one: FIXTURE, page_two: "<html>pagina 2</html>"})
+    pauses: list[int] = []
 
     payload = search(
         SearchParams(processo="1015366-43.2020.8.26.0008"),
         client=client,
         today=TODAY,
-        sleeper=lambda _seconds: None,
+        sleeper=pauses.append,
     )
 
-    assert client.gets == [page_two, page_one]
+    assert pauses == []
+    assert client.gets == [page_one]
     assert payload["decisoes"][0]["processo"] == "1015366-43.2020.8.26.0008"
     assert any(value == '"erro médico"' for _name, value in client.fields) is False
+
+
+def test_search_pauses_before_the_later_pages():
+    page_two = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=2"
+    page_three = "https://esaj.tjsp.jus.br/cjsg/trocaDePagina.do?tipoDeDecisao=A&pagina=3"
+    client = FakeEsaj({page_two: FIXTURE, page_three: FIXTURE})
+    pauses: list[int] = []
+
+    search(
+        SearchParams(processo="1015366-43.2020.8.26.0008", pagina=2),
+        client=client,
+        today=TODAY,
+        sleeper=pauses.append,
+    )
+
+    assert pauses == [1]
+    assert client.gets == [page_two]
+
+    client = FakeEsaj({page_two: FIXTURE, page_three: FIXTURE})
+    pauses = []
+    search(
+        SearchParams(processo="1015366-43.2020.8.26.0008", pagina=3),
+        client=client,
+        today=TODAY,
+        sleeper=pauses.append,
+    )
+
+    assert pauses == [1, 1]
+    assert client.gets == [page_two, page_three]
 
 
 def test_search_quotes_the_free_text_when_asked():
@@ -457,6 +488,72 @@ def test_incluir_ementas_keeps_each_summary_with_its_case():
     assert linhas[segunda_linha + 2] == "Classe: Apelação Cível"
     assert texto.count("RECURSO IMPROVIDO") == 1
     assert texto.count("Concurso público") == 1
+
+
+def test_incluir_ementas_keeps_the_summary_with_the_number_and_the_next_steps():
+    numero = "1532139-23.2023.8.26.0228"
+    texto = incluir_ementas(
+        "\n".join(
+            [
+                f"1. {numero}",
+                "Classe: Apelação Criminal",
+                "Ementa: Resumo escrito pelo modelo.",
+                "",
+                "Próximos passos",
+                "1. Período",
+                "2. Classe",
+            ]
+        ),
+        [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado. Condenação mantida."}],
+    )
+
+    linhas = texto.split("\n")
+    assert linhas[1] == "Ementa: APELAÇÃO CRIMINAL. Roubo tentado. Condenação mantida."
+    assert "Resumo escrito pelo modelo." not in texto
+    assert linhas[-3:] == ["Próximos passos", "1. Período", "2. Classe"]
+    assert texto.count("Ementa:") == 1
+
+
+def test_incluir_ementas_drops_a_summary_left_after_the_next_steps():
+    numero = "1532139-23.2023.8.26.0228"
+    oficial = "APELAÇÃO CRIMINAL. Roubo tentado. Condenação mantida."
+    texto = incluir_ementas(
+        "\n".join(
+            [
+                f"Processo: {numero}",
+                "Classe: Apelação Criminal",
+                "",
+                "Próximos passos",
+                "1. Período",
+                "",
+                "Ementa: Resumo que não é o texto do tribunal.",
+            ]
+        ),
+        [{"processo": numero, "ementa": oficial}],
+    )
+
+    linhas = texto.split("\n")
+    assert linhas[1] == f"Ementa: {oficial}"
+    assert "Resumo que não é o texto do tribunal." not in texto
+    assert "Próximos passos" in linhas
+    assert linhas.index("Próximos passos") > linhas.index(f"Ementa: {oficial}")
+
+
+def test_incluir_ementas_does_not_stack_an_uncited_summary_at_the_end():
+    texto = incluir_ementas(
+        "A consulta não citou processo.\n\nPróximos passos\n1. Período",
+        [
+            {
+                "processo": "1532139-23.2023.8.26.0228",
+                "ementa": "APELAÇÃO CRIMINAL. Roubo tentado.",
+                "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1",
+            }
+        ],
+    )
+
+    assert "Ementa:" not in texto
+    assert "getArquivo" not in texto
+    assert texto.endswith("1. Período")
 
 
 def test_incluir_ementas_drops_the_copy_written_in_the_paragraph():

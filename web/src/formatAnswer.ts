@@ -40,7 +40,7 @@ export function prepararResposta(texto: string): string {
     return numero ? [{ indice, numero }] : [];
   });
   if (processos.length === 0) {
-    return limpar(linhas);
+    return fechar(linhas);
   }
 
   const numeros = new Set(processos.map((item) => item.numero));
@@ -108,7 +108,29 @@ export function prepararResposta(texto: string): string {
     }
     saida.push(linha);
   }
-  return limpar(numerarProcessos(recolherSoltos(saida)));
+  return fechar(numerarProcessos(recolherSoltos(saida)));
+}
+
+function fechar(linhas: string[]): string {
+  return limpar(juntarLink(linhas));
+}
+
+function juntarLink(linhas: string[]): string[] {
+  const saida: string[] = [];
+  for (let indice = 0; indice < linhas.length; indice += 1) {
+    const limpa = semMarcacao(linhas[indice]);
+    if (/^link\s*:\s*$/i.test(limpa)) {
+      const seguinte = (linhas[indice + 1] ?? "").trim();
+      const url = seguinte.match(/^(?:\*\*)?(?:link:\s*)?(https:\/\/\S+?)(?:\*\*)?$/i);
+      if (url) {
+        saida.push(`Link: ${url[1]}`);
+        indice += 1;
+        continue;
+      }
+    }
+    saida.push(linhas[indice].replace(/^\*\*(Link:)\*\*$/i, "$1"));
+  }
+  return saida;
 }
 
 function colarCitacao(linhas: string[]): string[] {
@@ -231,14 +253,15 @@ function recolherSoltos(linhas: string[]): string[] {
 
 function ehCitacao(linha: string): boolean {
   const limpa = semMarcacao(linha).replace(/\s+/g, " ").trim();
-  if (/^ementa:/i.test(limpa)) {
+  if (/^ementa:/i.test(limpa) || ehFechamento(limpa)) {
     return false;
   }
   return /^processo\s*:/i.test(limpa) && rotulos(limpa) >= 2;
 }
 
-function ehFechamento(linha: string): boolean {
-  return /^(?:próximos passos|para (?:refinar|reduzir|pedir|continuar)|se quiser|a busca é ampla)\b/i.test(linha);
+export function ehFechamento(linha: string): boolean {
+  const limpa = semMarcacao(linha).replace(/\s+/g, " ").trim();
+  return /^(?:próximos passos|para (?:refinar|reduzir|pedir|continuar)|se quiser|a busca é ampla|\d{1,2}\.\s+(?:período|classe|comarca|expressão)\b)/i.test(limpa);
 }
 
 function numeroDeProcesso(linha: string): string | null {

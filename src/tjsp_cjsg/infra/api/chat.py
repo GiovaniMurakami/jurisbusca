@@ -356,6 +356,7 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
     return incluir_ementas(resposta, _ultimas_decisoes(tool_blocks, tool_json))
 
 
+_CNJ = re.compile(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}")
 _PROCESSO_CAMPO = re.compile(
     r"^\s*(?:\d{1,2}\.\s*)?(?:\*\*)?(?:n[úu]mero do processo|processo)(?:\*\*)?\s*:",
     re.I,
@@ -376,13 +377,14 @@ def incluir_ementas(texto: str, decisoes: list[dict]) -> str:
         if not ementa:
             continue
         linhas = _sem_copia(linhas, ementa)
-        linhas = _colocar_ementa(
-            linhas,
-            ementa,
-            processo,
-            str(item.get("link") or "").strip(),
-            oficiais,
-        )
+        linhas = _colocar_ementa(linhas, ementa, processo, oficiais)
+    oficiais_texto = set(oficiais)
+    if oficiais_texto:
+        linhas = [
+            linha
+            for linha in linhas
+            if not linha.strip().startswith("Ementa:") or _corpo_ementa(linha) in oficiais_texto
+        ]
     return "\n".join(linhas).strip()
 
 
@@ -390,26 +392,20 @@ def _colocar_ementa(
     linhas: list[str],
     ementa: str,
     processo: str,
-    link: str,
     oficiais: list[str],
 ) -> list[str]:
+    """A ementa oficial fica na decisão citada. O que não foi citado não vai para o fim."""
     bloco = f"Ementa: {ementa}"
     indice = _indice_processo(linhas, processo)
     if indice is None:
-        if any(_corpo_ementa(linha) == ementa for linha in linhas if linha.strip().startswith("Ementa:")):
-            return linhas
-        if linhas and linhas[-1] != "":
-            linhas.append("")
-        if processo:
-            linhas.append(f"Processo: {processo}")
-        linhas.append(bloco)
-        if link and link not in "\n".join(linhas):
-            linhas.append(link)
         return linhas
 
+    fim = _fim_da_decisao(linhas, indice, processo)
     novas: list[str] = []
     for i, linha in enumerate(linhas):
-        if linha.strip().startswith("Ementa:") and _descarta_ementa(_corpo_ementa(linha), ementa, oficiais):
+        if linha.strip().startswith("Ementa:") and (
+            indice < i < fim or _descarta_ementa(_corpo_ementa(linha), ementa, oficiais)
+        ):
             continue
         novas.append(linha)
         if i == indice:
@@ -424,7 +420,26 @@ def _indice_processo(linhas: list[str], processo: str) -> int | None:
         limpa = linha.replace("**", "")
         if _PROCESSO_CAMPO.match(limpa) and processo in limpa:
             return i
+    if not _CNJ.search(processo):
+        return None
+    for i, linha in enumerate(linhas):
+        limpa = linha.replace("**", "")
+        if processo in limpa and not limpa.strip().lower().startswith("ementa:"):
+            return i
     return None
+
+
+def _fim_da_decisao(linhas: list[str], inicio: int, processo: str) -> int:
+    for i in range(inicio + 1, len(linhas)):
+        limpa = linhas[i].replace("**", "")
+        if re.match(r"^\s*próximos passos\b", limpa, re.I):
+            return i
+        if _PROCESSO_CAMPO.match(limpa) and processo not in limpa:
+            return i
+        numeros = _CNJ.findall(limpa)
+        if any(numero != processo for numero in numeros):
+            return i
+    return len(linhas)
 
 
 def _descarta_ementa(corpo: str, ementa: str, oficiais: list[str]) -> bool:
