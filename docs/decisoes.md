@@ -14,7 +14,7 @@ Cada corte com leitura tem a própria ferramenta, no formato `tjsp-cjsg___buscar
 
 O tema vai no campo `ementa`, com duas a quatro palavras. O campo `livre` é uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca.
 
-A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. Se o total passa de 40, a resposta leva no máximo cinco e pede um recorte: período, classe, comarca ou uma expressão mais específica. O número que a resposta diz ter encontrado é o campo `total`. Não é a quantidade de decisões dessa amostra. Se o modelo contar a amostra, a função troca pelo total e diz que as decisões listadas são uma amostra.
+A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. A resposta leva no máximo cinco decisões, também quando o total é menor que 40. Se o total passa de 40, a primeira frase diz que a busca é ampla, informa o total e sugere termos mais específicos tirados das ementas. A resposta pede um recorte: período, classe, comarca ou uma expressão mais específica. O número que a resposta diz ter encontrado é o campo `total`. Não é a quantidade de decisões dessa amostra. Se o modelo contar a amostra, ou se a geração estourar o limite, a função monta a resposta com o total, as cinco decisões e o fechamento.
 
 Datas vão no formato `DD/MM/AAAA`, as duas juntas. No TJSP elas filtram a data do julgamento. No TRT-15 e a data mostrada no TJES são a de juntada. No TJSC o período filtra a data da decisão. TJDFT, TJES e TJPA não recebem período nesta leitura, e a resposta repete esse aviso.
 
@@ -44,10 +44,10 @@ Quando a resposta traz decisões, a conversa continua. O texto abaixo é o fecha
 Se quiser continuar nesta consulta, o próximo recorte muda só o que você indicar e mantém o tema.
 
 Próximos passos
-1. Período
-2. Classe
-3. Comarca
-4. Expressão mais específica
+1. Período: um ano tirado da data do julgamento
+2. Classe: o nome de uma classe desta amostra
+3. Comarca: uma comarca desta amostra
+4. Expressão mais específica: um termo que se repete nas ementas e não está na busca
 ```
 
 O modelo escreve esse fechamento. Se ele encerrar na última decisão, `incluir_ementas` grava o mesmo texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Se o título `Próximos passos` já está na resposta, ninguém escreve um segundo bloco. Uma consulta sem decisão não ganha esse fechamento.

@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import re
+import unicodedata
 import uuid
 from contextvars import ContextVar
 from datetime import datetime
@@ -335,30 +336,43 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
     parts: list[str] = []
     tool_blocks: dict[int, list[str]] = {}
     tool_json: list[object] = []
-    for event in response["stream"]:
-        block = event.get("contentBlockDelta") or {}
-        delta = block.get("delta") or {}
-        if "text" in delta:
-            parts.append(delta["text"])
-        index = block.get("contentBlockIndex", 0)
-        for piece in delta.get("toolResult") or []:
-            if not isinstance(piece, dict):
-                continue
-            if piece.get("text"):
-                tool_blocks.setdefault(index, []).append(str(piece["text"]))
-            if piece.get("json") is not None:
-                tool_json.append(piece["json"])
-        error = event.get("validationException") or event.get("internalServerException")
-        if error:
-            raise RuntimeError(str(error))
-    resposta = "".join(parts).strip()
+    estourou = False
+    try:
+        for event in response["stream"]:
+            block = event.get("contentBlockDelta") or {}
+            delta = block.get("delta") or {}
+            if "text" in delta:
+                parts.append(delta["text"])
+            index = block.get("contentBlockIndex", 0)
+            for piece in delta.get("toolResult") or []:
+                if not isinstance(piece, dict):
+                    continue
+                if piece.get("text"):
+                    tool_blocks.setdefault(index, []).append(str(piece["text"]))
+                if piece.get("json") is not None:
+                    tool_json.append(piece["json"])
+            error = event.get("validationException") or event.get("internalServerException")
+            if error:
+                if _estouro(error):
+                    estourou = True
+                    break
+                raise RuntimeError(str(error))
+    except Exception as exc:
+        if not _estouro(exc):
+            raise
+        estourou = True
     anotar_filtros(_ultimos_filtros(tool_blocks, tool_json))
     consulta = _ultima_consulta(tool_blocks, tool_json)
+    if estourou and not consulta["decisoes"]:
+        raise RuntimeError("maximum token")
+    resposta = _texto_da_consulta(consulta) if estourou else "".join(parts).strip()
     return incluir_ementas(
         resposta,
         consulta["decisoes"],
         total=consulta["total"],
         mostradas=consulta["mostradas"],
+        filtros=consulta["filtros"],
+        ampla=consulta["busca_ampla"],
     )
 
 
@@ -375,8 +389,12 @@ def incluir_ementas(
     *,
     total: int | None = None,
     mostradas: int | None = None,
+    filtros: dict | None = None,
+    ampla: bool = False,
 ) -> str:
     """Coloca a ementa inteira de cada processo citado, uma vez só, junto dele."""
+    if len(decisoes) > 5:
+        decisoes = decisoes[:5]
     linhas = texto.split("\n")
     oficiais = [
         " ".join(str(item.get("ementa") or "").split())
@@ -397,9 +415,18 @@ def incluir_ementas(
             for linha in linhas
             if not linha.strip().startswith("Ementa:") or _corpo_ementa(linha) in oficiais_texto
         ]
-    fechado = _com_fechamento("\n".join(linhas).strip())
+    fechado = _com_fechamento("\n".join(linhas).strip(), decisoes, filtros or {})
     quantidade = mostradas if mostradas is not None else len(decisoes)
-    return _com_total(fechado, total, quantidade)
+    if quantidade > 5:
+        quantidade = 5
+    return _com_total(
+        fechado,
+        total,
+        quantidade,
+        ampla=ampla,
+        decisoes=decisoes,
+        filtros=filtros or {},
+    )
 
 
 _FECHAMENTO = (
@@ -413,13 +440,221 @@ _FECHAMENTO = (
 )
 
 
-def _com_fechamento(texto: str) -> str:
-    """A conversa continua no recorte. O modelo às vezes encerra na última decisão."""
-    if re.search(r"próximos passos", texto, re.I):
+def _com_fechamento(texto: str, decisoes: list[dict] | None = None, filtros: dict | None = None) -> str:
+    """A conversa continua no recorte. Cada passo leva uma sugestão das decisões."""
+    if _ja_tem_sugestao(texto):
         return texto
     if not any(_PROCESSO_CAMPO.match(linha.replace("**", "")) for linha in texto.split("\n")):
         return texto
-    return f"{texto.rstrip()}\n\n{_FECHAMENTO}"
+    base = _tirar_fechamento(texto) if re.search(r"próximos passos", texto, re.I) else texto
+    bloco = _montar_fechamento(decisoes or [], filtros or {})
+    return f"{base.rstrip()}\n\n{bloco}"
+
+
+def _ja_tem_sugestao(texto: str) -> bool:
+    return (
+        re.search(
+            r"(?m)^\s*\d{1,2}\.\s+(?:Período|Classe|Comarca|Expressão mais específica)\s*:\s*\S",
+            texto,
+            re.I,
+        )
+        is not None
+    )
+
+
+def _tirar_fechamento(texto: str) -> str:
+    linhas = texto.split("\n")
+    saida: list[str] = []
+    indice = 0
+    while indice < len(linhas):
+        if re.match(r"^\s*próximos passos\b", linhas[indice], re.I):
+            if saida and saida[-1].strip() == _FECHAMENTO.split("\n", 1)[0]:
+                saida.pop()
+                if saida and not saida[-1].strip():
+                    saida.pop()
+            indice += 1
+            while indice < len(linhas) and (
+                not linhas[indice].strip()
+                or re.match(
+                    r"^\s*\d{1,2}\.\s+(?:Período|Classe|Comarca|Expressão)\b",
+                    linhas[indice],
+                    re.I,
+                )
+            ):
+                indice += 1
+            continue
+        saida.append(linhas[indice])
+        indice += 1
+    return "\n".join(saida).strip()
+
+
+def _montar_fechamento(decisoes: list[dict], filtros: dict) -> str:
+    periodo = _sugerir_periodo(decisoes, filtros)
+    classe = _sugerir_classe(decisoes, filtros)
+    comarca = _sugerir_comarca(decisoes, filtros)
+    expressao = _sugerir_expressao(decisoes, filtros)
+    if not any((periodo, classe, comarca, expressao)):
+        return _FECHAMENTO
+    return "\n".join(
+        [
+            _FECHAMENTO.split("\n", 1)[0],
+            "",
+            "Próximos passos",
+            f"1. Período: {periodo}" if periodo else "1. Período",
+            f"2. Classe: {classe}" if classe else "2. Classe",
+            f"3. Comarca: {comarca}" if comarca else "3. Comarca",
+            f"4. Expressão mais específica: {expressao}" if expressao else "4. Expressão mais específica",
+        ]
+    )
+
+
+def _sugerir_periodo(decisoes: list[dict], filtros: dict) -> str:
+    if filtros.get("inicio"):
+        return ""
+    anos = [
+        int(str(item.get("data_julgamento"))[-4:])
+        for item in decisoes
+        if re.fullmatch(r"\d{2}/\d{2}/\d{4}", str(item.get("data_julgamento") or ""))
+    ]
+    if not anos:
+        return ""
+    return f"ano de {max(anos)}"
+
+
+def _sugerir_classe(decisoes: list[dict], filtros: dict) -> str:
+    atual = str(filtros.get("classe_nome") or "").strip().casefold()
+    return _outro(_mais_comum(decisoes, "classe"), atual)
+
+
+def _sugerir_comarca(decisoes: list[dict], filtros: dict) -> str:
+    if filtros.get("comarca"):
+        return ""
+    return _mais_comum(decisoes, "comarca")
+
+
+_RUÍDO = {
+    "apelacao",
+    "criminal",
+    "civel",
+    "recurso",
+    "recursos",
+    "acordao",
+    "ementa",
+    "julgado",
+    "julgados",
+    "direito",
+    "processo",
+    "tjsp",
+    "provid",
+    "provido",
+    "desprovido",
+    "negado",
+    "provimento",
+    "camara",
+    "julgador",
+    "relator",
+    "comarca",
+    "foro",
+    "vara",
+    "julgamento",
+    "registro",
+    "orgao",
+}
+
+
+def _sugerir_expressao(decisoes: list[dict], filtros: dict) -> str:
+    termos = _termos_repetidos(decisoes, filtros)
+    if len(termos) >= 2:
+        return f"{termos[0]} {termos[1]}"
+    return termos[0] if termos else ""
+
+
+def _termos_repetidos(decisoes: list[dict], filtros: dict) -> list[str]:
+    usados = {_chave(palavra) for palavra in _palavras(f"{filtros.get('ementa') or ''} {filtros.get('livre') or ''}")}
+    contagem: dict[str, int] = {}
+    forma: dict[str, str] = {}
+    for item in decisoes:
+        vistas: set[str] = set()
+        for palavra in _palavras(_sem_citacao(str(item.get("ementa") or ""))):
+            chave = _chave(palavra)
+            if chave in usados or chave in _RUÍDO or len(chave) < 5 or chave in vistas:
+                continue
+            vistas.add(chave)
+            contagem[chave] = contagem.get(chave, 0) + 1
+            forma.setdefault(chave, palavra.lower())
+    return [
+        forma[chave]
+        for chave, vezes in sorted(contagem.items(), key=lambda par: (-par[1], par[0]))
+        if vezes >= 2
+    ][:3]
+
+
+def _mais_comum(decisoes: list[dict], campo: str) -> str:
+    contagem: dict[str, int] = {}
+    for item in decisoes:
+        valor = str(item.get(campo) or "").strip()
+        if valor:
+            contagem[valor] = contagem.get(valor, 0) + 1
+    if not contagem:
+        return ""
+    return sorted(contagem, key=lambda valor: (-contagem[valor], valor))[0]
+
+
+def _outro(valor: str, atual: str) -> str:
+    if not valor or valor.casefold() == atual:
+        return ""
+    return valor
+
+
+def _sem_citacao(ementa: str) -> str:
+    return re.split(r"\s*\((?:TJ|TRT)", ementa, maxsplit=1)[0]
+
+
+def _palavras(texto: str) -> list[str]:
+    return re.findall(r"[0-9A-Za-zÀ-ÿ]{4,}", texto)
+
+
+def _chave(palavra: str) -> str:
+    normal = unicodedata.normalize("NFKD", palavra)
+    sem_acento = "".join(char for char in normal if not unicodedata.combining(char))
+    return sem_acento.lower()
+
+
+def _texto_da_consulta(consulta: dict) -> str:
+    """Quando a geração estoura, a resposta sai das decisões já lidas."""
+    decisoes = list(consulta["decisoes"])[:5]
+    total = consulta["total"]
+    linhas: list[str] = []
+    if isinstance(total, int):
+        linhas.append(
+            f"A consulta encontrou {_milhar(total)} {'julgado' if total == 1 else 'julgados'}."
+        )
+        if total > len(decisoes):
+            if len(decisoes) == 1:
+                linhas.append("A decisão abaixo é uma amostra.")
+            else:
+                linhas.append(f"As {len(decisoes)} decisões abaixo são uma amostra.")
+        linhas.append("")
+    for item in decisoes:
+        processo = str(item.get("processo") or "").strip()
+        if not processo:
+            continue
+        linhas.append(f"Processo: {processo}")
+        if item.get("classe"):
+            linhas.append(f"Classe: {item['classe']}")
+        if item.get("orgao_julgador"):
+            linhas.append(f"Órgão Julgador: {item['orgao_julgador']}")
+        if item.get("data_julgamento"):
+            linhas.append(f"Data do Julgamento: {item['data_julgamento']}")
+        if item.get("link"):
+            linhas.append(f"Link: {item['link']}")
+        linhas.append("")
+    return "\n".join(linhas).strip()
+
+
+def _estouro(valor: object) -> bool:
+    texto = str(valor).lower()
+    return "maximum token" in texto or "maxtokens" in texto or "token limit" in texto
 
 
 _ACHADO = re.compile(
@@ -430,9 +665,17 @@ _ACHADO = re.compile(
 )
 
 
-def _com_total(texto: str, total: int | None, mostradas: int) -> str:
+def _com_total(
+    texto: str,
+    total: int | None,
+    mostradas: int,
+    *,
+    ampla: bool = False,
+    decisoes: list[dict] | None = None,
+    filtros: dict | None = None,
+) -> str:
     """A quantidade é o total do tribunal. A lista devolvida pode ser só uma amostra."""
-    if not isinstance(total, int) or mostradas <= 0 or total == mostradas:
+    if not isinstance(total, int) or mostradas <= 0 or (total == mostradas and not ampla):
         return texto
     linhas = texto.split("\n")
     corte = next(
@@ -440,14 +683,33 @@ def _com_total(texto: str, total: int | None, mostradas: int) -> str:
         len(linhas),
     )
     intro = [_trocar_contagem(linha, total, mostradas) for linha in linhas[:corte]]
-    if not _tem_total("\n".join(intro), total):
+    junto = "\n".join(intro)
+    if ampla and not re.search(r"busca é ampla|pesquisa ampla", junto, re.I):
+        termos = _termos_repetidos(decisoes or [], filtros or {})
+        intro = [_frase_ampla(total, mostradas, termos), "", *intro]
+    elif not _tem_total(junto, total):
         frase = f"A consulta encontrou {_milhar(total)} {'julgado' if total == 1 else 'julgados'}."
         if mostradas < total:
-            frase += f" As {_milhar(mostradas)} decisões abaixo são uma amostra."
+            if mostradas == 1:
+                frase += " A decisão abaixo é uma amostra."
+            else:
+                frase += f" As {_milhar(mostradas)} decisões abaixo são uma amostra."
         intro = [frase, "", *intro]
-    elif mostradas < total and not re.search(r"amostra", "\n".join(intro), re.I):
+    elif mostradas < total and not re.search(r"amostra", junto, re.I):
         intro = _acrescentar_amostra(intro, mostradas)
     return "\n".join(intro + linhas[corte:]).strip()
+
+
+def _frase_ampla(total: int, mostradas: int, termos: list[str]) -> str:
+    frase = f"A busca é ampla. A consulta encontrou {_milhar(total)} {'julgado' if total == 1 else 'julgados'}."
+    if mostradas < total:
+        if mostradas == 1:
+            frase += " A decisão abaixo é uma amostra."
+        else:
+            frase += f" As {_milhar(mostradas)} decisões abaixo são uma amostra."
+    if termos:
+        frase += " Termos mais específicos: " + "; ".join(termos) + "."
+    return frase
 
 
 def _trocar_contagem(linha: str, total: int, mostradas: int) -> str:
@@ -467,10 +729,13 @@ def _tem_total(texto: str, total: int) -> bool:
 
 
 def _acrescentar_amostra(linhas: list[str], mostradas: int) -> list[str]:
-    frase = f"As {_milhar(mostradas)} decisões abaixo são uma amostra."
+    if mostradas == 1:
+        frase = "A decisão abaixo é uma amostra."
+    else:
+        frase = f"As {_milhar(mostradas)} decisões abaixo são uma amostra."
     for indice, linha in enumerate(linhas):
         if linha.strip():
-            linhas[indice] = f"{linha.rstrip()} {frase}"
+            linhas.insert(indice + 1, frase)
             return linhas
     return [frase, *linhas]
 
@@ -635,6 +900,8 @@ def _ultima_consulta(tool_blocks: dict[int, list[str]], tool_json: list[object])
         "decisoes": decisoes,
         "total": total if isinstance(total, int) else None,
         "mostradas": len(lista) if isinstance(lista, list) else len(decisoes),
+        "filtros": bruto.get("filtros") if isinstance(bruto.get("filtros"), dict) else {},
+        "busca_ampla": bool(bruto.get("busca_ampla")),
     }
 
 

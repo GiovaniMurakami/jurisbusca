@@ -60,12 +60,45 @@ def test_build_response_flags_a_broad_search():
     assert len(payload["decisoes"]) == 1
 
 
+def test_build_response_keeps_five_when_the_page_has_more():
+    from tjsp_cjsg.parse import Decisao, Pagina
+
+    def decisao(numero: int, classe: str = "Apelação Cível") -> Decisao:
+        return Decisao(
+            processo=f"100000{numero}-00.2024.8.26.0100",
+            cd_acordao=str(numero),
+            classe=classe,
+            assunto="Dano moral",
+            relator="Ana",
+            comarca="Campinas" if numero % 2 else "São Paulo",
+            orgao_julgador="1ª Câmara",
+            data_julgamento=f"0{numero}/03/2024",
+            data_publicacao="04/04/2024",
+            ementa="ROUBO majorado. Dano moral. Recurso desprovido.",
+            ementa_truncada=False,
+            link=f"https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao={numero}&cdForo=0&casChecked=true",
+        )
+
+    payload = build_response(
+        SearchParams(ementa="roubo"),
+        "",
+        parsed=Pagina(total=15, decisoes=tuple(decisao(numero) for numero in range(1, 9))),
+    )
+
+    assert payload["total"] == 15
+    assert payload["busca_ampla"] is False
+    assert len(payload["decisoes"]) == 5
+    assert "15" in payload["aviso"]
+    assert "Não diga que a consulta encontrou 5" in payload["aviso"]
+
+
 def test_build_response_names_the_total_when_every_shown_decision_is_a_sample():
     payload = build_response(SearchParams(ementa="recurso"), FIXTURE)
 
     assert payload["total"] == 12108
     assert len(payload["decisoes"]) == 2
     assert "12108" in payload["aviso"]
+    assert "A busca é ampla" in payload["aviso"]
     assert "Não diga que a consulta encontrou 2" in payload["aviso"]
     assert "amostra" in payload["aviso"]
     assert payload["decisoes"][0]["processo"] == "1015366-43.2020.8.26.0008"
@@ -595,6 +628,107 @@ def test_incluir_ementas_leaves_a_complete_page_alone():
 
     assert texto.startswith("Encontrei 1 decisão.")
     assert "amostra" not in texto
+
+
+def test_incluir_ementas_says_the_search_is_broad_and_suggests_terms():
+    primeira = "1532139-23.2023.8.26.0228"
+    segunda = "1145600-02.2025.8.26.0053"
+    texto = incluir_ementas(
+        f"Processo: {primeira}\n\nProcesso: {segunda}",
+        [
+            {
+                "processo": primeira,
+                "ementa": "ROUBO majorado. Negativação indevida. Condenação mantida.",
+                "classe": "Apelação Cível",
+            },
+            {
+                "processo": segunda,
+                "ementa": "ROUBO majorado. Negativação indevida. Absolvição reformada.",
+                "classe": "Apelação Cível",
+            },
+        ],
+        total=1649239,
+        mostradas=2,
+        filtros={"ementa": "roubo"},
+        ampla=True,
+    )
+
+    abertura = texto.split("\n", 1)[0]
+    assert abertura.startswith("A busca é ampla. A consulta encontrou 1.649.239 julgados.")
+    assert "As 2 decisões abaixo são uma amostra." in abertura
+    assert "Termos mais específicos:" in abertura
+    assert "majorado" in abertura
+    assert "negativação" in abertura
+    assert texto.index("A busca é ampla") < texto.index("Processo:")
+
+
+def test_incluir_ementas_suggests_a_cut_from_the_decisions():
+    primeira = "1532139-23.2023.8.26.0228"
+    segunda = "1145600-02.2025.8.26.0053"
+    texto = incluir_ementas(
+        f"Processo: {primeira}\n\nProcesso: {segunda}",
+        [
+            {
+                "processo": primeira,
+                "ementa": "ROUBO majorado por arma de fogo. Condenação mantida.",
+                "classe": "Apelação Criminal",
+                "comarca": "Campinas",
+                "data_julgamento": "02/03/2024",
+            },
+            {
+                "processo": segunda,
+                "ementa": "ROUBO majorado por arma de fogo. Absolvição reformada.",
+                "classe": "Apelação Criminal",
+                "comarca": "Campinas",
+                "data_julgamento": "11/11/2025",
+            },
+        ],
+        total=80,
+        mostradas=2,
+        filtros={"ementa": "roubo"},
+    )
+
+    assert "ano de 2025" in texto
+    assert "2. Classe: Apelação Criminal" in texto
+    assert "3. Comarca: Campinas" in texto
+    assert "4. Expressão mais específica: majorado" in texto or "arma" in texto
+    assert texto.count("Próximos passos") == 1
+
+
+def test_incluir_ementas_rebuilds_the_answer_when_generation_hits_the_limit():
+    from tjsp_cjsg.infra.api.chat import _texto_da_consulta
+
+    numero = "1532139-23.2023.8.26.0228"
+    consulta = {
+        "total": 12108,
+        "decisoes": [
+            {
+                "processo": numero,
+                "ementa": "APELAÇÃO CRIMINAL. Roubo tentado.",
+                "classe": "Apelação Criminal",
+                "orgao_julgador": "7ª Câmara",
+                "data_julgamento": "23/10/2026",
+                "comarca": "Orlândia",
+                "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+            }
+        ],
+        "filtros": {"ementa": "roubo"},
+    }
+    texto = incluir_ementas(
+        _texto_da_consulta(consulta),
+        consulta["decisoes"],
+        total=consulta["total"],
+        mostradas=1,
+        filtros=consulta["filtros"],
+    )
+
+    assert "A consulta encontrou 12.108 julgados." in texto
+    assert f"Processo: {numero}" in texto
+    assert "Ementa: APELAÇÃO CRIMINAL. Roubo tentado." in texto
+    assert "cdForo=0" in texto
+    assert "2. Classe: Apelação Criminal" in texto
+    assert "3. Comarca: Orlândia" in texto
+    assert "longa demais" not in texto
 
 
 def test_incluir_ementas_writes_the_next_steps_when_the_model_stops():

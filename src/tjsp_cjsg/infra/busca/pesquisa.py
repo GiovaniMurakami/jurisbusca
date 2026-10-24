@@ -204,9 +204,8 @@ def build_response(
     page = parsed if parsed is not None else parse_page(page_html)
     broad = page.total is not None and page.total > _BROAD_TOTAL
     relevant, omitted = _relevant(page.decisoes, f"{params.ementa} {params.livre}")
-    # Uma página ampla tem vinte ementas. Cinco bastam para a pessoa recortar a busca
-    # e cabem na resposta do modelo.
-    shown = relevant[:5] if broad else relevant
+    # A resposta leva no máximo cinco. O total do tribunal continua no campo total.
+    shown = relevant[:5]
     payload = {
         "fonte": fonte,
         "pagina": params.pagina,
@@ -236,7 +235,9 @@ def build_response(
         payload["aviso"] = aviso
     elif broad:
         payload["aviso"] = (
-            f"O campo total vale {page.total}. Diga esse número como a quantidade encontrada. "
+            "A busca é ampla. A primeira frase começa com A busca é ampla, "
+            f"diz que o total é {page.total} e sugere termos mais específicos "
+            "que se repetem nestas ementas. "
             f"Não diga que a consulta encontrou {len(shown)}. "
             "As decisões desta resposta são uma amostra. "
             "Cite no máximo estas "
@@ -249,7 +250,16 @@ def build_response(
             "Se a pessoa responder com um desses recortes, repita a ementa, "
             "a classe e os demais campos de filtros e acrescente só o recorte. "
             "Um período, como semana passada, vai em inicio e fim, não na ementa. "
-            "Não transcreva mais decisões do que estas."
+            "Não transcreva mais decisões do que estas. "
+            "Em cada próximo passo, depois dos dois pontos, dê uma sugestão concreta "
+            "tirada destas decisões: um ano, uma classe, uma comarca e uma expressão mais específica."
+        )
+    elif page.total is not None and len(shown) < page.total:
+        payload["aviso"] = (
+            f"O campo total vale {page.total}. Diga esse número como a quantidade encontrada. "
+            f"Não diga que a consulta encontrou {len(shown)}. "
+            "As decisões desta resposta são uma amostra, no máximo cinco. "
+            "Não escreva a ementa nem um resumo."
         )
     return payload
 
