@@ -143,26 +143,14 @@ export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (pat
     <Documento titulo="Conectar uma IA" olho="MCP" onHome={onHome} onAbrir={onAbrir}>
       <p>
         A conta do JurisBusca vira a ferramenta <code>consultar_jurisprudencia</code> no Claude, no Cursor, no VS Code e em qualquer cliente que fale MCP por HTTP.
-        O endereço é o deste site. O token gerado aqui vale neste endereço, e cada consulta gasta uma mensagem do plano.
+        No Claude do site a pessoa entra com o e-mail e a senha. Nos outros clientes, a autorização é o token gerado nesta conta.
+        Cada consulta gasta uma mensagem do plano.
       </p>
       <h2>Endereço</h2>
       <Exemplo texto={endereco} />
       <p>
         Produção publica <code>https://api.jurisbusca.com.br/mcp</code>. Homologação publica <code>https://homologapi.jurisbusca.com.br/mcp</code>.
-        Gerar conexão grava o token no ambiente da página aberta.
-      </p>
-      <p>
-        A autorização vai no cabeçalho <code>Authorization</code>. O valor é <code>Bearer</code>, um espaço e o token.
-        O token não entra no endereço.
-      </p>
-      <h2>Token</h2>
-      <p>
-        Entre na conta, abra Gerenciar plano e escolha Gerar conexão. O endereço e o token aparecem nessa tela.
-        O token vale 90 dias. Gerar de novo substitui o anterior. Trocar a senha ou apagar a conta encerra o token. Sair da página mantém o token.
-      </p>
-      <p>
-        A conta precisa da assinatura vigente e do aceite dos termos. Cada pessoa gera o token na própria conta.
-        Um token compartilhado pesquisa e gasta as mensagens de quem o gerou.
+        O login e o token ficam no ambiente da página aberta.
       </p>
       <h2>Claude no site</h2>
       <p>
@@ -171,7 +159,16 @@ export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (pat
         O transporte fica em Streamable HTTP. O Claude abre o login desta conta e a pessoa autoriza.
       </p>
       <p>
-        O campo de cabeçalho, quando a conta do Claude mostra, continua valendo: o nome é <code>Authorization</code> e o valor é <code>Bearer</code> seguido do token, com No sign-in.
+        A conta precisa da assinatura vigente e do aceite dos termos. Trocar a senha ou apagar a conta encerra o acesso.
+      </p>
+      <h2>Token</h2>
+      <p>
+        O Cursor, o VS Code e o Claude Code usam o token. Entre na conta, abra Gerenciar plano e escolha Gerar conexão.
+        O endereço e o token aparecem nessa tela. A autorização vai no cabeçalho <code>Authorization</code>. O valor é <code>Bearer</code>, um espaço e o token.
+      </p>
+      <p>
+        O token vale 90 dias. Gerar de novo substitui o anterior. Trocar a senha ou apagar a conta encerra o token. Sair da página mantém o token.
+        Um token compartilhado pesquisa e gasta as mensagens de quem o gerou.
       </p>
       <h2>Claude Code</h2>
       <p>No arquivo de MCP do Claude Code, troque <code>SEU_TOKEN</code> pelo token da conta.</p>
