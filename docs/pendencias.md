@@ -4,7 +4,7 @@ O que a aplicação ainda não faz. Conta, sessão, confirmação de e-mail, sen
 
 ## SEO
 
-`web/index.html` tem `lang="pt-BR"`, título, descrição e favicon. Título e descrição falam só do TJSP. A página pública já anuncia as outras cortes e o TRT-15.
+`web/index.html` tem `lang="pt-BR"`, título, descrição e favicon. Título e descrição falam só do TJSP. A página pública já anuncia as outras cortes e os TRTs.
 
 O site é uma SPA. `/`, `/termos`, `/privacidade`, `/entrar` e `/c/{token}` entregam o mesmo HTML. O título não muda por rota. Não há `robots.txt`, sitemap, canonical, Open Graph nem dado estruturado. O preview de WhatsApp e LinkedIn lê o HTML inicial e não espera o React.
 
@@ -12,7 +12,7 @@ O site é uma SPA. `/`, `/termos`, `/privacidade`, `/entrar` e `/c/{token}` entr
 - `noindex` em `/entrar`, `/app` e `/c/{token}`. O link compartilhado é a leitura de um fio.
 - `robots.txt` e um sitemap só com as três URLs públicas.
 - Open Graph no HTML inicial: título, descrição e imagem.
-- Descrição alinhada ao que a landing já diz: segundo grau, e-SAJ, TJBA, TJDFT, TJES, TJPA, TJSC e TRT-15.
+- Descrição alinhada ao que a landing já diz: segundo grau, e-SAJ, TJBA, TJDFT, TJES, TJPA, TJSC e os TRTs da 1ª à 24ª Região.
 - Página pública por tribunal, com HTML no primeiro byte. Uma landing única, montada no cliente, não entra na busca por corte ou por tema.
 
 ## Analytics

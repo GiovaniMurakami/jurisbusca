@@ -1,6 +1,6 @@
 # Jurisprudência do TJSP
 
-Um agente consulta os julgados de segundo grau publicados no e-SAJ do TJSP, do TJAC, do TJAL, do TJAM e do TJMS, na consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e no TRT-15. As outras cortes estaduais estão no seletor e a busca explica o limite da página pública. A resposta traz o que a busca devolveu: número, órgão, data e ementa. A conversa fica no AgentCore Harness. A busca fica numa função Lambda, publicada por um AgentCore Gateway.
+Um agente consulta os julgados de segundo grau publicados no e-SAJ do TJSP, do TJAC, do TJAL, do TJAM e do TJMS, na consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e nos TRTs da 1ª à 24ª Região. As outras cortes estaduais estão no seletor e a busca explica o limite da página pública. A resposta traz o que a busca devolveu: número, órgão, data e ementa. A conversa fica no AgentCore Harness. A busca fica numa função Lambda, publicada por um AgentCore Gateway.
 
 O contrato HTTP está em `openapi.yaml`. O caminho de uma consulta está em `docs/arquitetura.md`. `AGENTS.md` é o contexto para quem altera o código com um assistente.
 

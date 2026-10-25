@@ -135,6 +135,46 @@ def test_trt15_returns_the_pje_process_link():
     assert "adicional" in decisao["ementa"]
 
 
+def test_trt2_filters_the_national_search_and_links_its_pje():
+    client = FakeTrt(
+        200,
+        {
+            "quantidadeTotal": 1,
+            "documentos": [
+                {
+                    "numeroProcesso": "1000404-15.2025.5.02.0022",
+                    "classeProcesso": "Recurso Ordinário Trabalhista",
+                    "relator": "Nome do Relator",
+                    "turma": "2ª Turma",
+                    "ementa": "<p>HORAS EXTRAS. O adicional é devido.</p>",
+                    "dataJulgamento": "08/07/2025",
+                    "dataJuntada": "09/07/2025",
+                }
+            ],
+        },
+    )
+
+    payload = search(
+        SearchParams(ementa="horas extras", tribunal="TRT-2", inicio="01/01/2025", fim="31/01/2025"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    query = parse_qs(urlparse(client.urls[0]).query)
+    assert query["tribunais"] == ["TRT2"]
+    assert payload["filtros"]["tribunal"] == "TRT2"
+    assert payload["decisoes"][0]["link"] == (
+        "https://pje.trt2.jus.br/consultaprocessual/detalhe-processo/1000404-15.2025.5.02.0022"
+    )
+    assert "TRT-2" in payload["aviso"]
+
+
+def test_a_missing_trt_region_is_refused():
+    with pytest.raises(SearchError, match="TRT24"):
+        search(SearchParams(ementa="dano moral", tribunal="TRT-25"), today=TODAY)
+
+
 def test_trt15_quotes_only_a_phrase_and_uses_the_acordao_text():
     client = FakeTrt(
         200,

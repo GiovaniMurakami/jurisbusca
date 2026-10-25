@@ -12,7 +12,7 @@ export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path
     <Documento titulo="Termos de uso" onHome={onHome} onAbrir={onAbrir}>
       <p>
         O JurisBusca pesquisa jurisprudência publicada de segundo grau. Sem tribunal na pergunta, a busca é o TJSP.
-        O mesmo serviço lê o e-SAJ do TJAC, do TJAL, do TJAM e do TJMS, a consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e o TRT-15 na consulta nacional da Justiça do Trabalho.
+        O mesmo serviço lê o e-SAJ do TJAC, do TJAL, do TJAM e do TJMS, a consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e os TRTs da 1ª à 24ª Região na consulta nacional da Justiça do Trabalho.
         As outras siglas estaduais entram no seletor e a resposta explica o limite da página.
       </p>
       <h2>O que a resposta é</h2>

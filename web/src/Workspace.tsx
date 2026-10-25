@@ -11,7 +11,16 @@ import { tocar } from "./sounds";
 import { useDitado } from "./speech";
 import { Esqueleto, EsqueletoFio, EsqueletoLista, EsqueletoPainel } from "./Skeleton";
 import { BotaoTema } from "./modo";
-import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTribunal } from "./tribunais";
+import {
+  definirTribunal,
+  nomeTribunal,
+  ramoTribunal,
+  tribunalSalvo,
+  TRIBUNAIS,
+  ultimoDoRamo,
+  type CodigoTribunal,
+  type Ramo,
+} from "./tribunais";
 
 const SEGURAR_EXCLUSAO = 900;
 
@@ -424,12 +433,7 @@ export function Workspace({
       window.clearTimeout(copiaTimer.current);
       if (copiou) {
         setCopiado(id);
-        setAvisoCopia("Link copiado.");
-        mostrarAvisoLista("Link copiado.", 5000);
-        copiaTimer.current = window.setTimeout(() => {
-          setCopiado("");
-          setAvisoCopia("");
-        }, 5000);
+        copiaTimer.current = window.setTimeout(() => setCopiado(""), 5000);
         return;
       }
       setAvisoCopia(`Não foi possível copiar. Selecione o link: ${url}`);
@@ -443,6 +447,15 @@ export function Workspace({
   async function sair() {
     await api("/logout", { method: "POST" }).catch(() => undefined);
     onLeave();
+  }
+
+  function escolherRamo(proximo: Ramo) {
+    if (ramoTribunal(tribunal) === proximo) {
+      return;
+    }
+    const codigo = ultimoDoRamo(proximo);
+    setTribunal(codigo);
+    definirTribunal(codigo);
   }
 
   listaArquivo.current = arquivadas;
@@ -476,17 +489,7 @@ export function Workspace({
             </button>
           </div>
           {avisoLista ? (
-            <p
-              className={
-                avisoLista === "Link copiado."
-                  ? "lista-status confirma"
-                  : avisoLista.startsWith("Não foi possível")
-                    ? "lista-status link"
-                    : "lista-status"
-              }
-              role="status"
-            >
-              {avisoLista === "Link copiado." ? <Icon nome="check" /> : null}
+            <p className={avisoLista.startsWith("Não foi possível") ? "lista-status link" : "lista-status"} role="status">
               {avisoLista}
             </p>
           ) : null}
@@ -693,44 +696,76 @@ export function Workspace({
           </h1>
           <div className="barra-acoes">
             <BotaoTema />
-            <label className="tribunal">
-              <span className="sr">Tribunal</span>
-              <select
-                aria-label="Tribunal"
-                value={tribunal}
-                disabled={enviando}
-                onChange={(event) => {
-                  const codigo = event.target.value as CodigoTribunal;
-                  const item = TRIBUNAIS.find((entrada) => entrada.codigo === codigo);
-                  if (!item?.pronto) {
-                    return;
-                  }
-                  setTribunal(codigo);
-                  definirTribunal(codigo);
-                }}
+            <div className="seletor-corte">
+              <div
+                className="pilulas"
+                role="tablist"
+                aria-label="Ramo da justiça"
+                data-selecao={ramoTribunal(tribunal)}
               >
-                <optgroup label="Disponíveis">
-                  {TRIBUNAIS.filter((item) => item.pronto).map((item) => (
-                    <option key={item.codigo} value={item.codigo}>
-                      {item.nome}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Em breve">
-                  {TRIBUNAIS.filter((item) => !item.pronto).map((item) => (
-                    <option key={item.codigo} value={item.codigo} disabled>
-                      {item.nome} · em breve
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </label>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={ramoTribunal(tribunal) === "tj"}
+                  disabled={enviando}
+                  onClick={() => escolherRamo("tj")}
+                >
+                  TJ
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={ramoTribunal(tribunal) === "trt"}
+                  disabled={enviando}
+                  onClick={() => escolherRamo("trt")}
+                >
+                  TRT
+                </button>
+              </div>
+              <label className="tribunal">
+                <span className="sr">Tribunal</span>
+                <select
+                  aria-label="Tribunal"
+                  value={tribunal}
+                  disabled={enviando}
+                  onChange={(event) => {
+                    const codigo = event.target.value as CodigoTribunal;
+                    const item = TRIBUNAIS.find((entrada) => entrada.codigo === codigo);
+                    if (!item?.pronto) {
+                      return;
+                    }
+                    setTribunal(codigo);
+                    definirTribunal(codigo);
+                  }}
+                >
+                  <optgroup label="Disponíveis">
+                    {TRIBUNAIS.filter((item) => item.pronto && ramoTribunal(item.codigo) === ramoTribunal(tribunal)).map(
+                      (item) => (
+                        <option key={item.codigo} value={item.codigo}>
+                          {item.nome}
+                        </option>
+                      ),
+                    )}
+                  </optgroup>
+                  {TRIBUNAIS.some((item) => !item.pronto && ramoTribunal(item.codigo) === ramoTribunal(tribunal)) ? (
+                    <optgroup label="Em breve">
+                      {TRIBUNAIS.filter((item) => !item.pronto && ramoTribunal(item.codigo) === ramoTribunal(tribunal)).map(
+                        (item) => (
+                          <option key={item.codigo} value={item.codigo} disabled>
+                            {item.nome} · em breve
+                          </option>
+                        ),
+                      )}
+                    </optgroup>
+                  ) : null}
+                </select>
+              </label>
+            </div>
           </div>
         </header>
         <div className="fio">
           {avisoCopia ? (
-            <p className={avisoCopia === "Link copiado." ? "copia-aviso" : "copia-aviso link"} role="status">
-              {avisoCopia === "Link copiado." ? <Icon nome="check" /> : null}
+            <p className="copia-aviso" role="status">
               {avisoCopia}
             </p>
           ) : null}

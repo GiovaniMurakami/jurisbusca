@@ -13,7 +13,7 @@ import urllib.request
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 
-from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRT15, codigo_tribunal, tribunais_aceitos
+from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRTS, codigo_tribunal, tribunais_aceitos
 from tjsp_cjsg.dominio.erros import SearchError
 from tjsp_cjsg.infra.busca.classes import resolve_classe
 from tjsp_cjsg.infra.busca.leitura import Pagina, parse_page
@@ -139,7 +139,7 @@ def search(
     except KeyError as exc:
         registrar("", "erro", "tribunal")
         raise SearchError(f"tribunal aceita {tribunais_aceitos()}.") from exc
-    if codigo == TRT15:
+    if codigo in TRTS:
         from tjsp_cjsg.infra.busca.trt import search_trt
 
         http_trt = client if client is not None and hasattr(client, "get_json") else None

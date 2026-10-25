@@ -675,7 +675,7 @@ def _sem_acento(texto: str) -> str:
 
 
 def _ajuste_da_corte(leitura: dict[str, str], tribunal: str) -> tuple[dict[str, str], list[str]]:
-    """No TJDFT um intervalo não entra. No TRT-15 e no TJES a data é a de juntada."""
+    """No TJDFT um intervalo não entra. No TRT e no TJES a data é a de juntada."""
     avisos: list[str] = []
     if tribunal in _SO_DIA and leitura.get("inicio") and leitura.get("inicio") != leitura.get("fim"):
         leitura = {**leitura, "inicio": "", "fim": ""}

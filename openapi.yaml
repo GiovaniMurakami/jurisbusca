@@ -9,7 +9,7 @@ info:
     `tjsp_sessao`. O MCP usa `POST /` com o mesmo cookie.
 
     A resposta cita o que o tribunal devolveu: o e-SAJ, a consulta pública do
-    TJBA, do TJDFT, do TJES, do TJPA e do TJSC, ou o TRT-15. Nas outras cortes
+    TJBA, do TJDFT, do TJES, do TJPA e do TJSC, ou um TRT da 1ª à 24ª Região. Nas outras cortes
     a resposta explica o limite da página pública. Não é parecer jurídico.
 servers:
   - url: https://main.d34vbamn1fgnay.amplifyapp.com/api

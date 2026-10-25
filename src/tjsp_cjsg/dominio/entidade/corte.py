@@ -1,6 +1,6 @@
 """Cortes aceitas na consulta.
 
-O e-SAJ e o TRT-15 têm cliente próprio. As outras cortes ficam em OUTRAS:
+O e-SAJ e os TRTs têm cliente próprio. As outras cortes ficam em OUTRAS:
 as que têm leitura devolvem decisão; as demais explicam o limite da página pública.
 """
 
@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-
-TRT15 = "TRT15"
 
 
 @dataclass(frozen=True)
@@ -54,6 +52,29 @@ ESAJ: dict[str, Esaj] = {
         "https://esaj.tjms.jus.br/cjsg",
     ),
 }
+
+
+@dataclass(frozen=True)
+class Trt:
+    codigo: str
+    numero: int
+    nome: str
+
+
+def _trt(numero: int) -> Trt:
+    return Trt(
+        f"TRT{numero}",
+        numero,
+        f"Tribunal Regional do Trabalho da {numero}ª Região",
+    )
+
+
+TRTS: dict[str, Trt] = {corte.codigo: corte for corte in (_trt(numero) for numero in range(1, 25))}
+TRT15 = "TRT15"
+
+
+def rotulo_trt(codigo: str) -> str:
+    return f"TRT-{TRTS[codigo].numero}"
 
 
 def _pendente(nome: str) -> str:
@@ -137,7 +158,7 @@ _ORDEM = (
     "TJSC",
     "TJSE",
     "TJTO",
-    TRT15,
+    *TRTS,
 )
 _CODIGOS = ", ".join(_ORDEM)
 
@@ -147,7 +168,7 @@ def codigo_tribunal(value: str) -> str:
     code = re.sub(r"[^A-Za-z0-9]", "", value or "").upper()
     if code in {"", "TJSP"}:
         return "TJSP"
-    if code in ESAJ or code == TRT15 or code in OUTRAS:
+    if code in ESAJ or code in TRTS or code in OUTRAS:
         return code
     raise KeyError(code)
 
@@ -157,8 +178,8 @@ def tribunais_aceitos() -> str:
 
 
 def nome_tribunal(codigo: str) -> str:
-    if codigo == TRT15:
-        return "Tribunal Regional do Trabalho da 15ª Região"
+    if codigo in TRTS:
+        return TRTS[codigo].nome
     if codigo in ESAJ:
         return ESAJ[codigo].nome
     return OUTRAS[codigo].nome

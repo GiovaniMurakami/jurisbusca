@@ -56,9 +56,10 @@ export function Landing({
             <p className="lead">
               Descreva o caso, dite ou anexe a petição. O agente busca os julgados de segundo grau,
               cita processo, classe, órgão, data e ementa com o link da decisão, e a mensagem seguinte
-              continua no mesmo fio. O seletor traz os tribunais de justiça e o TRT-15. A leitura
-              automática cobre o e-SAJ, a Bahia, o Distrito Federal, o Espírito Santo, o Pará,
-              Santa Catarina e o TRT-15. Nas outras cortes a resposta explica o limite da página pública.
+              continua no mesmo fio. O seletor separa os tribunais de justiça e os regionais do
+              trabalho. A leitura automática cobre o e-SAJ, a Bahia, o Distrito Federal, o Espírito
+              Santo, o Pará, Santa Catarina e os TRTs da 1ª à 24ª Região. Nas outras cortes a
+              resposta explica o limite da página pública.
             </p>
             <div className="chamadas">
               {carregandoConta ? (
@@ -146,7 +147,7 @@ export function Landing({
 
         <section className="faixa limite">
           <p>
-            Pesquisa dos julgados de segundo grau. O e-SAJ, a Bahia, o Distrito Federal, o Espírito Santo, o Pará, Santa Catarina e o TRT-15 têm leitura automática.
+            Pesquisa dos julgados de segundo grau. O e-SAJ, a Bahia, o Distrito Federal, o Espírito Santo, o Pará, Santa Catarina e os TRTs da 1ª à 24ª Região têm leitura automática.
             A leitura é da ementa, uma página por vez. O texto acompanha a fonte e não substitui o acórdão nem um parecer.
           </p>
           {carregandoConta ? (
