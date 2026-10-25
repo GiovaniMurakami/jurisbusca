@@ -110,7 +110,7 @@ A região é `us-east-1`. A conta AWS é `164704185653`. Pull request em `produc
 
 Os nomes físicos de produção não levam sufixo. Homologação usa o sufixo `homolog` na função, na tabela, no gateway e no harness, e não cria a avaliação online. A avaliação de produção é o avaliador `CitacaoFiel` e a configuração `TjspQualidade`, numa amostra de 10%. `scripts/recommend.py` pede uma sugestão e não aplica o texto.
 
-O site de produção é `https://production.d34vbamn1fgnay.amplifyapp.com`. Homologação fica em `https://homolog.d34vbamn1fgnay.amplifyapp.com` e define `VITE_API_BASE=/homolog-api`. A regra `/api/<*>` encaminha para a função de chat de produção e `/homolog-api/<*>` para a de homologação. As duas tiram o prefixo.
+O site de produção é `https://www.jurisbusca.com.br` e acompanha a branch `production`. A página em `jurisbusca.com.br` e em `www` chama `https://api.jurisbusca.com.br`. Homologação fica em `https://homolog.jurisbusca.com.br`, na branch `homolog`, e chama `https://homologapi.jurisbusca.com.br`. No endereço antigo do Amplify a página continua em `/api` e `/homolog-api`. A regra `/api/<*>` encaminha para a função de chat de produção e `/homolog-api/<*>` para a de homologação. As duas tiram o prefixo.
 
 O deploy pelo Actions repete o `cdk deploy`. Não muda modelo, teto de tokens nem prompt. No commit que criou os workflows, a URL da função de chat passou a aceitar só as origens do site e do localhost, com credencial, e o pacote da função passou a levar o pacote `tjsp_cjsg` inteiro. Sem `--context contact`, o User-Agent da busca fica `consulta-pontual`.
 
