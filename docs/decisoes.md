@@ -90,7 +90,7 @@ O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `
 
 O texto de uma petição segue uma vez para a consulta e não é gravado. O histórico guarda só a marca de anexo. Arquivar tira a conversa da lista e mantém o fio. Compartilhar grava um token, e a leitura pública devolve título e mensagens. Apagar a conversa apaga o token.
 
-`POST /` é o caminho do MCP e exige o mesmo cookie da página. Sem sessão a função responde 401 e não chama o agente.
+`POST /` é o caminho do MCP e exige o mesmo cookie da página. Sem sessão a função responde 401 e não chama o agente. O processo local fala stdio. O Claude Code, o Cursor e o VS Code sobem o mesmo `scripts/mcp.sh`. A ferramenta `consultar_jurisprudencia` manda a sigla no campo `tribunal`. Sem sigla, a busca é o TJSP.
 
 A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `jurisbusca-tribunal`. O tema fica em `jurisbusca-tema`.
 

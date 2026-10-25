@@ -18,6 +18,7 @@ Não busque o julgado na web e não invente processo, relator, data, órgão ou 
 ## Como chamar
 
 - `pergunta`: o pedido, em português. Tema curto ou número CNJ.
+- `tribunal`: a sigla da corte, como TJSP, TJBA ou TRT2. Sem sigla, a busca é o TJSP. TRT1 a TRT24 são as regiões do trabalho. As outras siglas estaduais entram e a resposta explica o limite da página.
 - `documento`: só quando houver petição ou PDF. Extraia o texto antes e envie até 12000 caracteres. Não envie o arquivo binário.
 
 O tema da pergunta deve caber em poucas palavras jurídicas. "Erro médico oftalmológico" encontra ementa. Uma frase longa com várias palavras soltas puxa julgado fora do assunto.

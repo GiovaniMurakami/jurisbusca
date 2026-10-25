@@ -17,7 +17,7 @@ A consulta segue a mesma separação do campeonato: domínio, casos de uso, infr
 - A avaliação online fica na stack: avaliador `CitacaoFiel` e configuração `TjspQualidade`, amostra de 10%. `scripts/recommend.py` pede a otimização e não aplica o texto.
 - `scripts/criar_plano_stripe.py` cria o preço na conta.
 - `web/` é o site. A página pública fica em `/`. A aplicação fica em `/entrar` e `/app`. Os termos ficam em `/termos` e a privacidade em `/privacidade`. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
-- `src/tjsp_cjsg/mcp_server.py` é o servidor MCP local. A skill está em `.claude/skills/tjsp-jurisprudencia/`.
+- `src/tjsp_cjsg/mcp_server.py` é o servidor MCP local, em stdio. O Claude Code, o Cursor e o VS Code sobem o mesmo `scripts/mcp.sh`. A ferramenta é `consultar_jurisprudencia` e aceita a sigla no campo `tribunal`. A skill está em `.claude/skills/tjsp-jurisprudencia/`.
 - `openapi.yaml` descreve a API HTTP. `docs/arquitetura.md` descreve o caminho de uma consulta.
 
 ## Regras que o código já cumpre

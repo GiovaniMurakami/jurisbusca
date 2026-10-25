@@ -35,16 +35,15 @@ VITE_API_URL=https://url-da-funcao.lambda-url.us-east-1.on.aws/ npm run dev
 
 O Amplify publica essa pasta. O endereço da função entra na variável `VITE_API_URL` antes do build.
 
-## Claude Code
+## Claude Code e outras IAs
 
-O Claude Code não chama a API direto. O projeto sobe um servidor MCP em stdio, e a skill diz quando usar a ferramenta `consultar_jurisprudencia`. O servidor reenvia `pergunta` e, se houver, o texto de uma petição para a função `Chat`. A função exige o cookie `tjsp_sessao`. Exporte `TJSP_SESSAO` com o token, ou `TJSP_EMAIL` e `TJSP_PASSWORD` para o servidor entrar uma vez.
+O cliente não chama a API direto. O projeto sobe um servidor MCP em stdio, o mesmo para o Claude Code, o Cursor, o VS Code e qualquer cliente que fale MCP por processo. A ferramenta é `consultar_jurisprudencia`. Ela reenvia `pergunta`, a sigla em `tribunal` e, se houver, o texto de uma petição para a função `Chat`. Sem sigla, a busca é o TJSP. A função exige o cookie `tjsp_sessao`. Exporte `TJSP_SESSAO` com o token, ou `TJSP_EMAIL` e `TJSP_PASSWORD` para o servidor entrar uma vez. Um arquivo `.env.mcp` na raiz, fora do repositório, também serve: o `scripts/mcp.sh` carrega essas variáveis antes de subir o processo.
 
 ```bash
-chmod +x scripts/mcp.sh
 claude mcp add tjsp-jurisprudencia -- sh scripts/mcp.sh
 ```
 
-Na pasta do repositório, o `.mcp.json` já registra esse comando. A skill fica em `.claude/skills/tjsp-jurisprudencia/`.
+Na pasta do repositório, o `.mcp.json` registra o comando para o Claude Code, o `.cursor/mcp.json` para o Cursor e o `.vscode/mcp.json` para o VS Code. Outro cliente usa o mesmo comando, `sh scripts/mcp.sh`, com o diretório de trabalho na raiz. A skill fica em `.claude/skills/tjsp-jurisprudencia/`.
 
 ## Deploy
 

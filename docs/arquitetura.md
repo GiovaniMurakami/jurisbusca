@@ -13,7 +13,7 @@ navegador  /api  ou  api.jurisbusca.com.br
                     →  o site da ferramenta chamada
 ```
 
-O MCP do Claude Code entra no mesmo agente por `POST /`, com o cookie da conta. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
+O MCP entra no mesmo agente por `POST /`, com o cookie da conta. O processo local fala stdio: Claude Code, Cursor e VS Code sobem `scripts/mcp.sh` e chamam `consultar_jurisprudencia`, com a sigla no campo `tribunal`. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
 
 ## O que fica gravado
 
