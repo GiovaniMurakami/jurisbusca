@@ -61,7 +61,7 @@ npx aws-cdk diff
 npx aws-cdk deploy --context contact=seu-contato
 ```
 
-O GitHub Actions repete esse deploy. Um pull request para `main` ou `homolog` roda `pytest` e o TypeScript da página. O push em `homolog` publica `TjspJurisprudenciaHomolog`. O push em `main` publica `TjspJurisprudencia`. O Amplify publica o site no mesmo push. Os Environments `homolog` e `production` guardam `AWS_ROLE_TO_ASSUME`, `STRIPE_SECRET_KEY` e `STRIPE_PRICE_TESTE`. O papel de cada ambiente só é assumido pelo GitHub via OIDC e, em seguida, assume os papéis do CDK já existentes na conta.
+O GitHub Actions repete esse deploy. Um pull request para `production` ou `homolog` roda `pytest` e o TypeScript da página. O push em `homolog` publica `TjspJurisprudenciaHomolog`. O push em `production` publica `TjspJurisprudencia`. O Amplify publica o site no mesmo push. Os Environments `homolog` e `production` guardam `AWS_ROLE_TO_ASSUME`, `STRIPE_SECRET_KEY` e `STRIPE_PRICE_TESTE`. O papel de cada ambiente só é assumido pelo GitHub via OIDC e, em seguida, assume os papéis do CDK já existentes na conta.
 
 A função de busca tem concorrência reservada em 2, para não disparar várias consultas ao mesmo tempo contra o tribunal.
 
