@@ -352,7 +352,16 @@ def test_signature_rejects_a_stale_stamp():
 
 
 def _conta() -> str:
+    from tjsp_cjsg.infra.ses.correio import memoria
+
     signup("ana@example.com", "senha-forte", aceite=True)
+    handler(
+        {
+            "requestContext": {"http": {"method": "POST", "path": "/confirmar"}},
+            "body": json.dumps({"token": memoria().ultimo_token()}),
+        },
+        None,
+    )
     return _token_of("ana@example.com")
 
 

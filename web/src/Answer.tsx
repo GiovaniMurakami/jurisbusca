@@ -1,5 +1,5 @@
 import { Fragment, ReactNode } from "react";
-import { acoesDaResposta, ehCampo, ehFechamento, fraseDoPasso, partirDestaque, partirResposta, podeVerMais, prepararResposta, termosDaConsulta, urlDeCampo } from "./formatAnswer";
+import { acoesDaResposta, ehCampo, ehFechamento, fraseDoPasso, paginaDaConsulta, partirDestaque, partirResposta, podeVerMais, prepararResposta, termosDaConsulta, urlDeCampo, type RecortePedido } from "./formatAnswer";
 import { Icon } from "./icons";
 
 const INLINE =
@@ -27,7 +27,7 @@ export function Answer({
   onRecorte,
 }: {
   text: string;
-  onRecorte?: (texto: string) => void;
+  onRecorte?: (texto: string, recorte?: RecortePedido) => void;
 }) {
   const preparado = comQuebras(semEmentaRepetida(prepararResposta(text)));
   const partes = partirResposta(preparado);
@@ -57,17 +57,27 @@ export function Answer({
       {acoes.length ? (
         <p className="mais">
           {acoes.map((acao) => (
-            <button type="button" key={acao.frase} onClick={() => onRecorte?.(acao.frase)}>
+            <button type="button" key={acao.frase} onClick={() => onRecorte?.(acao.frase, acao.recorte)}>
               {acao.rotulo}
             </button>
           ))}
         </p>
       ) : null}
-      {onRecorte && podeVerMais(preparado) ? (
+      {onRecorte && (partes.decisoes.length || podeVerMais(preparado)) ? (
         <p className="mais">
-          <button type="button" onClick={() => onRecorte("próxima página")}>
-            Ver mais
-          </button>
+          {partes.decisoes.length ? (
+            <button type="button" onClick={() => onRecorte("Repetir a consulta", { repetir: true })}>
+              Repetir consulta
+            </button>
+          ) : null}
+          {podeVerMais(preparado) ? (
+            <button
+              type="button"
+              onClick={() => onRecorte("próxima página", { pagina: paginaDaConsulta(preparado) + 1 })}
+            >
+              Ver mais
+            </button>
+          ) : null}
         </p>
       ) : null}
     </article>
@@ -81,7 +91,7 @@ function Trecho({
 }: {
   text: string;
   termos: string[];
-  onRecorte?: (texto: string) => void;
+  onRecorte?: (texto: string, recorte?: RecortePedido) => void;
 }) {
   const blocks: ReactNode[] = [];
   let paragraph: string[] = [];

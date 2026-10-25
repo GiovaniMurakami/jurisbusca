@@ -67,7 +67,7 @@ class EstadoClient:
             merged.update(headers)
         request = urllib.request.Request(url, data=body, headers=merged, method=method)
         try:
-            with self._opener.open(request, timeout=20) as response:
+            with self._opener.open(request, timeout=12) as response:
                 return response.status, response.read()
         except urllib.error.HTTPError as exc:
             return exc.code, exc.read()
@@ -87,7 +87,8 @@ def search_estado(
     corte = OUTRAS[codigo]
     if corte.mensagem:
         raise SearchError(corte.mensagem)
-    sleeper(1)
+    if params.pagina > 1:
+        sleeper(1)
     http = client or EstadoClient()
     return _LEITORES[corte.sistema](params, http)
 
@@ -156,12 +157,18 @@ def _ba(params: SearchParams, http: EstadoClient) -> dict:
 
 
 def _df(params: SearchParams, http: EstadoClient) -> dict:
-    if params.inicio:
-        raise SearchError("No TJDFT esta leitura não envia o período. Repita a busca sem inicio e fim.")
+    if params.inicio and params.inicio != params.fim:
+        raise SearchError(
+            "No TJDFT esta leitura não envia um intervalo. "
+            "Repita a busca num único dia, ou sem inicio e fim."
+        )
     texto, consulta = _texto(params)
+    acessorios = []
+    if params.inicio:
+        acessorios.append({"campo": "dataJulgamento", "valor": _iso(params.inicio)})
     body = {
         "query": texto,
-        "termosAcessorios": [],
+        "termosAcessorios": acessorios,
         "pagina": params.pagina,
         "tamanho": _PAGE,
         "sinonimos": False,
@@ -203,19 +210,21 @@ def _df(params: SearchParams, http: EstadoClient) -> dict:
             )
         )
     resposta = _pagina(params, decisoes, _inteiro(total), _PAGE, f"{_DF}/", "TJDFT", consulta)
+    if params.inicio:
+        _anexar(resposta, "No TJDFT o dia filtra a data do julgamento.")
     if params.tipo == "D":
         _anexar(resposta, "No TJDFT esta leitura devolve o conjunto da pesquisa pública.")
     return resposta
 
 
 def _es(params: SearchParams, http: EstadoClient) -> dict:
-    if params.inicio:
-        raise SearchError("No TJES esta leitura não envia o período. Repita a busca sem inicio e fim.")
     texto, consulta = _texto(params)
     nucleo = "pje2g_mono" if params.tipo == "D" else "pje2g"
-    query = urllib.parse.urlencode(
-        {"core": nucleo, "q": texto, "page": params.pagina, "per_page": _PAGE}
-    )
+    campos = {"core": nucleo, "q": texto, "page": params.pagina, "per_page": _PAGE}
+    if params.inicio:
+        campos["dataIni"] = _iso(params.inicio)
+        campos["dataFim"] = _iso(params.fim)
+    query = urllib.parse.urlencode(campos)
     data = _json(http, "GET", f"{_ES}/api/search?{query}", None, None, "TJES")
     decisoes = []
     for item in data.get("docs") or []:
@@ -238,8 +247,6 @@ def _es(params: SearchParams, http: EstadoClient) -> dict:
 
 
 def _pa(params: SearchParams, http: EstadoClient) -> dict:
-    if params.inicio:
-        raise SearchError("No TJPA esta leitura não envia o período. Repita a busca sem inicio e fim.")
     texto, consulta = _texto(params)
     escopo = "inteiroTeor" if params.livre and not params.ementa and not params.processo else "ementa"
     body = {
@@ -249,6 +256,9 @@ def _pa(params: SearchParams, http: EstadoClient) -> dict:
         "page": params.pagina - 1,
         "size": _PAGE,
     }
+    if params.inicio:
+        body["dataJulgamentoInicio"] = _iso(params.inicio)
+        body["dataJulgamentoFim"] = _iso(params.fim)
     data = _json(
         http,
         "POST",
@@ -279,7 +289,7 @@ def _pa(params: SearchParams, http: EstadoClient) -> dict:
                 link=f"{_PA}/documento/{identificador}" if identificador else f"{_PA}/",
             )
         )
-    return _pagina(
+    resposta = _pagina(
         params,
         decisoes,
         _inteiro(bloco.get("totalElements")),
@@ -288,6 +298,9 @@ def _pa(params: SearchParams, http: EstadoClient) -> dict:
         "TJPA",
         consulta,
     )
+    if params.inicio:
+        _anexar(resposta, "No TJPA o período filtra a data do julgamento.")
+    return resposta
 
 
 def _sc(params: SearchParams, http: EstadoClient) -> dict:
@@ -471,8 +484,12 @@ def _data_iso(valor: str) -> str:
 
 
 def _iso_z(br: str) -> str:
+    return f"{_iso(br)}T03:00:00.000Z"
+
+
+def _iso(br: str) -> str:
     dia, mes, ano = br.split("/")
-    return f"{ano}-{mes}-{dia}T03:00:00.000Z"
+    return f"{ano}-{mes}-{dia}"
 
 
 def _inteiro(valor) -> int | None:

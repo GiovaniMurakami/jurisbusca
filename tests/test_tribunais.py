@@ -1,6 +1,7 @@
 from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+import json
 
 import pytest
 
@@ -328,13 +329,40 @@ def test_tjes_filters_the_second_degree_core():
     assert payload["decisoes"][0]["link"] == "https://sistemas.tjes.jus.br/consulta-jurisprudencia/"
 
 
-def test_tjpa_rejects_a_period_and_links_the_document():
-    with pytest.raises(SearchError, match="TJPA"):
+def test_tjes_sends_the_filing_period():
+    client = FakeEstado(200, b'{"total":0,"docs":[]}')
+
+    search(
+        SearchParams(ementa="dano moral", tribunal="TJES", inicio="01/01/2024", fim="31/12/2024"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert "dataIni=2024-01-01" in client.calls[0][1]
+    assert "dataFim=2024-12-31" in client.calls[0][1]
+
+
+def test_tjdft_sends_one_day_and_refuses_a_span():
+    with pytest.raises(SearchError, match="intervalo"):
         search(
-            SearchParams(ementa="dano moral", tribunal="TJPA", inicio="01/01/2025", fim="31/01/2025"),
+            SearchParams(ementa="dano moral", tribunal="TJDFT", inicio="01/01/2024", fim="31/12/2024"),
             today=TODAY,
         )
 
+    client = FakeEstado(200, b'{"hits":{"value":0},"registros":[]}')
+    search(
+        SearchParams(ementa="dano moral", tribunal="TJDFT", inicio="14/10/2026", fim="14/10/2026"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    pedido = json.loads(client.calls[0][2])
+    assert pedido["termosAcessorios"] == [{"campo": "dataJulgamento", "valor": "2026-10-14"}]
+
+
+def test_tjpa_sends_the_judgment_period_and_links_the_document():
     client = FakeEstado(
         200,
         b"""{"data":{"totalElements":1,"content":[{
@@ -349,12 +377,16 @@ def test_tjpa_rejects_a_period_and_links_the_document():
         }]}}""",
     )
     payload = search(
-        SearchParams(ementa="dano moral", tribunal="tjpa"),
+        SearchParams(ementa="dano moral", tribunal="tjpa", inicio="01/01/2025", fim="31/01/2025"),
         client=client,
         today=TODAY,
         sleeper=lambda _seconds: None,
     )
 
+    pedido = json.loads(client.calls[0][2])
+    assert pedido["dataJulgamentoInicio"] == "2025-01-01"
+    assert pedido["dataJulgamentoFim"] == "2025-01-31"
+    assert "julgamento" in payload["aviso"]
     assert payload["decisoes"][0]["link"] == "https://jurisprudencia.tjpa.jus.br/documento/36027620"
     assert payload["decisoes"][0]["orgao_julgador"] == "3a Turma de Direito Publico"
     assert payload["filtros"]["tribunal"] == "TJPA"
@@ -390,9 +422,32 @@ def test_tjsc_reads_the_public_process_link():
     assert payload["resultados_por_pagina"] == 10
 
 
-def test_captcha_court_stops_before_the_request():
+def test_captcha_court_stops_before_the_request(capsys):
     with pytest.raises(SearchError, match="verificação"):
         search(SearchParams(ementa="dano moral", tribunal="TJAP"), today=TODAY)
+
+    saida = capsys.readouterr().out
+    assert '"tribunal": "TJAP"' in saida
+    assert '"tipo": "verificacao"' in saida
+
+
+def test_the_first_state_page_does_not_wait():
+    pausas: list[int] = []
+    client = FakeEstado(200, b'{"data":{"filter":{"itemCount":0,"decisoes":[]}}}')
+    search(
+        SearchParams(ementa="dano moral", tribunal="TJBA"),
+        client=client,
+        today=TODAY,
+        sleeper=pausas.append,
+    )
+    assert pausas == []
+    search(
+        SearchParams(ementa="dano moral", tribunal="TJBA", pagina=2),
+        client=client,
+        today=TODAY,
+        sleeper=pausas.append,
+    )
+    assert pausas == [1]
 
 
 def test_a_court_without_a_reader_explains_the_limit():

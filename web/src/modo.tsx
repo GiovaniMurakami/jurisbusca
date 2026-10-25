@@ -1,15 +1,22 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 
-const CHAVE = "assessor-tema";
-const EVENTO = "assessor-tema";
+const CHAVE = "jurisbusca-tema";
+const ANTERIOR = "assessor-tema";
+const EVENTO = "jurisbusca-tema";
 
 export type Tema = "claro" | "escuro";
 
 export function temaGuardado(): Tema | null {
   try {
-    const valor = localStorage.getItem(CHAVE);
-    return valor === "claro" || valor === "escuro" ? valor : null;
+    const valor = localStorage.getItem(CHAVE) ?? localStorage.getItem(ANTERIOR);
+    if (valor === "claro" || valor === "escuro") {
+      if (localStorage.getItem(CHAVE) !== valor) {
+        localStorage.setItem(CHAVE, valor);
+      }
+      return valor;
+    }
+    return null;
   } catch {
     return null;
   }

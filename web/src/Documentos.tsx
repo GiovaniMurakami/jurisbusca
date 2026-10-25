@@ -11,7 +11,7 @@ export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path
   return (
     <Documento titulo="Termos de uso" onHome={onHome} onAbrir={onAbrir}>
       <p>
-        O Assessor pesquisa jurisprudência publicada de segundo grau. Sem tribunal na pergunta, a busca é o TJSP.
+        O JurisBusca pesquisa jurisprudência publicada de segundo grau. Sem tribunal na pergunta, a busca é o TJSP.
         O mesmo serviço lê o e-SAJ do TJAC, do TJAL, do TJAM e do TJMS, a consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e o TRT-15 na consulta nacional da Justiça do Trabalho.
         As outras siglas estaduais entram no seletor e a resposta explica o limite da página.
       </p>
@@ -53,7 +53,7 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
   return (
     <Documento titulo="Política de privacidade" onHome={onHome} onAbrir={onAbrir}>
       <p>
-        Esta política descreve o que o Assessor trata para prestar a pesquisa. A versão vigente é {VERSAO_TERMOS}.
+        Esta política descreve o que o JurisBusca trata para prestar a pesquisa. A versão vigente é {VERSAO_TERMOS}.
         O contato do responsável, também para os direitos da LGPD, é {CONTATO}.
       </p>
       <h2>Dados da conta</h2>

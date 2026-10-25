@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LOOKUP = "assessor_teste"
+LOOKUP = "jurisbusca_teste"
 
 
 def main() -> None:
@@ -34,8 +34,8 @@ def main() -> None:
         print(data[0]["id"])
         return
     product = _stripe(key, "POST", "/products", {
-        "name": "Assessor — Teste",
-        "description": "Mensagens ilimitadas para experimentar o Assessor.",
+        "name": "JurisBusca — Teste",
+        "description": "Mensagens ilimitadas para experimentar o JurisBusca.",
         "metadata[plano]": "teste",
     })
     price = _stripe(key, "POST", "/prices", {

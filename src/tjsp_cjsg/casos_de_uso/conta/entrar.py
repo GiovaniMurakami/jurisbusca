@@ -20,6 +20,8 @@ class Entrar:
         profile = self.repositorio.get(f"USER#{address}", "PROFILE")
         if profile is None or not senha_confere(senha, profile):
             raise AuthError("E-mail ou senha incorretos.", 401)
+        if profile.get("emailVerificado") is False:
+            raise AuthError("Confirme o e-mail antes de entrar.", 403)
         return abrir_sessao(self.repositorio, address)
 
 

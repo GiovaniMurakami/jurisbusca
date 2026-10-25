@@ -3,6 +3,7 @@ import { api } from "./api";
 import { abrirCheckout, Plano } from "./billing";
 import { Compartilhada } from "./Compartilhada";
 import { Aceite, Privacidade, Termos } from "./Documentos";
+import { Confirmar, Redefinir } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
 import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
@@ -106,6 +107,12 @@ export function App() {
 
   if (compartilhada) {
     return <Compartilhada token={compartilhada} onHome={() => go("/")} />;
+  }
+  if (path === "/confirmar") {
+    return <Confirmar onEnter={entrar} onHome={() => go("/")} />;
+  }
+  if (path === "/redefinir") {
+    return <Redefinir onEnter={entrar} onHome={() => go("/")} />;
   }
   if (path === "/termos") {
     return <Termos onHome={() => go("/")} onAbrir={go} />;

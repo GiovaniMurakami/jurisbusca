@@ -351,7 +351,15 @@ const ACENTO: Record<string, string> = {
   n: "nñ",
 };
 
-export type AcaoDaResposta = { rotulo: string; frase: string };
+export type RecortePedido = {
+  confirmar?: boolean;
+  sem_periodo?: boolean;
+  qualquer_classe?: boolean;
+  repetir?: boolean;
+  pagina?: number;
+};
+
+export type AcaoDaResposta = { rotulo: string; frase: string; recorte?: RecortePedido };
 
 export type TrechoDestacado = { texto: string; destaque: boolean };
 
@@ -395,7 +403,7 @@ export function partirDestaque(texto: string, termos: string[]): TrechoDestacado
 
 export function acoesDaResposta(texto: string): AcaoDaResposta[] {
   if (/pode pesquisar assim/i.test(texto)) {
-    return [{ rotulo: "Pesquisar assim", frase: "pesquisar" }];
+    return [{ rotulo: "Pesquisar assim", frase: "pesquisar", recorte: { confirmar: true } }];
   }
   const semJulgado = /não encontrou julgados/i.test(texto);
   const classeFora = /decisões eram dessa classe/i.test(texto);
@@ -404,9 +412,9 @@ export function acoesDaResposta(texto: string): AcaoDaResposta[] {
   }
   const acoes: AcaoDaResposta[] = [];
   if (semJulgado) {
-    acoes.push({ rotulo: "Sem período", frase: "sem período" });
+    acoes.push({ rotulo: "Sem período", frase: "sem período", recorte: { sem_periodo: true } });
   }
-  acoes.push({ rotulo: "Qualquer classe", frase: "qualquer classe" });
+  acoes.push({ rotulo: "Qualquer classe", frase: "qualquer classe", recorte: { qualquer_classe: true } });
   return acoes;
 }
 
@@ -451,13 +459,16 @@ export function fraseDoPasso(item: string): string | null {
   return null;
 }
 
+export function paginaDaConsulta(texto: string): number {
+  const pagina = texto.match(/página\s+([123])\b/i);
+  return pagina ? Number(pagina[1]) : 1;
+}
+
 export function podeVerMais(texto: string): boolean {
   if (!/amostra|busca é ampla/i.test(texto)) {
     return false;
   }
-  const pagina = texto.match(/página\s+([123])\b/i);
-  const numero = pagina ? Number(pagina[1]) : 1;
-  return numero < 3;
+  return paginaDaConsulta(texto) < 3;
 }
 
 export function partirResposta(texto: string): { antes: string; decisoes: string[]; depois: string } {

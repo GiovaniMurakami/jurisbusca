@@ -25,7 +25,7 @@ pytest
 
 ## Página
 
-O front em `web/` abre na página do Assessor. A aplicação, com cookie `HttpOnly`, histórico e conversa que continua, fica em `/entrar`. Em desenvolvimento o Vite encaminha `/api` para a função `Chat`. No Amplify, a regra `/api/*` faz o mesmo, para o cookie ficar no domínio da página.
+O front em `web/` abre na página do JurisBusca. A aplicação, com cookie `HttpOnly`, histórico e conversa que continua, fica em `/entrar`. Em desenvolvimento o Vite encaminha `/api` para a função `Chat`. No Amplify, a regra `/api/*` faz o mesmo, para o cookie ficar no domínio da página.
 
 ```bash
 cd web

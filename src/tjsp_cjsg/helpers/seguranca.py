@@ -22,6 +22,9 @@ def _tabela(store: Store | None) -> Store:
 
 ORIGENS = frozenset(
     {
+        "https://jurisbusca.com.br",
+        "https://www.jurisbusca.com.br",
+        "https://homolog.jurisbusca.com.br",
         "https://main.d34vbamn1fgnay.amplifyapp.com",
         "https://homolog.d34vbamn1fgnay.amplifyapp.com",
         "http://127.0.0.1:5173",
@@ -51,7 +54,7 @@ _CABECALHOS = {
         "script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests"
     ),
     "cross-origin-opener-policy": "same-origin",
-    "cross-origin-resource-policy": "same-origin",
+    "cross-origin-resource-policy": "cross-origin",
     "origin-agent-cluster": "?1",
     "referrer-policy": "no-referrer",
     "strict-transport-security": "max-age=31536000; includeSubDomains",
@@ -92,7 +95,7 @@ def sanitizar(valor: object) -> object:
 
 
 def regra(method: str, path: str) -> tuple[str, str] | None:
-    if method == "POST" and path in {"/signup", "/login"}:
+    if method == "POST" and path in {"/signup", "/login", "/confirmar", "/email/reenviar", "/senha/esqueci", "/senha/redefinir"}:
         return "auth", MSG_TENTATIVAS
     if method == "POST" and path == "/logout":
         return "conta", MSG_TENTATIVAS

@@ -25,16 +25,32 @@ export type Mensagem = {
 
 export type ConversaAberta = Conversa & { mensagens: Mensagem[] };
 
+export function baseDaApi(): string {
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host === "homolog.jurisbusca.com.br") {
+      return "https://homologapi.jurisbusca.com.br";
+    }
+    if (host === "jurisbusca.com.br" || host === "www.jurisbusca.com.br") {
+      return "https://api.jurisbusca.com.br";
+    }
+  }
+  const configurada = import.meta.env.VITE_API_BASE;
+  if (configurada) {
+    return configurada.replace(/\/$/, "");
+  }
+  return "/api";
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
-  const base = import.meta.env.VITE_API_BASE || "/api";
-  const response = await fetch(`${base}${path}`, {
+  const response = await fetch(`${baseDaApi()}${path}`, {
     ...init,
     headers,
-    credentials: "same-origin",
+    credentials: "include",
   });
   if (response.status === 204) {
     return {} as T;

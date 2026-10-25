@@ -14,7 +14,10 @@ import sys
 from pathlib import Path
 
 import jsii
-from aws_cdk import BundlingOptions, CfnOutput, CfnResource, Duration, ILocalBundling, RemovalPolicy, Stack
+from aws_cdk import BundlingOptions, CfnOutput, CfnResource, Duration, Fn, ILocalBundling, RemovalPolicy, Stack
+from aws_cdk import aws_certificatemanager as acm
+from aws_cdk import aws_cloudfront as cloudfront
+from aws_cdk import aws_cloudfront_origins as origins
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
@@ -336,6 +339,9 @@ class TjspJurisprudenciaStack(Stack):
                 "HARNESS_ARN": harness_arn,
                 "TABLE_NAME": table.table_name,
                 "COOKIE_SECURE": "true",
+                "CADASTRO_ABERTO": "false" if produzir else "true",
+                "SITE_URL": "https://www.jurisbusca.com.br" if produzir else "https://homolog.jurisbusca.com.br",
+                "SES_FROM": "JurisBusca <noreply@jurisbusca.com.br>",
                 **_stripe_env(stage),
             },
             description="Recebe a conversa da página e chama o harness.",
@@ -351,6 +357,13 @@ class TjspJurisprudenciaStack(Stack):
             )
         )
         table.grant_read_write_data(chat_fn)
+        chat_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                sid="EnviarEmail",
+                actions=["ses:SendEmail"],
+                resources=[f"arn:aws:ses:{self.region}:{self.account}:identity/jurisbusca.com.br"],
+            )
+        )
         chat_url = chat_fn.add_function_url(
             auth_type=lambda_.FunctionUrlAuthType.NONE,
             cors=lambda_.FunctionUrlCorsOptions(
@@ -369,6 +382,36 @@ class TjspJurisprudenciaStack(Stack):
         CfnOutput(self, "GatewayUrl", value=gateway.get_att("GatewayUrl").to_string())
         CfnOutput(self, "SearchFunctionName", value=search_fn.function_name)
         CfnOutput(self, "ChatUrl", value=chat_url.url)
+        if str(self.node.try_get_context("publicarApi") or "") == "true":
+            self._publicar_api(chat_url, produzir)
+
+    def _publicar_api(self, chat_url, produzir: bool) -> None:
+        dominio = "api.jurisbusca.com.br" if produzir else "homologapi.jurisbusca.com.br"
+        arn = (
+            "arn:aws:acm:us-east-1:164704185653:certificate/dbc38b57-a242-40e2-b122-22a239df0732"
+            if produzir
+            else "arn:aws:acm:us-east-1:164704185653:certificate/055ee76c-927a-4212-b346-e63bcefb1ead"
+        )
+        distribuicao = cloudfront.Distribution(
+            self,
+            "Api",
+            default_behavior=cloudfront.BehaviorOptions(
+                origin=origins.HttpOrigin(
+                    Fn.select(2, Fn.split("/", chat_url.url)),
+                    protocol=cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
+                    read_timeout=Duration.seconds(120),
+                ),
+                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                allowed_methods=cloudfront.AllowedMethods.ALLOW_ALL,
+                cache_policy=cloudfront.CachePolicy.CACHING_DISABLED,
+                origin_request_policy=cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+                compress=False,
+            ),
+            certificate=acm.Certificate.from_certificate_arn(self, "ApiCert", arn),
+            domain_names=[dominio],
+            minimum_protocol_version=cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
+        )
+        CfnOutput(self, "ApiDomain", value=distribuicao.distribution_domain_name)
 
     def _add_evaluation(self, harness: CfnResource, model_id: str, foundation_id: str) -> None:
         sampling = self.node.try_get_context("samplingPercentage")

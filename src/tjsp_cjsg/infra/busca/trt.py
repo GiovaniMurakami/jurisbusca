@@ -48,7 +48,7 @@ class TrtClient:
     def get_json(self, url: str) -> tuple[int, object]:
         request = urllib.request.Request(url, headers=self._headers(), method="GET")
         try:
-            with self._opener.open(request, timeout=20) as response:
+            with self._opener.open(request, timeout=12) as response:
                 return response.status, _decode(response.read())
         except urllib.error.HTTPError as exc:
             return exc.code, _decode(exc.read())

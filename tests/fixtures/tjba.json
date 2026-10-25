@@ -1,0 +1,18 @@
+{
+  "data": {
+    "filter": {
+      "itemCount": 1,
+      "decisoes": [
+        {
+          "dataPublicacao": "2025-01-31T03:00:00Z",
+          "relator": {"nome": "Relatora"},
+          "orgaoJulgador": {"nome": "Quinta Camara Civel"},
+          "classe": {"descricao": "Apelacao"},
+          "ementa": "Dano moral. A indenizacao foi mantida.",
+          "hash": "79fba3af-58db-39d1-b184-64125b513988",
+          "numeroProcesso": "0500500-14.2018.8.05.0244"
+        }
+      ]
+    }
+  }
+}

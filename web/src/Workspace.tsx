@@ -5,6 +5,7 @@ import { abrirCheckout, alterarRenovacao, type Assinatura } from "./billing";
 import { PainelApagar } from "./Documentos";
 import { Retrato, Wordmark } from "./brand";
 import { extractFile } from "./extract";
+import { type RecortePedido } from "./formatAnswer";
 import { Icon } from "./icons";
 import { tocar } from "./sounds";
 import { useDitado } from "./speech";
@@ -228,11 +229,11 @@ export function Workspace({
     }
   }
 
-  function pedirRecorte(texto: string) {
+  function pedirRecorte(texto: string, pedido?: RecortePedido) {
     if (enviando || extraindo) {
       return;
     }
-    void enviarTexto(texto, true);
+    void enviarTexto(texto, true, pedido);
   }
 
   async function enviar(event: FormEvent) {
@@ -240,7 +241,7 @@ export function Workspace({
     await enviarTexto(pergunta, false);
   }
 
-  async function enviarTexto(bruto: string, recorte: boolean) {
+  async function enviarTexto(bruto: string, recorte: boolean, pedido?: RecortePedido) {
     const texto = bruto.trim();
     const anexo = recorte ? "" : documento;
     if ((!texto && !anexo) || enviando || extraindo || ocupadoRef.current) {
@@ -277,7 +278,12 @@ export function Workspace({
       lembrarEnvio(id, texto);
       const saved = await api<ConversaAberta>(`/conversations/${id}/messages`, {
         method: "POST",
-        body: JSON.stringify({ pergunta: texto, documento: anexo, tribunal }),
+        body: JSON.stringify({
+          pergunta: texto,
+          documento: anexo,
+          tribunal,
+          ...(pedido ? { recorte: pedido } : {}),
+        }),
       });
       setConversas((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
       if (envioRef.current !== envio) {
@@ -682,7 +688,7 @@ export function Workspace({
                 <Esqueleto className="esqueleto-titulo" />
               </>
             ) : (
-              aberta?.titulo || "Assessor"
+              aberta?.titulo || "JurisBusca"
             )}
           </h1>
           <div className="barra-acoes">
@@ -745,7 +751,7 @@ export function Workspace({
                 <div className={`fala${chega}`} key={id}>
                   <Retrato />
                   <div className="resposta">
-                    <span className="sr">Assessor</span>
+                    <span className="sr">JurisBusca</span>
                     <Answer text={mensagem.texto} onRecorte={pedirRecorte} />
                   </div>
                 </div>
@@ -909,12 +915,15 @@ async function copiarTexto(texto: string): Promise<boolean> {
 }
 
 function consultaEmAndamento(tribunal: string): string {
-  return `Consultando o ${tribunal || "TJSP"}. A mensagem fica nesta conversa.`;
+  return `Consultando o ${tribunal || "TJSP"}. A primeira página volta nesta conversa.`;
 }
 
 function mensagemDeFalha(error: unknown): string {
   if (error instanceof TypeError) {
     return "Não foi possível falar com o servidor. A mensagem foi mantida.";
+  }
+  if (error instanceof ApiError && error.status === 504) {
+    return "A página esperou demais. Abra a conversa de novo antes de enviar outra vez. A mensagem foi mantida.";
   }
   if (error instanceof ApiError && error.status >= 500) {
     const base = error.message.trim() || "A consulta não foi concluída. Tente de novo em instantes.";

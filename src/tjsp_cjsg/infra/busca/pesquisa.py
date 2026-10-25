@@ -17,12 +17,13 @@ from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRT15, codigo_tribuna
 from tjsp_cjsg.dominio.erros import SearchError
 from tjsp_cjsg.infra.busca.classes import resolve_classe
 from tjsp_cjsg.infra.busca.leitura import Pagina, parse_page
+from tjsp_cjsg.infra.busca.sinal import registrar, tipo_da_falha
 
 CONSULTA_URL = "https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do"
 _DATE = "%d/%m/%Y"
 _MAX_PAGE = 3
 _BROAD_TOTAL = 40
-_TIMEOUT_SECONDS = 20
+_TIMEOUT_SECONDS = 8
 _STOPWORDS = {
     "aos", "as", "ate", "após", "caso", "casos", "com", "como", "das", "de",
     "do", "dos", "em", "entre", "essa", "esse", "esta", "este", "foi", "forma",
@@ -109,6 +110,8 @@ class EsajClient:
         except urllib.error.HTTPError as exc:
             raise SearchError(f"O e-SAJ respondeu com HTTP {exc.code}.") from exc
         except urllib.error.URLError as exc:
+            if isinstance(exc.reason, TimeoutError):
+                raise SearchError("O e-SAJ demorou para responder.") from exc
             raise SearchError("O e-SAJ não respondeu.") from exc
         return raw.decode(charset, errors="replace")
 
@@ -134,27 +137,40 @@ def search(
     try:
         codigo = codigo_tribunal(params.tribunal)
     except KeyError as exc:
+        registrar("", "erro", "tribunal")
         raise SearchError(f"tribunal aceita {tribunais_aceitos()}.") from exc
     if codigo == TRT15:
         from tjsp_cjsg.infra.busca.trt import search_trt
 
         http_trt = client if client is not None and hasattr(client, "get_json") else None
-        return search_trt(
-            params,
-            client=http_trt,
-            today=today or date.today(),
-            sleeper=sleeper,
-        )
+        try:
+            payload = search_trt(
+                params,
+                client=http_trt,
+                today=today or date.today(),
+                sleeper=sleeper,
+            )
+        except SearchError as exc:
+            registrar(codigo, "erro", tipo_da_falha(str(exc)))
+            raise
+        registrar(codigo, "ok", "ok")
+        return payload
     if codigo in OUTRAS:
         from tjsp_cjsg.infra.busca.estados import search_estado
 
         http_estado = client if client is not None and hasattr(client, "exchange") else None
-        return search_estado(
-            params,
-            client=http_estado,
-            today=today or date.today(),
-            sleeper=sleeper,
-        )
+        try:
+            payload = search_estado(
+                params,
+                client=http_estado,
+                today=today or date.today(),
+                sleeper=sleeper,
+            )
+        except SearchError as exc:
+            registrar(codigo, "erro", tipo_da_falha(str(exc)))
+            raise
+        registrar(codigo, "ok", "ok")
+        return payload
     tribunal = ESAJ[codigo]
     validate(params, today=today or date.today(), tribunal=codigo)
     if codigo == "TJSP":
@@ -194,12 +210,19 @@ def search(
         )
 
     try:
-        return ler()
+        payload = ler()
     except SearchError as exc:
         if "não respondeu" not in str(exc):
+            registrar(codigo, "erro", tipo_da_falha(str(exc)))
             raise
         sleeper(1)
-        return ler()
+        try:
+            payload = ler()
+        except SearchError as segunda:
+            registrar(codigo, "erro", tipo_da_falha(str(segunda)))
+            raise
+    registrar(codigo, "ok", "ok")
+    return payload
 
 
 def build_response(

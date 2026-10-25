@@ -15,6 +15,8 @@ export function Login({
   onAbrir: (path: string) => void;
 }) {
   const [criar, setCriar] = useState(false);
+  const [esqueci, setEsqueci] = useState(false);
+  const [aviso, setAviso] = useState("");
   const [aceite, setAceite] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,14 +27,38 @@ export function Login({
     event.preventDefault();
     setEnviando(true);
     setErro("");
+    setAviso("");
     try {
-      const account = await api<{ email: string; termos?: { aceito: boolean } }>(criar ? "/signup" : "/login", {
+      if (esqueci) {
+        await api("/senha/esqueci", { method: "POST", body: JSON.stringify({ email }) });
+        setAviso("Se houver uma conta com este e-mail, enviamos o link para escolher outra senha.");
+        return;
+      }
+      if (criar) {
+        await api("/signup", { method: "POST", body: JSON.stringify({ email, password, aceite }) });
+        setAviso(`Enviamos um link de confirmação para ${email}. Abra esse e-mail para entrar.`);
+        return;
+      }
+      const account = await api<{ email: string; termos?: { aceito: boolean } }>("/login", {
         method: "POST",
-        body: JSON.stringify(criar ? { email, password, aceite } : { email, password }),
+        body: JSON.stringify({ email, password }),
       });
       onEnter(account.email, account.termos ? account.termos.aceito : true);
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível entrar.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function reenviar() {
+    setEnviando(true);
+    setErro("");
+    try {
+      await api("/email/reenviar", { method: "POST", body: JSON.stringify({ email }) });
+      setAviso(`Se a conta ainda não foi confirmada, enviamos outro link para ${email}.`);
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível enviar o e-mail.");
     } finally {
       setEnviando(false);
     }
@@ -43,8 +69,12 @@ export function Login({
       <form className="cartao" onSubmit={onSubmit}>
         <BotaoTema />
         <Wordmark />
-        <h1>{criar ? "Criar conta" : "Entrar"}</h1>
-        <p className="linha">O assessor de jurisprudência. A conversa fica na sua conta.</p>
+        <h1>{esqueci ? "Esqueci a senha" : criar ? "Criar conta" : "Entrar"}</h1>
+        <p className="linha">
+          {esqueci
+            ? "Enviamos um link se este e-mail tiver conta."
+            : "JurisBusca. A conversa fica na sua conta."}
+        </p>
         <label htmlFor="email">E-mail</label>
         <input
           id="email"
@@ -54,17 +84,21 @@ export function Login({
           onChange={(event) => setEmail(event.target.value)}
           required
         />
-        <label htmlFor="senha">Senha</label>
-        <input
-          id="senha"
-          type="password"
-          autoComplete={criar ? "new-password" : "current-password"}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          minLength={8}
-          required
-        />
-        {criar ? (
+        {esqueci ? null : (
+          <>
+            <label htmlFor="senha">Senha</label>
+            <input
+              id="senha"
+              type="password"
+              autoComplete={criar ? "new-password" : "current-password"}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              minLength={8}
+              required
+            />
+          </>
+        )}
+        {criar && !esqueci ? (
           <label className="aceite" htmlFor="aceite">
             <input
               id="aceite"
@@ -81,6 +115,7 @@ export function Login({
             </span>
           </label>
         ) : null}
+        {aviso ? <p className="linha">{aviso}</p> : null}
         {erro ? <p className="erro">{erro}</p> : null}
         <button type="submit" disabled={enviando} aria-busy={enviando}>
           {enviando ? (
@@ -90,21 +125,43 @@ export function Login({
             </>
           ) : (
             <>
-              <Icon nome={criar ? "mais" : "entrada"} />
-              {criar ? "Criar conta" : "Entrar"}
+              <Icon nome={esqueci ? "cadeado" : criar ? "mais" : "entrada"} />
+              {esqueci ? "Enviar link" : criar ? "Criar conta" : "Entrar"}
             </>
           )}
         </button>
+        {criar && aviso ? (
+          <button type="button" className="texto" onClick={reenviar} disabled={enviando}>
+            <Icon nome="mensagem" />
+            Enviar o link de novo
+          </button>
+        ) : null}
+        {criar || esqueci ? null : (
+          <button
+            type="button"
+            className="texto"
+            onClick={() => {
+              setEsqueci(true);
+              setErro("");
+              setAviso("");
+            }}
+          >
+            <Icon nome="cadeado" />
+            Esqueci a senha
+          </button>
+        )}
         <button
           type="button"
           className="texto"
           onClick={() => {
-            setCriar((value) => !value);
+            setCriar((value) => (esqueci ? false : !value));
+            setEsqueci(false);
             setErro("");
+            setAviso("");
           }}
         >
-          <Icon nome={criar ? "entrada" : "mais"} />
-          {criar ? "Já tenho conta" : "Criar conta"}
+          <Icon nome={criar && !esqueci ? "entrada" : "mais"} />
+          {criar && !esqueci ? "Já tenho conta" : esqueci ? "Voltar para entrar" : "Criar conta"}
         </button>
         <button type="button" className="texto" onClick={onHome}>
           <Icon nome="casa" />

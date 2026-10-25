@@ -35,7 +35,6 @@ _SITES = {
     "TJSC": "https://eproc1g.tjsc.jus.br",
     TRT15: "https://jurisprudencia.jt.jus.br",
 }
-_SEM_PERIODO = {"TJDFT", "TJES", "TJPA"}
 _PAGINA_10 = {"TJSC", TRT15}
 
 _COMUM = (
@@ -119,14 +118,18 @@ def _pagina(codigo: str) -> dict:
 
 
 def _datas(codigo: str) -> dict:
-    if codigo in _SEM_PERIODO:
-        return {}
-    if codigo == TRT15:
+    if codigo == "TJDFT":
+        inicio = "Um único dia de julgamento, DD/MM/AAAA. fim repete a mesma data. Um intervalo não entra."
+        fim = "O mesmo dia de inicio, DD/MM/AAAA."
+    elif codigo == TRT15 or codigo == "TJES":
         inicio = "Data inicial da juntada, DD/MM/AAAA. Exige fim."
         fim = "Data final da juntada, DD/MM/AAAA. Exige inicio."
     elif codigo == "TJSC":
         inicio = "Data inicial da decisão, DD/MM/AAAA. Exige fim."
         fim = "Data final da decisão, DD/MM/AAAA. Exige inicio."
+    elif codigo == "TJPA":
+        inicio = "Data inicial do julgamento, DD/MM/AAAA. Exige fim."
+        fim = "Data final do julgamento, DD/MM/AAAA. Exige inicio."
     else:
         inicio = "Data inicial do julgamento, DD/MM/AAAA. Exige fim."
         fim = "Data final do julgamento, DD/MM/AAAA. Exige inicio."
@@ -189,12 +192,17 @@ def _descricao(codigo: str) -> str:
             "Classe, assunto, órgão e comarca por código não entram nesta corte: "
             "ponha o nome na ementa. "
         )
-    if codigo in _SEM_PERIODO:
-        periodo = "Esta leitura não envia período: deixe inicio e fim de fora. "
-    elif codigo == TRT15:
+    if codigo == "TJDFT":
+        periodo = (
+            "inicio e fim só entram quando são o mesmo dia, no formato DD/MM/AAAA. "
+            "Um intervalo não é enviado. "
+        )
+    elif codigo == TRT15 or codigo == "TJES":
         periodo = "inicio e fim filtram a data de juntada, no formato DD/MM/AAAA, as duas juntas. "
     elif codigo == "TJSC":
         periodo = "inicio e fim filtram a data da decisão, no formato DD/MM/AAAA, as duas juntas. "
+    elif codigo == "TJPA":
+        periodo = "inicio e fim filtram a data do julgamento, no formato DD/MM/AAAA, as duas juntas. "
     else:
         periodo = "Datas no formato DD/MM/AAAA, as duas juntas. "
     juntada = "A data devolvida é a de juntada. " if codigo == "TJES" else ""

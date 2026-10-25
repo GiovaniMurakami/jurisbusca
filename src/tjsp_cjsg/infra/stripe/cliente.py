@@ -145,17 +145,24 @@ def verificar_assinatura(payload: bytes, header: str, secret: str, *, agora: int
 
 
 def _price_id(plano: Plano) -> str:
-    found = _stripe(
-        "GET",
-        "/prices?"
-        + urllib.parse.urlencode(
-            {"lookup_keys[]": plano.lookup_key, "active": "true", "limit": "1"}
-        ),
-    )
-    data = found.get("data") if isinstance(found.get("data"), list) else []
-    if not data or not isinstance(data[0], dict) or not data[0].get("id"):
-        raise ValueError("O plano ainda não está publicado na conta Stripe.")
-    return str(data[0]["id"])
+    for chave in _chaves(plano.lookup_key):
+        found = _stripe(
+            "GET",
+            "/prices?"
+            + urllib.parse.urlencode(
+                {"lookup_keys[]": chave, "active": "true", "limit": "1"}
+            ),
+        )
+        data = found.get("data") if isinstance(found.get("data"), list) else []
+        if data and isinstance(data[0], dict) and data[0].get("id"):
+            return str(data[0]["id"])
+    raise ValueError("O plano ainda não está publicado na conta Stripe.")
+
+
+def _chaves(lookup: str) -> tuple[str, ...]:
+    if lookup == "jurisbusca_teste":
+        return (lookup, "assessor_teste")
+    return (lookup,)
 
 
 def _stripe(method: str, path: str, form: dict | None = None, *, ausente_ok: bool = False) -> dict:

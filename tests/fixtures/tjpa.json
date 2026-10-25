@@ -1,0 +1,17 @@
+{
+  "data": {
+    "totalElements": 1,
+    "content": [
+      {
+        "id": 36027620,
+        "numeroprocesso": "0800462-53.2022.8.14.0044",
+        "classe": {"nome": "APELACAO CIVEL"},
+        "orgaojulgador": {"nome": "Desembargadora"},
+        "orgaojulgadorcolegiado": {"nome": "3a Turma de Direito Publico"},
+        "datajulgamento": "2026-04-23",
+        "datapublicacao": "2026-05-07",
+        "textoementa": "Dano moral. O recurso foi provido."
+      }
+    ]
+  }
+}

@@ -7,7 +7,13 @@
     <script>
       (function () {
         var guardado = null;
-        try { guardado = localStorage.getItem("assessor-tema"); } catch (e) {}
+        try {
+          guardado = localStorage.getItem("jurisbusca-tema");
+          if (guardado !== "claro" && guardado !== "escuro") {
+            guardado = localStorage.getItem("assessor-tema");
+            if (guardado === "claro" || guardado === "escuro") localStorage.setItem("jurisbusca-tema", guardado);
+          }
+        } catch (e) {}
         var escuro = guardado === "escuro" || (guardado !== "claro" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.tema = escuro ? "escuro" : "claro";
         var meta = document.querySelector('meta[name="theme-color"]');
@@ -16,10 +22,10 @@
     </script>
     <meta
       name="description"
-      content="Assessor é um agente de jurisprudência para o advogado. Consulta o segundo grau do TJSP e continua a conversa."
+      content="JurisBusca é um agente de jurisprudência para o advogado. Consulta o segundo grau do TJSP e continua a conversa."
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Assessor — jurisprudência do TJSP</title>
+    <title>JurisBusca — jurisprudência do TJSP</title>
   </head>
   <body>
     <div id="root"></div>

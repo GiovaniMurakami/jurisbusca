@@ -1,0 +1,15 @@
+{
+  "hits": {"value": 2},
+  "registros": [
+    {
+      "identificador": 2191306,
+      "uuid": "3c41cfd4-93a2-44f3-a823-90b63d1010ec",
+      "processo": "0704828-95.2025.8.07.0019",
+      "nomeRelator": "Relator",
+      "descricaoOrgaoJulgador": "2a Turma Criminal",
+      "dataJulgamento": "2026-10-14T03:00:00.000Z",
+      "dataPublicacao": "2026-10-23T18:39:00.000Z",
+      "ementa": "Dano moral. A turma manteve a indenizacao."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Decisões
 
-O Assessor pesquisa jurisprudência publicada de segundo grau. O registro abaixo é o que o código já cumpre. `docs/arquitetura.md` descreve o caminho de uma consulta.
+O JurisBusca pesquisa jurisprudência publicada de segundo grau. O registro abaixo é o que o código já cumpre. `docs/arquitetura.md` descreve o caminho de uma consulta.
 
 ## O que a pesquisa é
 
@@ -16,11 +16,11 @@ O tema vai no campo `ementa`, com duas a quatro palavras. Ou e não ditos na fra
 
 A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. A resposta leva no máximo cinco decisões, também quando o total é menor que 40. Um recorte novo volta à página 1. Se a página consultada não tiver decisão e o total for maior que zero, a resposta usa a primeira página. Se o total passa de 40, a primeira frase diz que a busca é ampla, informa o total e sugere termos mais específicos tirados das ementas. A resposta pede um recorte: período, classe ou uma expressão mais específica. O número que a resposta diz ter encontrado é o campo `total`. Não é a quantidade de decisões dessa amostra. Se o modelo contar a amostra, ou se a geração estourar o limite, a função monta a resposta com o total, as cinco decisões e o fechamento.
 
-Datas vão no formato `DD/MM/AAAA`, as duas juntas. No TJSP elas filtram a data do julgamento. No TRT-15 e a data mostrada no TJES são a de juntada. No TJSC o período filtra a data da decisão. TJDFT, TJES e TJPA não recebem período nesta leitura, e a resposta repete esse aviso.
+Datas vão no formato `DD/MM/AAAA`, as duas juntas. No TJSP elas filtram a data do julgamento. No TRT-15 e no TJES elas filtram a data de juntada, e a data mostrada no TJES é a de juntada. No TJSC o período filtra a data da decisão. No TJPA o período filtra a data do julgamento. No TJDFT só entra um dia, com inicio e fim iguais; um intervalo não entra e a resposta avisa.
 
 No TJSP, `classe` aceita o nome, como Apelação Criminal, e a busca troca pelo código do e-SAJ. Qualquer classe, ou menos, exceto ou sem uma classe, não manda esse código: a amostra deixa a classe citada de fora e o total do tribunal continua o de todas as classes. Assunto, órgão e comarca por código também só existem nessa ferramenta. Nas outras, esses códigos ficam vazios. O nome da câmara, da comarca ou do relator, quando não há código, vai na ementa.
 
-A primeira página do e-SAJ sai na hora. A pausa de um segundo fica antes da página 2 e de novo antes da página 3. Se a ligação cai antes de qualquer resposta, a busca espera um segundo e tenta a mesma consulta mais uma vez. A consulta do TRT-15 também espera um segundo. O User-Agent leva `TJSP_CONTACT`. No TRT-15 ele segue o formato de um navegador, porque o portal recusa os outros. A função de busca reserva duas execuções ao mesmo tempo.
+A primeira página do e-SAJ sai na hora, e a das outras cortes estaduais também. A pausa de um segundo fica antes da página 2 e de novo antes da página 3. Se a ligação cai antes de qualquer resposta, a busca espera um segundo e tenta a mesma consulta mais uma vez. A consulta do TRT-15 também espera um segundo. Uma demora do e-SAJ não dispara essa segunda tentativa, para a página receber a resposta dentro da espera. O User-Agent leva `TJSP_CONTACT`. No TRT-15 ele segue o formato de um navegador, porque o portal recusa os outros. A função de busca reserva duas execuções ao mesmo tempo.
 
 ## A mensagem seguinte
 
@@ -70,7 +70,7 @@ Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recort
 Se precisar de outro recorte, é só dizer.
 ```
 
-Antes das decisões, uma linha diz a consulta que valeu: tribunal, ementa, período, classe e página. Se a ementa mudou só no singular ou no plural, a frase diz que são consultas diferentes. No TJDFT, no TJES e no TJPA, um período pedido não entra e a resposta avisa. No TRT-15 e no TJES a data é a de juntada. Cada decisão traz o relator. Na busca ampla a página mostra o total, os próximos passos e uma decisão; as outras ficam fechadas, com a ementa inteira ao abrir. A página seguinte é o botão Ver mais, até a página 3. Período, classe e expressão enviam o recorte. A partir da segunda resposta com decisões, o fechamento fica com o título e as três sugestões.
+Antes das decisões, uma linha diz a consulta que valeu: tribunal, ementa, período, classe e página. Se a ementa mudou só no singular ou no plural, a frase diz que são consultas diferentes. No TJDFT, um intervalo pedido não entra e a resposta avisa. No TRT-15 e no TJES a data é a de juntada. No TJPA o período é o do julgamento. Cada decisão traz o relator. Na busca ampla a página mostra o total, os próximos passos e uma decisão; as outras ficam fechadas, com a ementa inteira ao abrir. A página seguinte é o botão Ver mais, até a página 3. Período, classe e expressão enviam o recorte. A partir da segunda resposta com decisões, o fechamento fica com o título e as três sugestões.
 
 Quando a ferramenta devolve decisões, a função escreve a resposta a partir delas: o total, no máximo cinco, a ementa inteira e esse fechamento. O texto do modelo não entra. A sugestão de cada linha sai do ano, da classe ou de um termo da ementa. Comarca e órgão julgador não entram no fechamento, porque a consulta não recorta por esses códigos. Se o título `Próximos passos` já está na resposta, ele fica como foi escrito e ninguém grava um segundo bloco. Se o modelo encerrar na última decisão e a ferramenta não trouxe decisões, `incluir_ementas` grava o texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Uma consulta sem decisão não ganha esse fechamento. A frase diz que não encontrou julgados e que dá para ampliar o período, pedir qualquer classe ou usar um termo mais curto. Quando a amostra deixou uma classe de fora, a frase diz que dá para pedir outra classe ou qualquer classe. A página mostra Pesquisar assim quando o filtro já pode ser buscado, e Sem período ou Qualquer classe quando não há julgado. Esses botões enviam o recorte; não inventam decisão.
 
@@ -84,7 +84,7 @@ A sessão é o cookie `tjsp_sessao`, HttpOnly, `SameSite=Lax` e `Secure` fora do
 
 Login e cadastro aceitam 60 tentativas em 15 minutos. Leitura, 120. Mutação, 72. Consulta ao agente, 48. O contador fica na tabela, em `RATE#`.
 
-A mensagem só segue para o agente se a conta tem assinatura vigente e o aceite da versão vigente dos termos. O plano publicado é o Teste: R$ 1 por mês, 15 mensagens no período, lookup `assessor_teste`. Uma franquia ilimitada já gravada segue até a renovação. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
+A mensagem só segue para o agente se a conta tem assinatura vigente e o aceite da versão vigente dos termos. O plano publicado é o Teste: R$ 1 por mês, 15 mensagens no período, lookup `jurisbusca_teste`. Uma franquia ilimitada já gravada segue até a renovação. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
 
 O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `PROFILE` traz `plano` `bypass`, `franquia` `ilimitado` e `periodoFim` no futuro. O Stripe não grava nem substitui esse plano.
 
@@ -92,13 +92,13 @@ O texto de uma petição segue uma vez para a consulta e não é gravado. O hist
 
 `POST /` é o caminho do MCP e exige o mesmo cookie da página. Sem sessão a função responde 401 e não chama o agente.
 
-A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `assessor-tribunal`.
+A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `jurisbusca-tribunal`. O tema fica em `jurisbusca-tema`.
 
 ## Página
 
 `/` é a apresentação. `/entrar` cria a conta ou entra. `/app` é o chat. `/termos` e `/privacidade` são públicos. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
 
-No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do Assessor é o assistente robô.
+No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do JurisBusca é o assistente robô.
 
 ## Código
 
@@ -118,7 +118,7 @@ A release `v0.4.0` está em `production`. Ela publica o começo da conversa com 
 
 ## Conta, termos e franquia
 
-O cadastro grava a versão dos termos e a data do aceite. Sem esse aceite a conta nova não abre, e a conta antiga não envia mensagem nem inicia outro pagamento. Apagar a conta não depende de aceite novo: a senha confere, o cliente sai do Stripe, e somem as conversas, os links e as sessões. Uma sessão antiga, aberta antes do ponteiro na conta, deixa de valer porque o perfil já não existe.
+O cadastro grava a versão dos termos e a data do aceite, e só abre a sessão depois que a pessoa confirma o e-mail. O link sai pela SES, de `noreply@jurisbusca.com.br`. Esqueci a senha manda outro link, troca o hash e encerra as sessões abertas. Sem o aceite a conta nova não abre, e a conta antiga não envia mensagem nem inicia outro pagamento. Apagar a conta não depende de aceite novo: a senha confere, o cliente sai do Stripe, e somem as conversas, os links e as sessões. Uma sessão antiga, aberta antes do ponteiro na conta, deixa de valer porque o perfil já não existe.
 
 O plano Teste passa a incluir 15 mensagens no período. Quem já tem `franquia` `ilimitado` no período corrente segue assim até a renovação. A tabela ganha recuperação pontual. Em produção ela permanece se a stack for removida.
 
