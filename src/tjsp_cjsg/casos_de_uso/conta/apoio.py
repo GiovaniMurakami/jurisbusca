@@ -47,6 +47,13 @@ def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def encerrar_sessoes(table: Store, address: str) -> None:
+    for sessao in table.query_pk(f"USER#{address}", "SESSION#"):
+        chave = str(sessao["sk"]).removeprefix("SESSION#")
+        table.delete(f"SESSION#{chave}", "SESSION")
+        table.delete(sessao["pk"], sessao["sk"])
+
+
 def abrir_sessao(table: Store, address: str) -> str:
     token = secrets.token_urlsafe(32)
     chave = digest(token)

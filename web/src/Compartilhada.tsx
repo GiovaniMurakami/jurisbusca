@@ -44,7 +44,7 @@ export function Compartilhada({ token, onHome }: { token: string; onHome: () => 
                 <Esqueleto className="esqueleto-titulo" />
               </>
             ) : (
-              titulo || "Assessor"
+              titulo || "JurisBusca"
             )}
           </h1>
         </div>
@@ -72,7 +72,7 @@ export function Compartilhada({ token, onHome }: { token: string; onHome: () => 
             <div className="fala" key={`${mensagem.quando}-${index}`}>
               <Retrato />
               <div className="resposta">
-                <span className="sr">Assessor</span>
+                <span className="sr">JurisBusca</span>
                 <Answer text={mensagem.texto} />
               </div>
             </div>

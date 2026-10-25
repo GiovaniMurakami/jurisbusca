@@ -1,4 +1,5 @@
-const CHAVE = "assessor-tribunal";
+const CHAVE = "jurisbusca-tribunal";
+const ANTERIOR = "assessor-tribunal";
 
 export const TRIBUNAIS = [
   { codigo: "TJSP", nome: "TJSP · São Paulo", pronto: true },
@@ -35,7 +36,10 @@ export type CodigoTribunal = (typeof TRIBUNAIS)[number]["codigo"];
 
 export function tribunalSalvo(): CodigoTribunal {
   try {
-    const salvo = localStorage.getItem(CHAVE);
+    const salvo = localStorage.getItem(CHAVE) ?? localStorage.getItem(ANTERIOR);
+    if (salvo && localStorage.getItem(CHAVE) !== salvo) {
+      localStorage.setItem(CHAVE, salvo);
+    }
     const item = TRIBUNAIS.find((entrada) => entrada.codigo === salvo);
     if (item?.pronto) {
       return item.codigo;

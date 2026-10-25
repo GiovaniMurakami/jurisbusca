@@ -52,7 +52,7 @@ export function Landing({
         <section className="hero">
           <div>
             <p className="olho">Assistente para o advogado</p>
-            <h1>Um assessor que consulta os tribunais e permanece na conversa.</h1>
+            <h1>JurisBusca consulta os tribunais e permanece na conversa.</h1>
             <p className="lead">
               Descreva o caso, dite ou anexe a petição. O agente busca os julgados de segundo grau,
               cita processo, classe, órgão, data e ementa com o link da decisão, e a mensagem seguinte

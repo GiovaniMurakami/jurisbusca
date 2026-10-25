@@ -145,8 +145,20 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
     secure = os.environ.get("COOKIE_SECURE", "true") != "false"
     if path == "/signup" and method == "POST":
         email = str(body.get("email") or "").strip().lower()
-        token = casos.cadastrar_conta().executar(email, str(body.get("password") or ""), body.get("aceite") is True)
-        return _http(201, {"email": email, "termos": casos.ler_termos().executar(email)}, [cookie_header(token, secure=secure)])
+        casos.cadastrar_conta().executar(email, str(body.get("password") or ""), body.get("aceite") is True)
+        return _http(201, {"email": email, "confirmacao": "enviada"})
+    if path == "/confirmar" and method == "POST":
+        email, token = casos.confirmar_email().executar(str(body.get("token") or ""))
+        return _http(200, {"email": email, "termos": casos.ler_termos().executar(email)}, [cookie_header(token, secure=secure)])
+    if path == "/email/reenviar" and method == "POST":
+        casos.reenviar_confirmacao().executar(str(body.get("email") or ""))
+        return _http(200, {"enviado": True})
+    if path == "/senha/esqueci" and method == "POST":
+        casos.pedir_redefinicao().executar(str(body.get("email") or ""))
+        return _http(200, {"enviado": True})
+    if path == "/senha/redefinir" and method == "POST":
+        email, token = casos.redefinir_senha().executar(str(body.get("token") or ""), str(body.get("password") or ""))
+        return _http(200, {"email": email, "termos": casos.ler_termos().executar(email)}, [cookie_header(token, secure=secure)])
     if path == "/login" and method == "POST":
         email = str(body.get("email") or "").strip().lower()
         token = casos.entrar().executar(email, str(body.get("password") or ""))

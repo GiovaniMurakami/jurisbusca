@@ -1,7 +1,7 @@
-import retrato from "./assessor.jpg";
+import retrato from "./jurisbusca.jpg";
 
 export function Retrato({ grande = false, nome = false }: { grande?: boolean; nome?: boolean }) {
-  return <img className={grande ? "perfil grande" : "perfil"} src={retrato} alt={nome ? "Assessor" : ""} />;
+  return <img className={grande ? "perfil grande" : "perfil"} src={retrato} alt={nome ? "JurisBusca" : ""} />;
 }
 
 export function Mark() {
@@ -20,7 +20,7 @@ export function Wordmark() {
   return (
     <span className="assinatura">
       <Mark />
-      <span>Assessor</span>
+      <span>JurisBusca</span>
     </span>
   );
 }

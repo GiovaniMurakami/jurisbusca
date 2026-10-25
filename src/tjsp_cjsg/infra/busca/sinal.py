@@ -17,7 +17,7 @@ def registrar(tribunal: str, resultado: str, tipo: str) -> None:
                     "Timestamp": int(time.time() * 1000),
                     "CloudWatchMetrics": [
                         {
-                            "Namespace": "Assessor/Busca",
+                            "Namespace": "JurisBusca/Busca",
                             "Dimensions": [["tribunal", "tipo"]],
                             "Metrics": [{"Name": "Consultas", "Unit": "Count"}],
                         }

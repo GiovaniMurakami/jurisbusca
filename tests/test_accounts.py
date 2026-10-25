@@ -15,12 +15,18 @@ def test_login_sets_an_httponly_cookie(monkeypatch):
     created = _request("POST", "/signup", {"email": "ana@example.com", "password": "senha-forte", "aceite": True})
 
     assert created["statusCode"] == 201
-    cookie = created["cookies"][0]
+    assert created.get("cookies") in (None, [])
+    assert json.loads(created["body"])["confirmacao"] == "enviada"
+    bloqueado = _request("POST", "/login", {"email": "ana@example.com", "password": "senha-forte"})
+    assert bloqueado["statusCode"] == 403
+
+    confirmado = _request("POST", "/confirmar", {"token": _token_do_email()})
+    cookie = confirmado["cookies"][0]
     assert cookie.startswith("tjsp_sessao=")
     assert "HttpOnly" in cookie
     assert "Secure" in cookie
     assert "SameSite=Lax" in cookie
-    assert "tjsp_sessao=" + _token(cookie) not in created["body"]
+    assert "tjsp_sessao=" + _token(cookie) not in confirmado["body"]
 
     me = _request("GET", "/me", cookie=_token(cookie))
     assert me["statusCode"] == 200
@@ -34,7 +40,7 @@ def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
         "tjsp_cjsg.chat.perguntar",
         lambda pergunta, sessao, documento="": sessions.append(sessao) or f"achei {pergunta}",
     )
-    token = _token(_request("POST", "/signup", {"email": "bia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    token = _conta("bia@example.com")
     conceder_plano(
         "bia@example.com",
         "teste",
@@ -77,7 +83,7 @@ def test_a_token_limit_without_decisions_is_retried_on_a_new_session(monkeypatch
         return "A consulta encontrou 10 julgados."
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    token = _token(_request("POST", "/signup", {"email": "lia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    token = _conta("lia@example.com")
     conceder_plano(
         "lia@example.com",
         "teste",
@@ -113,7 +119,7 @@ def test_a_second_token_failure_stays_out_of_the_history(monkeypatch):
         return "A consulta encontrou 4 julgados."
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    token = _token(_request("POST", "/signup", {"email": "rui@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    token = _conta("rui@example.com")
     conceder_plano(
         "rui@example.com",
         "teste",
@@ -162,7 +168,7 @@ def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
     monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
-    token = _token(_request("POST", "/signup", {"email": "eva@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    token = _conta("eva@example.com")
     conceder_plano(
         "eva@example.com",
         "teste",
@@ -216,7 +222,7 @@ def test_dropping_the_date_keeps_the_theme_of_the_thread(monkeypatch):
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
     monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
-    token = _token(_request("POST", "/signup", {"email": "lia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    token = _conta("lia@example.com")
     conceder_plano(
         "lia@example.com",
         "teste",
@@ -260,7 +266,7 @@ def test_the_agent_receives_the_whole_thread(monkeypatch):
         )
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    token = _token(_request("POST", "/signup", {"email": "nara@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    token = _conta("nara@example.com")
     conceder_plano(
         "nara@example.com",
         "teste",
@@ -295,7 +301,7 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
         "tjsp_cjsg.chat.perguntar",
         lambda pergunta, sessao, documento="": recebidas.append(pergunta) or "achei",
     )
-    token = _token(_request("POST", "/signup", {"email": "cia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    token = _conta("cia@example.com")
     conceder_plano(
         "cia@example.com",
         "teste",
@@ -326,7 +332,7 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
 
 def test_an_unknown_court_is_refused(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
-    token = _token(_request("POST", "/signup", {"email": "dio@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    token = _conta("dio@example.com")
     conceder_plano(
         "dio@example.com",
         "teste",
@@ -429,7 +435,9 @@ def test_a_share_link_reads_the_thread_without_a_session(monkeypatch):
 
 
 def _conta(email: str) -> str:
-    token = _token(_request("POST", "/signup", {"email": email, "password": "senha-forte", "aceite": True})["cookies"][0])
+    criado = _request("POST", "/signup", {"email": email, "password": "senha-forte", "aceite": True})
+    assert criado["statusCode"] == 201
+    token = _token(_request("POST", "/confirmar", {"token": _token_do_email()})["cookies"][0])
     conceder_plano(
         email,
         "teste",
@@ -1127,13 +1135,7 @@ def test_signup_without_acceptance_is_refused():
 def test_an_existing_account_accepts_before_the_next_message():
     from tjsp_cjsg.store import get_store
 
-    token = _token(
-        _request(
-            "POST",
-            "/signup",
-            {"email": "velha@example.com", "password": "senha-forte", "aceite": True},
-        )["cookies"][0]
-    )
+    token = _conta("velha@example.com")
     conceder_plano(
         "velha@example.com",
         "teste",
@@ -1232,3 +1234,9 @@ def _request(method: str, path: str, body: dict | None = None, cookie: str = "")
 
 def _token(cookie: str) -> str:
     return cookie.split(";", 1)[0].split("=", 1)[1]
+
+
+def _token_do_email() -> str:
+    from tjsp_cjsg.infra.ses.correio import memoria
+
+    return memoria().ultimo_token()

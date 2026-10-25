@@ -1,6 +1,6 @@
 # Decisões
 
-O Assessor pesquisa jurisprudência publicada de segundo grau. O registro abaixo é o que o código já cumpre. `docs/arquitetura.md` descreve o caminho de uma consulta.
+O JurisBusca pesquisa jurisprudência publicada de segundo grau. O registro abaixo é o que o código já cumpre. `docs/arquitetura.md` descreve o caminho de uma consulta.
 
 ## O que a pesquisa é
 
@@ -84,7 +84,7 @@ A sessão é o cookie `tjsp_sessao`, HttpOnly, `SameSite=Lax` e `Secure` fora do
 
 Login e cadastro aceitam 60 tentativas em 15 minutos. Leitura, 120. Mutação, 72. Consulta ao agente, 48. O contador fica na tabela, em `RATE#`.
 
-A mensagem só segue para o agente se a conta tem assinatura vigente e o aceite da versão vigente dos termos. O plano publicado é o Teste: R$ 1 por mês, 15 mensagens no período, lookup `assessor_teste`. Uma franquia ilimitada já gravada segue até a renovação. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
+A mensagem só segue para o agente se a conta tem assinatura vigente e o aceite da versão vigente dos termos. O plano publicado é o Teste: R$ 1 por mês, 15 mensagens no período, lookup `jurisbusca_teste`. Uma franquia ilimitada já gravada segue até a renovação. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
 
 O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `PROFILE` traz `plano` `bypass`, `franquia` `ilimitado` e `periodoFim` no futuro. O Stripe não grava nem substitui esse plano.
 
@@ -92,13 +92,13 @@ O texto de uma petição segue uma vez para a consulta e não é gravado. O hist
 
 `POST /` é o caminho do MCP e exige o mesmo cookie da página. Sem sessão a função responde 401 e não chama o agente.
 
-A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `assessor-tribunal`.
+A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `jurisbusca-tribunal`. O tema fica em `jurisbusca-tema`.
 
 ## Página
 
 `/` é a apresentação. `/entrar` cria a conta ou entra. `/app` é o chat. `/termos` e `/privacidade` são públicos. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
 
-No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do Assessor é o assistente robô.
+No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do JurisBusca é o assistente robô.
 
 ## Código
 
@@ -118,7 +118,7 @@ A release `v0.4.0` está em `main`. Ela publica o começo da conversa com tema e
 
 ## Conta, termos e franquia
 
-O cadastro grava a versão dos termos e a data do aceite. Sem esse aceite a conta nova não abre, e a conta antiga não envia mensagem nem inicia outro pagamento. Apagar a conta não depende de aceite novo: a senha confere, o cliente sai do Stripe, e somem as conversas, os links e as sessões. Uma sessão antiga, aberta antes do ponteiro na conta, deixa de valer porque o perfil já não existe.
+O cadastro grava a versão dos termos e a data do aceite, e só abre a sessão depois que a pessoa confirma o e-mail. O link sai pela SES, de `noreply@jurisbusca.com.br`. Esqueci a senha manda outro link, troca o hash e encerra as sessões abertas. Sem o aceite a conta nova não abre, e a conta antiga não envia mensagem nem inicia outro pagamento. Apagar a conta não depende de aceite novo: a senha confere, o cliente sai do Stripe, e somem as conversas, os links e as sessões. Uma sessão antiga, aberta antes do ponteiro na conta, deixa de valer porque o perfil já não existe.
 
 O plano Teste passa a incluir 15 mensagens no período. Quem já tem `franquia` `ilimitado` no período corrente segue assim até a renovação. A tabela ganha recuperação pontual. Em produção ela permanece se a stack for removida.
 

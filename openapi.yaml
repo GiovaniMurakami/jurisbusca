@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Assessor — jurisprudência do TJSP
+  title: JurisBusca — jurisprudência do TJSP
   version: 0.1.0
   summary: Conta, histórico e consulta de julgados de segundo grau.
   description: |
@@ -26,7 +26,7 @@ paths:
   /signup:
     post:
       tags: [conta]
-      summary: Cria a conta e abre a sessão
+      summary: Cria a conta e envia o link de confirmação
       operationId: criarConta
       security: []
       requestBody:
@@ -37,14 +37,19 @@ paths:
               $ref: "#/components/schemas/Cadastro"
       responses:
         "201":
-          description: Conta criada. O token vai só no cookie. O perfil grava a versão dos termos e a data do aceite.
-          headers:
-            Set-Cookie:
-              $ref: "#/components/headers/SetCookie"
+          description: Conta criada, ainda sem sessão. O perfil grava a versão dos termos e a data do aceite. O e-mail de confirmação leva o link.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conta"
+                type: object
+                required: [email, confirmacao]
+                properties:
+                  email:
+                    type: string
+                    format: email
+                  confirmacao:
+                    type: string
+                    enum: [enviada]
         "400":
           $ref: "#/components/responses/PedidoInvalido"
         "409":
@@ -87,6 +92,130 @@ paths:
                 $ref: "#/components/schemas/Erro"
               example:
                 erro: E-mail ou senha incorretos.
+        "403":
+          description: A conta ainda não confirmou o e-mail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+              example:
+                erro: Confirme o e-mail antes de entrar.
+  /confirmar:
+    post:
+      tags: [conta]
+      summary: Confirma o e-mail e abre a sessão
+      operationId: confirmarEmail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: E-mail confirmado. O token da sessão vai só no cookie.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conta"
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+  /email/reenviar:
+    post:
+      tags: [conta]
+      summary: Envia outro link se a conta ainda não foi confirmada
+      operationId: reenviarConfirmacao
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "200":
+          description: A resposta é a mesma quando a conta não existe ou já está confirmada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enviado]
+                properties:
+                  enviado:
+                    type: boolean
+  /senha/esqueci:
+    post:
+      tags: [conta]
+      summary: Envia o link para escolher outra senha
+      operationId: esqueciSenha
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "200":
+          description: A resposta é a mesma quando a conta não existe.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enviado]
+                properties:
+                  enviado:
+                    type: boolean
+  /senha/redefinir:
+    post:
+      tags: [conta]
+      summary: Troca a senha a partir do link e abre uma sessão nova
+      operationId: redefinirSenha
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 200
+      responses:
+        "200":
+          description: Senha trocada. As sessões antigas se encerram. O token novo vai só no cookie.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conta"
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
   /logout:
     post:
       tags: [conta]
@@ -199,7 +328,7 @@ paths:
   /assinatura/checkout:
     post:
       tags: [conta]
-      summary: Abre o checkout do Stripe na conta do Assessor
+      summary: Abre o checkout do Stripe na conta do JurisBusca
       operationId: assinar
       requestBody:
         required: true

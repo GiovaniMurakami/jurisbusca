@@ -3,10 +3,14 @@
 from tjsp_cjsg.casos_de_uso.conta.aceitar_termos import AceitarTermos
 from tjsp_cjsg.casos_de_uso.conta.apagar_conta import ApagarConta
 from tjsp_cjsg.casos_de_uso.conta.cadastrar_conta import CadastrarConta
+from tjsp_cjsg.casos_de_uso.conta.confirmar_email import ConfirmarEmail
 from tjsp_cjsg.casos_de_uso.conta.entrar import Entrar
 from tjsp_cjsg.casos_de_uso.conta.exigir_termos import ExigirTermos
 from tjsp_cjsg.casos_de_uso.conta.identificar_sessao import IdentificarSessao
 from tjsp_cjsg.casos_de_uso.conta.ler_termos import LerTermos
+from tjsp_cjsg.casos_de_uso.conta.pedir_redefinicao import PedirRedefinicao
+from tjsp_cjsg.casos_de_uso.conta.redefinir_senha import RedefinirSenha
+from tjsp_cjsg.casos_de_uso.conta.reenviar_confirmacao import ReenviarConfirmacao
 from tjsp_cjsg.casos_de_uso.conta.sair import Sair
 from tjsp_cjsg.composicao.repositorios import obter
 
@@ -17,6 +21,22 @@ def cadastrar_conta() -> CadastrarConta:
 
 def entrar() -> Entrar:
     return Entrar.criar(obter())
+
+
+def confirmar_email() -> ConfirmarEmail:
+    return ConfirmarEmail.criar(obter())
+
+
+def reenviar_confirmacao() -> ReenviarConfirmacao:
+    return ReenviarConfirmacao.criar(obter())
+
+
+def pedir_redefinicao() -> PedirRedefinicao:
+    return PedirRedefinicao.criar(obter())
+
+
+def redefinir_senha() -> RedefinirSenha:
+    return RedefinirSenha.criar(obter())
 
 
 def sair() -> Sair:

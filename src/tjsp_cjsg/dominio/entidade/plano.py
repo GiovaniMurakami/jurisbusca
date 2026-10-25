@@ -19,7 +19,7 @@ PLANOS = {
         nome="Teste",
         centavos=100,
         mensagens=15,
-        lookup_key="assessor_teste",
+        lookup_key="jurisbusca_teste",
     ),
     "bypass": Plano(
         id="bypass",

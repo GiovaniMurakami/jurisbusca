@@ -1206,11 +1206,21 @@ def test_perguntar_recovers_when_the_stream_breaks_the_tool_json(monkeypatch):
 
 
 def _conta() -> str:
+    from tjsp_cjsg.infra.ses.correio import memoria
+
     set_store(MemoryStore())
     created = chat_handler(
         {
             "requestContext": {"http": {"method": "POST", "path": "/signup"}},
             "body": json.dumps({"email": "ana@example.com", "password": "senha-forte", "aceite": True}),
+        },
+        None,
+    )
+    assert created["statusCode"] == 201
+    created = chat_handler(
+        {
+            "requestContext": {"http": {"method": "POST", "path": "/confirmar"}},
+            "body": json.dumps({"token": memoria().ultimo_token()}),
         },
         None,
     )

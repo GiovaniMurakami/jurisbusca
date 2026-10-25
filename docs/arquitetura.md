@@ -5,7 +5,7 @@ Uma pergunta percorre quatro lugares. O navegador mostra a conversa. A função 
 O código da função separa as camadas. O domínio descreve plano, corte e o que a tabela precisa oferecer. O caso de uso decide a conta, a conversa e a assinatura, e recebe o repositório pronto. A infraestrutura lê o tribunal, grava no DynamoDB e fala com o Stripe. A composição monta essa ligação. A função HTTP não escolhe a regra: ela chama `executar`.
 
 ```text
-navegador  /api
+navegador  /api  ou  api.jurisbusca.com.br
     →  função Chat
         →  AgentCore Harness
             →  Gateway  buscar_tjsp, buscar_tjac, …
@@ -21,7 +21,8 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 
 | Item | pk | sk | Conteúdo |
 | --- | --- | --- | --- |
-| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao` e `termosAceitosEm`. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. O plano Teste publicado inclui 15 mensagens no período |
+| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao`, `termosAceitosEm` e `emailVerificado`. Conta nova fica com `emailVerificado` falso até o link. Conta antiga, sem o campo, continua entrando. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. O plano Teste publicado inclui 15 mensagens no período |
+| Link de e-mail | `LINK#sha256` | `confirmacao` ou `senha` | e-mail e `ttl`. A confirmação vale 24 horas. A senha nova vale 1 hora. O uso apaga o item |
 | Evento Stripe | `STRIPE#id` | `EVENT` | marca do webhook já aplicado, com `ttl` |
 | Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |
 | Ponteiro da sessão | `USER#email` | `SESSION#sha256` | permite apagar as sessões junto com a conta |
@@ -53,9 +54,9 @@ https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=ID&cdForo=FORO&casChecked=
 
 ## A página
 
-`/` é a apresentação do Assessor. `/entrar` cria a conta ou entra. `/app` é o chat. `/termos` e `/privacidade` são públicos. O compositor tem a lista de tribunais. A escolha fica no `localStorage`, na chave `assessor-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
+`/` é a apresentação do JurisBusca. `/entrar` cria a conta ou entra. `/app` é o chat. `/termos` e `/privacidade` são públicos. O compositor tem a lista de tribunais. A escolha fica no `localStorage`, na chave `jurisbusca-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
 
-A bolha da pessoa aparece no envio. A resposta substitui a espera quando a função devolve a conversa inteira. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `assessor-som`.
+A bolha da pessoa aparece no envio. A resposta substitui a espera quando a função devolve a conversa inteira. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `jurisbusca-som`.
 
 ## Limites
 

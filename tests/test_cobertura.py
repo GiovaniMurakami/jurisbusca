@@ -198,7 +198,8 @@ def test_get_store_uses_the_table_from_the_environment(monkeypatch: pytest.Monke
 def test_plano_da_assinatura_reads_metadata_and_the_price(monkeypatch: pytest.MonkeyPatch) -> None:
     assert plano_da_assinatura({"metadata": {"plano": "teste"}}) == "teste"
     assert plano_da_assinatura({"metadata": {"plano": "bypass"}}) is None
-    assert plano_da_assinatura({"items": {"data": ["ruim", {"price": {"lookup_key": "assessor_teste"}}]}}) == "teste"
+    assert plano_da_assinatura({"items": {"data": ["ruim", {"price": {"lookup_key": "jurisbusca_teste"}}]}}) == "teste"
+    assert plano_da_assinatura({"items": {"data": [{"price": {"lookup_key": "assessor_teste"}}]}}) == "teste"
     monkeypatch.setenv("STRIPE_PRICE_TESTE", "price_teste")
     assert plano_da_assinatura({"items": {"data": [{"price": {"id": "price_teste"}}]}}) == "teste"
     assert plano_da_assinatura({"items": {"data": [{"price": {"id": "price_outro"}}]}}) is None
@@ -248,7 +249,7 @@ def test_stripe_checkout_and_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     assert StripePagamento().checkout(
         email="ana@example.com",
         plano=PLANOS["teste"],
-        retorno="https://assessor.test",
+        retorno="https://jurisbusca.test",
         customer_id="cus_1",
     ) == "https://checkout.stripe.test/sessao"
 
@@ -263,16 +264,16 @@ def test_stripe_checkout_and_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "sem-cliente" in StripePagamento().checkout(
         email="ana@example.com",
         plano=PLANOS["teste"],
-        retorno="https://assessor.test",
+        retorno="https://jurisbusca.test",
         customer_id="",
     )
 
-    _abrir(monkeypatch, [_Resposta({"data": []})])
+    _abrir(monkeypatch, [_Resposta({"data": []}), _Resposta({"data": []})])
     with pytest.raises(ValueError, match="publicado"):
         StripePagamento().checkout(
             email="ana@example.com",
             plano=PLANOS["teste"],
-            retorno="https://assessor.test",
+            retorno="https://jurisbusca.test",
             customer_id="",
         )
 
@@ -282,7 +283,7 @@ def test_stripe_checkout_and_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
         StripePagamento().checkout(
             email="ana@example.com",
             plano=PLANOS["teste"],
-            retorno="https://assessor.test",
+            retorno="https://jurisbusca.test",
             customer_id="cus_1",
         )
 

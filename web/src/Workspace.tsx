@@ -688,7 +688,7 @@ export function Workspace({
                 <Esqueleto className="esqueleto-titulo" />
               </>
             ) : (
-              aberta?.titulo || "Assessor"
+              aberta?.titulo || "JurisBusca"
             )}
           </h1>
           <div className="barra-acoes">
@@ -751,7 +751,7 @@ export function Workspace({
                 <div className={`fala${chega}`} key={id}>
                   <Retrato />
                   <div className="resposta">
-                    <span className="sr">Assessor</span>
+                    <span className="sr">JurisBusca</span>
                     <Answer text={mensagem.texto} onRecorte={pedirRecorte} />
                   </div>
                 </div>
