@@ -10,10 +10,10 @@ from tjsp_cjsg.dominio.gateway.correio import Correio
 
 class Memoria:
     def __init__(self) -> None:
-        self.mensagens: list[tuple[str, str, str]] = []
+        self.mensagens: list[tuple[str, str, str, str]] = []
 
-    def enviar(self, destino: str, assunto: str, texto: str) -> None:
-        self.mensagens.append((destino, assunto, texto))
+    def enviar(self, destino: str, assunto: str, texto: str, html: str = "") -> None:
+        self.mensagens.append((destino, assunto, texto, html))
 
     def limpar(self) -> None:
         self.mensagens.clear()
@@ -33,7 +33,7 @@ class SesCorreio:
         self.origem = origem or os.environ.get("SES_FROM", "")
         self._client = client
 
-    def enviar(self, destino: str, assunto: str, texto: str) -> None:
+    def enviar(self, destino: str, assunto: str, texto: str, html: str = "") -> None:
         if not self.origem:
             raise AuthError("Não foi possível enviar o e-mail.", 502)
         client = self._client
@@ -41,6 +41,9 @@ class SesCorreio:
             import boto3
 
             client = boto3.client("sesv2", region_name=os.environ.get("AWS_REGION", "us-east-1"))
+        corpo: dict[str, dict[str, str]] = {"Text": {"Data": texto, "Charset": "UTF-8"}}
+        if html:
+            corpo["Html"] = {"Data": html, "Charset": "UTF-8"}
         try:
             client.send_email(
                 FromEmailAddress=self.origem,
@@ -48,7 +51,7 @@ class SesCorreio:
                 Content={
                     "Simple": {
                         "Subject": {"Data": assunto, "Charset": "UTF-8"},
-                        "Body": {"Text": {"Data": texto, "Charset": "UTF-8"}},
+                        "Body": corpo,
                     }
                 },
             )

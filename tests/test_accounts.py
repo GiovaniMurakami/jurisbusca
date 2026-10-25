@@ -1121,6 +1121,19 @@ def test_cookie_header_is_httponly():
     assert header.startswith("tjsp_sessao=segredo;")
 
 
+def test_signup_stays_closed_when_registration_is_shut(monkeypatch):
+    monkeypatch.setenv("CADASTRO_ABERTO", "false")
+
+    response = _request(
+        "POST",
+        "/signup",
+        {"email": "nova@example.com", "password": "senha-forte", "aceite": True},
+    )
+
+    assert response["statusCode"] == 403
+    assert json.loads(response["body"])["erro"] == "O cadastro está fechado no momento."
+
+
 def test_signup_without_acceptance_is_refused():
     recusado = _request("POST", "/signup", {"email": "sem@example.com", "password": "senha-forte"})
     termos = _request("GET", "/termos")

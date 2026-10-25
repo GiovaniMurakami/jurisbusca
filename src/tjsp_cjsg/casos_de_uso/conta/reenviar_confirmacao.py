@@ -2,7 +2,7 @@
 
 from tjsp_cjsg.casos_de_uso.conta.apoio import email_valido
 from tjsp_cjsg.casos_de_uso.conta.link import gravar_link
-from tjsp_cjsg.casos_de_uso.conta.mensagem import pagina, texto_confirmacao
+from tjsp_cjsg.casos_de_uso.conta.mensagem import html_confirmacao, pagina, texto_confirmacao
 from tjsp_cjsg.dominio.gateway.correio import Correio
 from tjsp_cjsg.dominio.gateway.repositorio import Store
 
@@ -23,9 +23,10 @@ class ReenviarConfirmacao:
         profile = self.repositorio.get(f"USER#{address}", "PROFILE")
         if profile is None or profile.get("emailVerificado") is not False:
             return
-        token = gravar_link(self.repositorio, address, "confirmacao")
+        link = pagina("/confirmar", gravar_link(self.repositorio, address, "confirmacao"))
         self.correio.enviar(
             address,
             "Confirme sua conta no JurisBusca",
-            texto_confirmacao(pagina("/confirmar", token)),
+            texto_confirmacao(link),
+            html_confirmacao(link),
         )

@@ -3,7 +3,7 @@
 from tjsp_cjsg.casos_de_uso.apoio import agora, tabela
 from tjsp_cjsg.casos_de_uso.conta.apoio import email_valido, hash_senha, senha_valida
 from tjsp_cjsg.casos_de_uso.conta.link import apagar_link, gravar_link
-from tjsp_cjsg.casos_de_uso.conta.mensagem import pagina, texto_confirmacao
+from tjsp_cjsg.casos_de_uso.conta.mensagem import html_confirmacao, pagina, texto_confirmacao
 from tjsp_cjsg.dominio.entidade.termos import VERSAO
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.dominio.gateway.correio import Correio
@@ -45,11 +45,13 @@ class CadastrarConta:
         if not saved:
             raise AuthError("Já existe uma conta com este e-mail.", 409)
         token = gravar_link(self.repositorio, address, "confirmacao")
+        link = pagina("/confirmar", token)
         try:
             self.correio.enviar(
                 address,
                 "Confirme sua conta no JurisBusca",
-                texto_confirmacao(pagina("/confirmar", token)),
+                texto_confirmacao(link),
+                html_confirmacao(link),
             )
         except AuthError:
             apagar_link(self.repositorio, address, "confirmacao")

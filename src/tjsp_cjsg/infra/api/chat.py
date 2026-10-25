@@ -144,6 +144,8 @@ def _legacy(event) -> dict:
 def _route(event: dict, method: str, path: str, body: dict) -> dict:
     secure = os.environ.get("COOKIE_SECURE", "true") != "false"
     if path == "/signup" and method == "POST":
+        if os.environ.get("CADASTRO_ABERTO", "true") == "false":
+            return _http(403, {"erro": "O cadastro está fechado no momento."})
         email = str(body.get("email") or "").strip().lower()
         casos.cadastrar_conta().executar(email, str(body.get("password") or ""), body.get("aceite") is True)
         return _http(201, {"email": email, "confirmacao": "enviada"})

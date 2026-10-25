@@ -23,6 +23,8 @@ def test_signup_sends_a_confirmation_and_login_waits_for_it():
     assert "cookies" not in criado
     assert memoria().mensagens[-1][0] == "ana@example.com"
     assert "/confirmar?token=" in memoria().mensagens[-1][2]
+    assert "Confirmar e-mail" in memoria().mensagens[-1][3]
+    assert memoria().ultimo_token() in memoria().mensagens[-1][3]
     assert bloqueado["statusCode"] == 403
     assert confirmado["statusCode"] == 200
     assert confirmado["cookies"][0].startswith("tjsp_sessao=")
@@ -69,6 +71,7 @@ def test_forgot_password_replaces_the_password_and_closes_old_sessions():
     assert json.loads(sumido["body"]) == json.loads(pedido["body"])
     assert len(memoria().mensagens) == antes + 1
     assert "/redefinir?token=" in memoria().mensagens[-1][2]
+    assert "Escolher nova senha" in memoria().mensagens[-1][3]
     assert nova["statusCode"] == 200
     assert _request("GET", "/me", cookie=primeira)["statusCode"] == 401
     assert _request("POST", "/login", {"email": "ana@example.com", "password": "senha-forte"})["statusCode"] == 401
@@ -90,8 +93,8 @@ def test_an_expired_link_is_refused():
 
 def test_a_failed_email_removes_the_new_account():
     class _Falha:
-        def enviar(self, destino: str, assunto: str, texto: str) -> None:
-            del destino, assunto, texto
+        def enviar(self, destino: str, assunto: str, texto: str, html: str = "") -> None:
+            del destino, assunto, texto, html
             raise AuthError("Não foi possível enviar o e-mail.", 502)
 
     definir(_Falha())
@@ -113,10 +116,11 @@ def test_ses_maps_a_client_failure():
 
     cliente = _Cliente()
     correio = SesCorreio(cliente, origem="JurisBusca <noreply@jurisbusca.com.br>")
-    correio.enviar("ana@example.com", "Confirme", "texto")
+    correio.enviar("ana@example.com", "Confirme", "texto", "<p>Confirme</p>")
 
     assert cliente.pedido["FromEmailAddress"] == "JurisBusca <noreply@jurisbusca.com.br>"
     assert cliente.pedido["Destination"]["ToAddresses"] == ["ana@example.com"]
+    assert cliente.pedido["Content"]["Simple"]["Body"]["Html"]["Data"] == "<p>Confirme</p>"
     try:
         correio.enviar("falha@example.com", "Confirme", "texto")
     except AuthError as exc:

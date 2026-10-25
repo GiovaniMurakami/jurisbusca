@@ -339,6 +339,7 @@ class TjspJurisprudenciaStack(Stack):
                 "HARNESS_ARN": harness_arn,
                 "TABLE_NAME": table.table_name,
                 "COOKIE_SECURE": "true",
+                "CADASTRO_ABERTO": "false" if produzir else "true",
                 "SITE_URL": "https://www.jurisbusca.com.br" if produzir else "https://homolog.jurisbusca.com.br",
                 "SES_FROM": "JurisBusca <noreply@jurisbusca.com.br>",
                 **_stripe_env(stage),

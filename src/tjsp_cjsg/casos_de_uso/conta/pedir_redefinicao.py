@@ -2,7 +2,7 @@
 
 from tjsp_cjsg.casos_de_uso.conta.apoio import email_valido
 from tjsp_cjsg.casos_de_uso.conta.link import gravar_link
-from tjsp_cjsg.casos_de_uso.conta.mensagem import pagina, texto_senha
+from tjsp_cjsg.casos_de_uso.conta.mensagem import html_senha, pagina, texto_senha
 from tjsp_cjsg.dominio.gateway.correio import Correio
 from tjsp_cjsg.dominio.gateway.repositorio import Store
 
@@ -22,9 +22,10 @@ class PedirRedefinicao:
         address = email_valido(email)
         if self.repositorio.get(f"USER#{address}", "PROFILE") is None:
             return
-        token = gravar_link(self.repositorio, address, "senha")
+        link = pagina("/redefinir", gravar_link(self.repositorio, address, "senha"))
         self.correio.enviar(
             address,
             "Senha nova no JurisBusca",
-            texto_senha(pagina("/redefinir", token)),
+            texto_senha(link),
+            html_senha(link),
         )
