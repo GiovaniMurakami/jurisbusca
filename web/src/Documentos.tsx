@@ -4,7 +4,7 @@ import { Wordmark } from "./brand";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
 
-export const VERSAO_TERMOS = "2026-10-24";
+export const VERSAO_TERMOS = "2026-10-25";
 export const CONTATO = "giovani.murakami@outlook.com";
 
 export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path: string) => void }) {
@@ -22,7 +22,7 @@ export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path
         O número informado como quantidade encontrada é o total do tribunal, não o tamanho dessa amostra.
       </p>
       <p>
-        Uma frase que a leitura da conta resolve vira a consulta direto. Uma pergunta aberta ainda pode seguir para o modelo.
+        Antes da primeira pesquisa, a conta confirma o filtro. Uma frase que já traz o tema e o período pesquisa na hora. Uma pergunta aberta ainda pode seguir para o modelo.
         Quando a ferramenta devolve decisões, o texto da resposta sai delas. Quando não devolve, a frase pode ser do modelo e não substitui o acórdão.
       </p>
       <h2>Plano e pagamento</h2>

@@ -32,8 +32,12 @@ _SEM_DATA = re.compile(
     r"|(?:ignora(?:r)?|ignore|desconsidera(?:r)?|esquece(?:r)?|tira(?:r)?|tire|"
     r"remove(?:r)?|retira(?:r)?|descarta(?:r)?|cancela(?:r)?|deixa(?:r)?|deixe)"
     r"\s+(?:de\s+fora\s+)?(?:o\s+|a\s+|os\s+|as\s+)?(?:filtro\s+de\s+|recorte\s+de\s+)?(?:data|datas|periodo)"
-    r"|qualquer\s+(?:data|periodo)"
+    r"|qualquer\s+(?:data|periodo|intervalo)"
     r"|todas\s+as\s+datas"
+    r"|sem\s+(?:o\s+|esse\s+|este\s+)?intervalo"
+    r"|(?:ignora(?:r)?|ignore|desconsidera(?:r)?|esquece(?:r)?|tira(?:r)?|tire|"
+    r"remove(?:r)?|retira(?:r)?|descarta(?:r)?|cancela(?:r)?|deixa(?:r)?|deixe)"
+    r"\s+(?:de\s+fora\s+)?(?:esse\s+|este\s+|o\s+|a\s+|os\s+|as\s+)?intervalo"
     r"|nao\s+(?:usa|use|usar|filtra|filtre|filtrar|quero|queria)\s+(?:mais\s+)?(?:por\s+)?"
     r"(?:o\s+|a\s+)?(?:filtro\s+de\s+)?(?:data|datas|periodo)"
     r")\b"
@@ -50,6 +54,18 @@ _LUGAR = re.compile(
     r"tjsp|tjac|tjal|tjam|tjms|tjba|tjdft|tjes|tjpa|tjsc|trt-?15)\b"
 )
 _MES_SOLTO = 18
+_COMANDO_INTEIRO = re.compile(
+    r"^(?:pode\s+|quero\s+|manda\s+|faz\s+)?(?:a\s+|o\s+)?"
+    r"(?:pesquisar|pesquise|pesquisa|buscar|busque|busca|procurar|procure)"
+    r"(?:\s+assim|\s+agora)?\.?$"
+)
+_COMECA_COMANDO = re.compile(
+    r"^(?:pode\s+|quero\s+|manda\s+|faz\s+)?(?:a\s+|o\s+)?"
+    r"(?:pesquisar|pesquise|buscar|busque|procurar|procure)\b"
+)
+_ACEITE = re.compile(
+    r"^(?:sim|ok|okay|isso|claro|confirmo|confirmado|pode ser|assim esta bom|pode seguir)\.?$"
+)
 _CONVERSA = {
     "pode", "ser", "isso", "essa", "esse", "esses", "essas", "ver", "mais",
     "mostra", "mostrar", "lista", "listar", "sim", "explica", "explique",
@@ -75,14 +91,15 @@ _TERMO = re.compile(
 _SOLTAS = {
     "a", "ano", "ao", "aos", "apenas", "as", "assim", "busca", "buscar", "busque",
     "com", "consulta", "consultar", "da", "das", "de", "decisao", "decisoes",
+    "claro", "confirmo", "confirmado",
     "deixa", "deixar", "deixe", "descarta", "descartar", "desconsidera", "desconsiderar",
     "devolva", "diz", "dizer", "do", "dos", "e", "eh", "em", "entao", "entre",
-    "esquece", "esquecer", "ignora", "ignore", "ignorar",
+    "esquece", "esquecer", "esse", "este", "ignora", "ignore", "ignorar", "intervalo", "isso",
     "eu", "expressao", "favor", "filtro", "filtros", "foram", "hoje", "julgado",
     "julgados", "julgamento", "manter", "mantendo", "me", "mesma", "mesmo",
     "na", "nao", "nas", "no", "nos", "o", "ok", "okay", "os", "palavra",
     "palavras", "para", "periodo", "pode", "por", "porfavor", "posso", "poderia",
-    "pesquisa", "pesquise", "remove", "remover", "retira", "retirar",
+    "pesquisa", "pesquisar", "pesquise", "procurar", "procure", "remove", "remover", "retira", "retirar", "sim",
     "quais", "que", "quero", "recorte", "resultado", "resultados", "se",
     "seria", "seriam", "so", "sobre", "tambem", "termo", "termos", "tira", "tirar", "tire",
     "um", "uma",
@@ -175,6 +192,40 @@ def _acumular_tema(ementa: str, dito: str) -> str:
     if _so_negacao(dito):
         return f"{ementa} {dito}".strip() if ementa else ementa
     return dito
+
+
+def so_confirma(texto: str) -> bool:
+    """A frase inteira só manda pesquisar ou aceita o filtro que já está montado."""
+    dobrado = _dobrar(" ".join(texto.split()))
+    return bool(_COMANDO_INTEIRO.match(dobrado) or _ACEITE.match(dobrado))
+
+
+def intencao(texto: str, filtros: dict[str, str] | None, etapa: str, hoje: date) -> str:
+    """filtro enquanto o recorte está aberto. pesquisa quando a busca já pode sair. modelo numa pergunta aberta."""
+    original = " ".join(texto.split())
+    if not original:
+        return "filtro"
+    anterior = filtros or {}
+    dobrado = _dobrar(original)
+    if _PAGINA.search(dobrado):
+        return "modelo" if etapa == "pesquisa" else "filtro"
+    if _COMANDO_INTEIRO.match(dobrado) or _COMECA_COMANDO.match(dobrado):
+        return "pesquisa"
+    if etapa != "pesquisa" and _ACEITE.match(dobrado) and anterior.get("ementa"):
+        return "pesquisa"
+    if _ABERTA.search(dobrado) and not _SOBRE.search(dobrado) and not _SEM_DATA.search(dobrado):
+        return "modelo"
+    dito = tema_dito(original, hoje)
+    tem_periodo = any(item[3] for item in _periodos(dobrado, hoje))
+    if dito and tem_periodo:
+        return "pesquisa"
+    if tem_periodo and not dito and not anterior.get("ementa"):
+        return "pesquisa"
+    if _PROCESSO.fullmatch(original):
+        return "pesquisa"
+    if etapa == "pesquisa":
+        return "pesquisa"
+    return "filtro"
 
 
 def entender(texto: str, filtros: dict[str, str] | None, hoje: date) -> dict[str, str] | None:

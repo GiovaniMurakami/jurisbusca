@@ -1,6 +1,6 @@
 """Versão vigente dos termos e da política de privacidade."""
 
-VERSAO = "2026-10-24"
+VERSAO = "2026-10-25"
 CONTATO = "giovani.murakami@outlook.com"
 
 

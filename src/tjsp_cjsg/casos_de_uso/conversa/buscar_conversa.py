@@ -24,6 +24,11 @@ class BuscarConversa:
             return {}
         return {str(chave): str(valor) for chave, valor in bruto.items() if str(valor).strip()}
 
+    def etapa(self, email: str, conversation_id: str) -> str:
+        item = da_conta(self.repositorio, email, conversation_id)
+        valor = str(item.get("etapa") or "")
+        return valor if valor in {"filtro", "pesquisa"} else "filtro"
+
 
 def get_conversation(email: str, conversation_id: str, store: Store | None = None) -> dict:
     return BuscarConversa.criar(tabela(store)).executar(email, conversation_id)

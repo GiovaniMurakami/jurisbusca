@@ -48,7 +48,7 @@ def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
     first = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "erro médico oftalmológico"},
+        {"pergunta": "por que a primeira busca ficou assim?"},
         cookie=token,
     )
     second = _request(
@@ -62,7 +62,7 @@ def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
     assert sessions[0] == sessions[1]
     body = json.loads(second["body"])
     assert [item["papel"] for item in body["mensagens"]] == ["user", "assistant", "user", "assistant"]
-    assert body["titulo"] == "erro médico oftalmológico"
+    assert body["titulo"] == "por que a primeira busca ficou assim?"
 
 
 def test_a_token_limit_without_decisions_is_retried_on_a_new_session(monkeypatch):
@@ -90,7 +90,7 @@ def test_a_token_limit_without_decisions_is_retried_on_a_new_session(monkeypatch
     sent = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral"},
+        {"pergunta": "por que a busca deu isso?"},
         cookie=token,
     )
 
@@ -126,13 +126,13 @@ def test_a_second_token_failure_stays_out_of_the_history(monkeypatch):
     failed = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral"},
+        {"pergunta": "por que a busca deu isso?"},
         cookie=token,
     )
     sent = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral de novo"},
+        {"pergunta": "por que de novo?"},
         cookie=token,
     )
 
@@ -184,7 +184,7 @@ def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
         cookie=token,
     )
 
-    assert len(recebidas) == 1
+    assert recebidas == []
     assert buscas[0].ementa == ""
     assert buscas[0].classe == "Apelação Criminal"
     assert buscas[0].inicio
@@ -207,7 +207,12 @@ def test_dropping_the_date_keeps_the_theme_of_the_thread(monkeypatch):
 
     def busca(params, **_kwargs):
         buscas.append(params)
-        return {"total": 0, "busca_ampla": False, "filtros": {"ementa": params.ementa}, "decisoes": []}
+        return {
+            "total": 0,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa, "inicio": params.inicio, "fim": params.fim},
+            "decisoes": [],
+        }
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
     monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
@@ -223,20 +228,22 @@ def test_dropping_the_date_keeps_the_theme_of_the_thread(monkeypatch):
     _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "inocente preso"},
+        {"pergunta": "inocente preso em fevereiro de 2026"},
         cookie=token,
     )
     second = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "sem filtro de data"},
+        {"pergunta": "tira esse intervalo"},
         cookie=token,
     )
 
-    assert len(recebidas) == 1
+    assert recebidas == []
     assert buscas[0].ementa == "inocente preso"
-    assert buscas[0].inicio == ""
-    assert buscas[0].fim == ""
+    assert buscas[0].inicio == "01/02/2026"
+    assert buscas[1].ementa == "inocente preso"
+    assert buscas[1].inicio == ""
+    assert buscas[1].fim == ""
     assert "sem filtro de data" in json.loads(second["body"])["mensagens"][-1]["texto"]
 
 
@@ -265,7 +272,7 @@ def test_the_agent_receives_the_whole_thread(monkeypatch):
     _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "estou com um caso de um cliente que ja foi declarado inocente porem ainda está aprisionado"},
+        {"pergunta": "por que o cliente declarado inocente ainda está aprisionado?"},
         cookie=token,
     )
     _request(
@@ -276,8 +283,8 @@ def test_the_agent_receives_the_whole_thread(monkeypatch):
     )
 
     assert len(recebidas) == 2
-    assert "declarado inocente" in recebidas[1]
-    assert 'Consulta no TJSP: ementa "inocente preso"' in recebidas[1]
+    assert "declarado inocente" in recebidas[0]
+    assert "por que a busca ficou assim?" in recebidas[1]
     assert "TEXTO LONGO QUE NAO PODE IR" not in recebidas[1]
 
 
@@ -307,8 +314,11 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
     )
 
     assert response["statusCode"] == 200
-    assert "tjsp-cjsg___buscar_trt15" in recebidas[0]
-    assert "horas extras" in recebidas[0]
+    assert recebidas == []
+    texto = json.loads(response["body"])["mensagens"][-1]["texto"]
+    assert "TRT15" in texto
+    assert "horas extras" in texto
+    assert "Filtro até aqui" in texto
     mensagem = json.loads(response["body"])["mensagens"][0]
     assert mensagem["texto"] == "horas extras"
     assert mensagem["tribunal"] == "TRT15"
@@ -351,7 +361,7 @@ def test_a_court_without_a_reader_has_no_tool(monkeypatch):
     response = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral", "tribunal": "TJRJ"},
+        {"pergunta": "por que essa corte não entra?", "tribunal": "TJRJ"},
         cookie=token,
     )
 
@@ -396,7 +406,7 @@ def test_a_share_link_reads_the_thread_without_a_session(monkeypatch):
     _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral"},
+        {"pergunta": "por que a busca deu isso?"},
         cookie=token,
     )
 
@@ -409,7 +419,7 @@ def test_a_share_link_reads_the_thread_without_a_session(monkeypatch):
     assert json.loads(again["body"])["token"] == link
     body = json.loads(public["body"])
     assert public["statusCode"] == 200
-    assert body["titulo"] == "dano moral"
+    assert body["titulo"] == "por que a busca deu isso?"
     assert body["mensagens"][1]["texto"] == "achei o julgado"
     assert "email" not in body
 
@@ -467,10 +477,16 @@ def test_a_later_day_keeps_the_theme_named_earlier_in_the_conversation(monkeypat
         {"pergunta": "danos morais"},
         cookie=token,
     )
-    sent = _request(
+    _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
         {"pergunta": "primeiro de setembro de 2019"},
+        cookie=token,
+    )
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "pode pesquisar"},
         cookie=token,
     )
 
@@ -528,7 +544,7 @@ def test_a_named_year_is_searched_without_asking_the_model(monkeypatch):
         cookie=token,
     )
 
-    assert len(chamadas) == 1
+    assert chamadas == []
     assert buscas[0].ementa == "embriaguez"
     assert buscas[0].inicio == "01/01/2024"
     assert buscas[0].fim == "31/12/2024"
@@ -595,8 +611,11 @@ def test_a_class_without_a_previous_term_still_reaches_the_model(monkeypatch):
         cookie=token,
     )
 
-    assert len(chamadas) == 1
-    assert "segue com o modelo" in json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert chamadas == []
+    texto = json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert "Filtro até aqui" in texto
+    assert "Apelação Criminal" in texto
+    assert "01/01/2024" in texto
 
 
 def test_a_court_without_a_reader_explains_the_limit_when_the_year_is_clear(monkeypatch):
@@ -676,10 +695,22 @@ def test_any_class_except_civil_appeal_is_left_out_of_the_sample(monkeypatch):
         {"pergunta": "danos morais"},
         cookie=token,
     )
-    sent = _request(
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "em setembro de 2019"},
+        cookie=token,
+    )
+    _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
         {"pergunta": "qualquer classe menos apelacao civel"},
+        cookie=token,
+    )
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "pode pesquisar"},
         cookie=token,
     )
 
@@ -816,8 +847,9 @@ def test_a_normal_thread_keeps_the_term_and_leaves_an_open_question_to_the_model
         assert sent["statusCode"] == 200
         return json.loads(sent["body"])["mensagens"][-1]["texto"]
 
-    assert "segue com o modelo" in enviar("embriaguez")
+    assert "Filtro até aqui" in enviar("embriaguez")
     ano = enviar("em 2024")
+    pesquisado = enviar("pode pesquisar")
     confirmado = enviar("nao, eu quero o termo embriaguez e a data de filtro é o ano de 2024")
     aberto = enviar("por que a busca deu isso?")
 
@@ -825,10 +857,12 @@ def test_a_normal_thread_keeps_the_term_and_leaves_an_open_question_to_the_model
     assert buscas[0].inicio == "01/01/2024"
     assert buscas[0].fim == "31/12/2024"
     assert "NÃO" not in buscas[1].ementa
+    assert "Filtro até aqui" in ano
     assert "01/01/2024" in ano
+    assert "EMBRIAGUEZ AO VOLANTE." in pesquisado
     assert "EMBRIAGUEZ AO VOLANTE." in confirmado
     assert aberto == "segue com o modelo"
-    assert len(chamadas) == 2
+    assert len(chamadas) == 1
 
 
 def test_a_thread_names_a_new_theme_and_shortens_the_later_close(monkeypatch):
@@ -1019,7 +1053,7 @@ def test_signup_without_acceptance_is_refused():
     assert recusado["statusCode"] == 400
     assert "termos" in json.loads(recusado["body"])["erro"]
     publicado = json.loads(termos["body"])
-    assert publicado["versao"] == "2026-10-24"
+    assert publicado["versao"] == "2026-10-25"
     assert "@" in publicado["contato"]
 
 

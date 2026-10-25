@@ -327,6 +327,9 @@ def test_the_person_can_drop_the_date_filter():
         "qualquer data",
         "não quero filtro de data",
         "deixa sem data",
+        "tira esse intervalo",
+        "sem intervalo",
+        "ignora o intervalo",
     )
 
     for frase in frases:
@@ -336,6 +339,24 @@ def test_the_person_can_drop_the_date_filter():
         assert leitura["fim"] == "", frase
         assert leitura["classe"] == "Habeas Corpus", frase
         assert leitura["sem_data"] == "1", frase
+
+
+def test_the_filter_stage_waits_and_a_complete_phrase_searches():
+    from tjsp_cjsg.dominio.entidade.linguagem import intencao
+
+    anterior = {"ementa": "inocente preso", "inicio": "01/02/2026", "fim": "28/02/2026"}
+
+    assert intencao("inocente preso", {}, "filtro", HOJE) == "filtro"
+    assert intencao("inocente preso em janeiro de 2026", {}, "filtro", HOJE) == "pesquisa"
+    assert intencao("em fevereiro", anterior, "filtro", HOJE) == "filtro"
+    assert intencao("tira esse intervalo", anterior, "filtro", HOJE) == "filtro"
+    assert intencao("pode pesquisar", anterior, "filtro", HOJE) == "pesquisa"
+    assert intencao("sim", anterior, "filtro", HOJE) == "pesquisa"
+    assert intencao("28 de fevereiro de 2001", {}, "filtro", HOJE) == "pesquisa"
+    assert intencao("em 2024", anterior, "pesquisa", HOJE) == "pesquisa"
+    assert intencao("tira esse intervalo", anterior, "pesquisa", HOJE) == "pesquisa"
+    assert intencao("por que a busca ficou assim?", anterior, "pesquisa", HOJE) == "modelo"
+    assert intencao("próxima página", anterior, "pesquisa", HOJE) == "modelo"
 
 
 def test_a_new_year_still_wins_when_the_person_drops_the_old_date():
