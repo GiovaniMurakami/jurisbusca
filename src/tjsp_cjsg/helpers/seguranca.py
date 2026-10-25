@@ -95,7 +95,7 @@ def sanitizar(valor: object) -> object:
 
 
 def regra(method: str, path: str) -> tuple[str, str] | None:
-    if method == "POST" and path in {"/signup", "/login", "/confirmar", "/email/reenviar", "/senha/esqueci", "/senha/redefinir"}:
+    if method == "POST" and path in {"/signup", "/login", "/confirmar", "/email/reenviar", "/senha/esqueci", "/senha/redefinir", "/oauth/authorize", "/oauth/token", "/oauth/register"}:
         return "auth", MSG_TENTATIVAS
     if method == "POST" and path == "/logout":
         return "conta", MSG_TENTATIVAS

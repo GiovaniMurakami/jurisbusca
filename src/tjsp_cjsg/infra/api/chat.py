@@ -81,7 +81,7 @@ def handler(event, context):
 def _tratar(event: dict) -> dict:
     method = event.get("requestContext", {}).get("http", {}).get("method", "POST")
     path = _path(event)
-    if not origem_permitida(_header(event, "origin")) and path != "/mcp":
+    if not origem_permitida(_header(event, "origin")) and path != "/mcp" and not _oauth(path):
         return _http(403, {"erro": "Origem não permitida."})
     if len(_corpo(event)) > MAX_CORPO:
         return _http(413, {"erro": "O pedido passou do tamanho permitido."})
@@ -94,6 +94,11 @@ def _tratar(event: dict) -> dict:
     if path == "/stripe/webhook" and method == "POST":
         return _webhook(event)
     try:
+        if _oauth(path):
+            _anotar(_reservar(event, {}, method, path))
+            from tjsp_cjsg.infra.mcp.oauth import atender as atender_oauth
+
+            return atender_oauth(event, method, path)
         body = _json(event)
         _anotar(_reservar(event, body, method, path))
         if path in {"", "/"} and method == "POST":
@@ -1283,6 +1288,12 @@ def _header(event: dict, name: str) -> str:
         if str(key).lower() == name:
             return str(value)
     return ""
+
+
+def _oauth(path: str) -> bool:
+    from tjsp_cjsg.infra.mcp.oauth import caminho
+
+    return caminho(path)
 
 
 def _path(event: dict) -> str:

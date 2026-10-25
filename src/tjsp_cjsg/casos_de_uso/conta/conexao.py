@@ -75,9 +75,16 @@ def _url_publica() -> str:
 
 def encerrar_conexao(table: Store, email: str) -> None:
     item = table.get(f"USER#{email}", "CONN")
-    if item is None:
-        return
-    chave = str(item.get("chave") or "")
-    if chave:
-        table.delete(f"CONN#{chave}", "CONN")
-    table.delete(f"USER#{email}", "CONN")
+    if item is not None:
+        chave = str(item.get("chave") or "")
+        if chave:
+            table.delete(f"CONN#{chave}", "CONN")
+        table.delete(f"USER#{email}", "CONN")
+    for oauth in table.query_pk(f"USER#{email}", "OAUTH"):
+        chave = str(oauth.get("chave") or "")
+        refresh = str(oauth.get("refresh") or "")
+        if chave:
+            table.delete(f"CONN#{chave}", "CONN")
+        if refresh:
+            table.delete(f"RFR#{refresh}", "RFR")
+        table.delete(f"USER#{email}", str(oauth.get("sk") or ""))

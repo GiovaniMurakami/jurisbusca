@@ -167,11 +167,11 @@ export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (pat
       <h2>Claude no site</h2>
       <p>
         Em Configurações, abra Conectores e adicione um conector personalizado. O nome pode ser JurisBusca. O endereço é o de cima.
-        Em cabeçalhos do pedido, o nome é <code>Authorization</code> e o valor é <code>Bearer</code> seguido do token, com o espaço.
-        O Claude envia o valor como foi escrito.
+        Em Authentication, escolha Sign in now. Em OAuth client, Claude’s published identity ou Register automatically servem.
+        O transporte fica em Streamable HTTP. O Claude abre o login desta conta e a pessoa autoriza.
       </p>
       <p>
-        Se a conta não mostrar o campo de cabeçalhos, o conector do site ainda não envia esse token. Use o Claude Code ou o Cursor.
+        O campo de cabeçalho, quando a conta do Claude mostra, continua valendo: o nome é <code>Authorization</code> e o valor é <code>Bearer</code> seguido do token, com No sign-in.
       </p>
       <h2>Claude Code</h2>
       <p>No arquivo de MCP do Claude Code, troque <code>SEU_TOKEN</code> pelo token da conta.</p>

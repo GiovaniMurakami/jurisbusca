@@ -29,7 +29,7 @@ def atender(event: dict, method: str, *, email_de, chamar) -> tuple[int, object,
         return (
             401,
             _erro(mensagem.get("id"), "Entre para continuar."),
-            {"www-authenticate": 'Bearer realm="jurisbusca"'},
+            {"www-authenticate": _autenticacao()},
         )
     sessao = _sessao(event)
     session = Session()
@@ -66,6 +66,12 @@ def _sessao(event: dict) -> str:
             if len(texto) >= 33:
                 return texto
     return str(uuid.uuid4())
+
+
+def _autenticacao() -> str:
+    from tjsp_cjsg.infra.mcp.oauth import cabecalho_autenticacao
+
+    return cabecalho_autenticacao()
 
 
 def _erro(request_id, message: str) -> dict:
