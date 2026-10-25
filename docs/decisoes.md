@@ -114,7 +114,7 @@ O site de produção é `https://main.d34vbamn1fgnay.amplifyapp.com`. Homologaç
 
 O deploy pelo Actions repete o `cdk deploy`. Não muda modelo, teto de tokens nem prompt. No commit que criou os workflows, a URL da função de chat passou a aceitar só as origens do site e do localhost, com credencial, e o pacote da função passou a levar o pacote `tjsp_cjsg` inteiro. Sem `--context contact`, o User-Agent da busca fica `consulta-pontual`.
 
-A release `v0.3.0` está em `main`. Ela publica a leitura do período, do OU, do NÃO e da classe deixada de fora, e a volta para a primeira página quando a pessoa não pediu outra. A `v0.2.0` limitou a geração a 2048 tokens, separou as stacks e acrescentou arquivar, compartilhar e o seletor das cortes.
+A release `v0.4.0` está em `main`. Ela publica o começo da conversa com tema e período, o botão para pesquisar o filtro já montado, e o recorte quando a consulta não encontra julgado. O cadastro exige o aceite dos termos vigentes. O plano Teste inclui 15 mensagens no período. A `v0.3.0` publica a leitura do período, do OU, do NÃO e da classe deixada de fora, e a volta para a primeira página quando a pessoa não pediu outra. A `v0.2.0` limitou a geração a 2048 tokens, separou as stacks e acrescentou arquivar, compartilhar e o seletor das cortes.
 
 ## Conta, termos e franquia
 
