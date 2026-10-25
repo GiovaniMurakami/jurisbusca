@@ -3,7 +3,7 @@ name: Deploy produção
 on:
   push:
     branches:
-      - main
+      - production
   workflow_dispatch:
 
 permissions:
