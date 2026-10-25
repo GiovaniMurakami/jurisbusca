@@ -384,7 +384,7 @@ def _formulario_html(pedido: dict, cliente: dict, email: str, aviso: str) -> str
         botao = "Entrar e autorizar"
     return _documento(
         "Autorizar",
-        f"{alerta}{conta}<form method=\"post\" action=\"/oauth/authorize\">{ocultos}{campos}<button type=\"submit\">{botao}</button></form>",
+        f"{alerta}{conta}<form method=\"post\">{ocultos}{campos}<button type=\"submit\">{botao}</button></form>",
     )
 
 
@@ -432,4 +432,8 @@ def _json(status: int, body) -> dict:
 def _html(status: int, documento: str) -> dict:
     headers = cabecalhos()
     headers["content-type"] = "text/html; charset=utf-8"
+    headers["content-security-policy"] = headers["content-security-policy"].replace(
+        "form-action 'self'",
+        f"form-action 'self' {_emissor()}",
+    )
     return {"statusCode": status, "headers": headers, "body": documento}
