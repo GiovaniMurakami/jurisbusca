@@ -1002,6 +1002,73 @@ def test_a_period_is_dropped_on_tjdft_and_kept_as_juntada_on_trt15(monkeypatch):
     assert "juntada de 01/01/2024 a 31/12/2024" in trt
     assert "A data é a de juntada." in trt
 
+    es = enviar("TJES")
+    pa = enviar("TJPA")
+    assert buscas[2].tribunal == "TJES"
+    assert buscas[2].inicio == "01/01/2024"
+    assert "juntada de 01/01/2024 a 31/12/2024" in es
+    assert buscas[3].tribunal == "TJPA"
+    assert buscas[3].inicio == "01/01/2024"
+    assert "julgamento de 01/01/2024 a 31/12/2024" in pa
+    assert "não envia o período" not in es
+    assert "não envia o período" not in pa
+
+
+def test_a_saved_page_button_searches_again_without_the_model(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    buscas = []
+    chamadas = []
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {
+            "total": 4,
+            "busca_ampla": False,
+            "filtros": {
+                "ementa": params.ementa,
+                "inicio": params.inicio,
+                "fim": params.fim,
+            },
+            "decisoes": [
+                {
+                    "processo": "0000001-11.2024.8.26.0001",
+                    "classe": "Apelação Cível",
+                    "relator": "Ana",
+                    "ementa": "DANO MORAL.",
+                    "data_julgamento": "02/03/2024",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+                }
+            ],
+        }
+
+    def responder(pergunta, sessao, documento=""):
+        del sessao, documento
+        chamadas.append(pergunta)
+        return "segue com o modelo"
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.recorte@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "dano moral em 2024"},
+        cookie=token,
+    )
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "próxima página", "recorte": {"pagina": 2}},
+        cookie=token,
+    )
+
+    assert sent["statusCode"] == 200
+    assert chamadas == []
+    assert buscas[1].pagina == 2
+    assert buscas[1].ementa == "dano moral"
+    assert buscas[1].inicio == "01/01/2024"
+
 
 def test_a_date_alone_is_searched_without_a_theme(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")

@@ -37,6 +37,6 @@ jobs:
         working-directory: web
         run: npm ci
 
-      - name: Verificar TypeScript
+      - name: Build da página
         working-directory: web
-        run: npx tsc --noEmit
+        run: npm run build

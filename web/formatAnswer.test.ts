@@ -211,14 +211,14 @@ assert.deepEqual(
 const destaque = partirDestaque("ERRO MEDICO e medicos.", ["médico"]);
 assert.deepEqual(destaque.filter((parte) => parte.destaque).map((parte) => parte.texto), ["MEDICO"]);
 assert.deepEqual(acoesDaResposta("Pode pesquisar assim, ou ajustar o filtro."), [
-  { rotulo: "Pesquisar assim", frase: "pesquisar" },
+  { rotulo: "Pesquisar assim", frase: "pesquisar", recorte: { confirmar: true } },
 ]);
 assert.deepEqual(acoesDaResposta("A consulta não encontrou julgados com esses filtros."), [
-  { rotulo: "Sem período", frase: "sem período" },
-  { rotulo: "Qualquer classe", frase: "qualquer classe" },
+  { rotulo: "Sem período", frase: "sem período", recorte: { sem_periodo: true } },
+  { rotulo: "Qualquer classe", frase: "qualquer classe", recorte: { qualquer_classe: true } },
 ]);
 assert.deepEqual(acoesDaResposta("Nas páginas lidas, as decisões eram dessa classe."), [
-  { rotulo: "Qualquer classe", frase: "qualquer classe" },
+  { rotulo: "Qualquer classe", frase: "qualquer classe", recorte: { qualquer_classe: true } },
 ]);
 assert.deepEqual(acoesDaResposta(`Processo: ${criminal}\nA consulta não encontrou julgados.`), []);
 

@@ -245,6 +245,28 @@ def test_search_retries_once_when_the_court_does_not_answer():
     assert payload["decisoes"][0]["processo"] == "1015366-43.2020.8.26.0008"
 
 
+def test_search_does_not_retry_when_the_court_is_slow():
+    class Lento:
+        def __init__(self) -> None:
+            self.posts = 0
+
+        def post_form(self, url: str, fields: list[tuple[str, str]]) -> str:
+            del url, fields
+            self.posts += 1
+            raise SearchError("O e-SAJ demorou para responder.")
+
+        def get(self, url: str) -> str:
+            raise AssertionError(url)
+
+    cliente = Lento()
+    pausas: list[int] = []
+    with pytest.raises(SearchError, match="demorou"):
+        search(SearchParams(ementa="dano moral"), client=cliente, today=TODAY, sleeper=pausas.append)
+
+    assert cliente.posts == 1
+    assert pausas == []
+
+
 def test_search_does_not_retry_an_http_error():
     class Http:
         def __init__(self) -> None:
@@ -458,7 +480,10 @@ def test_each_readable_site_is_its_own_tool():
     tjdft = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TJDFT")
     trt = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TRT15")
     assert "classe" in tjsp.esquema["properties"]
-    assert "inicio" not in tjdft.esquema["properties"]
+    assert "intervalo" in tjdft.descricao
+    assert "inicio" in tjdft.esquema["properties"]
+    tjes = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TJES")
+    assert "juntada" in tjes.descricao
     assert "10" in trt.esquema["properties"]["pagina"]["description"]
 
 

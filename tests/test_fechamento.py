@@ -163,7 +163,7 @@ def test_the_same_close_stays_in_the_prompt_the_page_and_the_broad_notice():
     fontes = [
         RAIZ / "agent" / "system_prompt.txt",
         RAIZ / "web" / "src" / "formatAnswer.ts",
-        RAIZ / "src" / "tjsp_cjsg" / "infra" / "api" / "chat.py",
+        RAIZ / "src" / "tjsp_cjsg" / "casos_de_uso" / "consulta" / "resposta.py",
         RAIZ / "src" / "tjsp_cjsg" / "infra" / "busca" / "pesquisa.py",
         RAIZ / "docs" / "decisoes.md",
         RAIZ / "AGENTS.md",
