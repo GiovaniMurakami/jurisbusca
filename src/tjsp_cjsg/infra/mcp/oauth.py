@@ -432,8 +432,9 @@ def _json(status: int, body) -> dict:
 def _html(status: int, documento: str) -> dict:
     headers = cabecalhos()
     headers["content-type"] = "text/html; charset=utf-8"
+    origem = _emissor()
     headers["content-security-policy"] = headers["content-security-policy"].replace(
         "form-action 'self'",
-        f"form-action 'self' {_emissor()}",
+        f"form-action {origem}/ {origem}/oauth/authorize",
     )
     return {"statusCode": status, "headers": headers, "body": documento}
