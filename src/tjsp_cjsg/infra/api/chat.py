@@ -41,6 +41,7 @@ from tjsp_cjsg.casos_de_uso.consulta.resposta import (
     _FECHAMENTO,
     _estouro,
     _limite_de_geracao,
+    _milhar,
     _texto_da_consulta,
     incluir_ementas,
 )
@@ -696,10 +697,19 @@ def _resposta_lida(consulta: dict, leitura: dict[str, str]) -> str:
                 "Dá para pedir outra classe ou qualquer classe. "
                 f"{aviso}"
             ).strip()
-        vazio = (
-            "A consulta não encontrou julgados com esses filtros. "
-            "Dá para ampliar o período, pedir qualquer classe ou usar um termo mais curto."
-        )
+        total = consulta.get("total")
+        if isinstance(total, int) and total > 0:
+            julgados = "julgado" if total == 1 else "julgados"
+            vazio = (
+                f"A consulta encontrou {_milhar(total)} {julgados}. "
+                "Nenhuma ementa desta página repete os termos da busca. "
+                "Dá para usar um termo mais específico."
+            )
+        else:
+            vazio = (
+                "A consulta não encontrou julgados com esses filtros. "
+                "Dá para ampliar o período, pedir qualquer classe ou usar um termo mais curto."
+            )
         return f"{frase} {vazio} {aviso}".strip()
     corpo = _texto_da_consulta(consulta)
     if leitura.get("sem_data"):

@@ -19,7 +19,7 @@ import urllib.request
 from datetime import datetime
 
 from tjsp_cjsg.infra.busca.leitura import Decisao, Pagina, html_text
-from tjsp_cjsg.infra.busca.pesquisa import SearchError, SearchParams, build_response, validate
+from tjsp_cjsg.infra.busca.pesquisa import SearchError, SearchParams, build_response, texto_repete, validate
 from tjsp_cjsg.dominio.entidade.corte import TRT15, TRTS, codigo_tribunal, rotulo_trt
 
 SEARCH_URL = (
@@ -195,21 +195,29 @@ def _decisao(item: dict, tipo: str, consulta: str, codigo: str) -> Decisao:
 
 def _ementa(item: dict, tipo: str, consulta: str) -> tuple[str, bool]:
     bruto = item.get("ementa") if tipo == "A" else item.get("conteudoDocumento")
-    if isinstance(bruto, str) and bruto.strip():
-        texto = html_text(bruto)
-        if tipo == "D" and len(texto) > _EMENTA_LIMITE:
-            return texto[:_EMENTA_LIMITE].rstrip(), True
-        return texto, False
+    oficial = html_text(bruto) if isinstance(bruto, str) else ""
     if tipo != "A":
-        return "", False
+        if oficial and len(oficial) > _EMENTA_LIMITE:
+            return oficial[:_EMENTA_LIMITE].rstrip(), True
+        return oficial, False
+    if oficial and texto_repete(oficial, consulta):
+        return oficial, False
+    trecho, cortado = _trecho_do_acordao(item, consulta)
+    if oficial and trecho:
+        return f"{oficial}\n\nTrecho do acórdão: {trecho}", cortado
+    if trecho:
+        return f"O tribunal não trouxe a ementa. Trecho do acórdão: {trecho}", cortado
+    return oficial, False
+
+
+def _trecho_do_acordao(item: dict, consulta: str) -> tuple[str, bool]:
     corpo = item.get("textoAcordao") or item.get("highlightTextoAcordao") or ""
     if not isinstance(corpo, str) or not corpo.strip():
         return "", False
     texto = html_text(corpo)
-    if not texto:
+    if not texto or not texto_repete(texto, consulta):
         return "", False
-    trecho, cortado = _trecho(texto, consulta)
-    return f"O tribunal não trouxe a ementa. Trecho do acórdão: {trecho}", cortado
+    return _trecho(texto, consulta)
 
 
 def _trecho(texto: str, consulta: str) -> tuple[str, bool]:
@@ -220,11 +228,18 @@ def _trecho(texto: str, consulta: str) -> tuple[str, bool]:
     for palavra in consulta.replace('"', " ").split():
         if len(palavra) < 4:
             continue
-        indice = baixo.find(_sem_acento(palavra))
+        indice = _indice_do_termo(baixo, _sem_acento(palavra))
         if indice >= 0:
             inicio = max(0, indice - 180)
             break
     return texto[inicio : inicio + _EMENTA_LIMITE].strip(), True
+
+
+def _indice_do_termo(texto: str, termo: str) -> int:
+    achado = re.search(rf"(?<![a-z0-9]){re.escape(termo)}(?![a-z0-9])", texto)
+    if achado:
+        return achado.start()
+    return texto.find(termo)
 
 
 def _sem_acento(texto: str) -> str:

@@ -327,6 +327,14 @@ def _ementa_has_terms(ementa: str, terms: list[str], *, ou: bool = False) -> boo
     return hits >= needed
 
 
+def texto_repete(texto: str, consulta: str) -> bool:
+    terms = _content_terms(consulta)
+    if not terms:
+        return True
+    ou = " ou " in f" {_fold(consulta)} "
+    return _ementa_has_terms(texto, terms, ou=ou)
+
+
 def _fold(text: str) -> str:
     normalized = unicodedata.normalize("NFKD", text)
     without_marks = "".join(char for char in normalized if not unicodedata.combining(char))

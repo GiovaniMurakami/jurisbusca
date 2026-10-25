@@ -246,6 +246,85 @@ def test_trt15_finds_the_phrase_when_the_acordao_has_an_accent():
     assert "Dissídio coletivo" in decisao["ementa"]
 
 
+def test_trt_keeps_the_official_ementa_and_a_passage_with_the_term():
+    client = FakeTrt(
+        200,
+        {
+            "quantidadeTotal": 10000,
+            "documentos": [
+                {
+                    "numeroProcesso": "0100749-56.2024.5.01.0058",
+                    "classeProcesso": "Recurso Ordinário Trabalhista",
+                    "relator": "Relatora",
+                    "turma": "1ª Turma",
+                    "ementa": "<p>RECURSO ORDINÁRIO. VÍNCULO DE EMPREGO.</p>",
+                    "textoAcordao": "<p>" + ("testemunha " * 900) + "o reclamante fez um teste de três dias.</p>",
+                    "dataJulgamento": "10/10/2026",
+                    "dataJuntada": "11/10/2026",
+                }
+            ],
+        },
+    )
+
+    payload = search_trt(
+        SearchParams(ementa="teste", tribunal="TRT1"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    decisao = payload["decisoes"][0]
+    assert decisao["ementa"].startswith("RECURSO ORDINÁRIO. VÍNCULO DE EMPREGO.")
+    assert "Trecho do acórdão:" in decisao["ementa"]
+    assert "teste de três dias" in decisao["ementa"]
+    assert payload["total"] == 10000
+
+
+def test_a_matching_trt_ementa_stays_without_a_passage():
+    client = FakeTrt(
+        200,
+        {
+            "quantidadeTotal": 1,
+            "documentos": [
+                {
+                    "numeroProcesso": "0100749-56.2024.5.01.0058",
+                    "ementa": "<p>O teste admissional não foi anotado.</p>",
+                    "textoAcordao": "<p>texto longo do acórdão sobre outro assunto.</p>",
+                }
+            ],
+        },
+    )
+
+    payload = search_trt(
+        SearchParams(ementa="teste", tribunal="TRT1"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert payload["decisoes"][0]["ementa"] == "O teste admissional não foi anotado."
+    assert "Trecho do acórdão" not in payload["decisoes"][0]["ementa"]
+
+
+def test_a_page_with_a_total_and_no_matching_text_says_the_total():
+    from tjsp_cjsg.casos_de_uso.consulta.contexto import _avisos
+    from tjsp_cjsg.infra.api.chat import _resposta_lida
+
+    token = _avisos.set(("A data é a de juntada.",))
+    try:
+        texto = _resposta_lida(
+            {"total": 10000, "decisoes": [], "busca_ampla": True, "filtros": {}},
+            {"ementa": "teste"},
+        )
+    finally:
+        _avisos.reset(token)
+
+    assert "10.000" in texto
+    assert "Nenhuma ementa desta página repete os termos da busca." in texto
+    assert "não encontrou" not in texto
+    assert "A data é a de juntada." in texto
+
+
 def test_trt15_quotes_each_added_word():
     client = FakeTrt(200, {"quantidadeTotal": 0, "documentos": []})
 
