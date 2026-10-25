@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cria o plano Teste na conta Stripe: R$ 1 por mês, mensagens ilimitadas.
+"""Cria o plano Teste na conta Stripe: R$ 1 por mês, 15 mensagens.
 
 Lê STRIPE_SECRET_KEY do ambiente ou de um arquivo .env na raiz. Imprime só o
 id do preço. A chave não aparece na saída.

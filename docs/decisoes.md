@@ -14,7 +14,7 @@ Cada corte com leitura tem a própria ferramenta, no formato `tjsp-cjsg___buscar
 
 O tema vai no campo `ementa`, com duas a quatro palavras. Ou e não ditos na frase viram OU e NÃO na ementa, e o e-SAJ aplica esses operadores. O campo `livre` é uma expressão literal. Sinônimos ficam desligados. Uma ementa só permanece se repetir os termos da busca.
 
-A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. A resposta leva no máximo cinco decisões, também quando o total é menor que 40. Um recorte novo volta à página 1. Se a página consultada não tiver decisão e o total for maior que zero, a resposta usa a primeira página. Se o total passa de 40, a primeira frase diz que a busca é ampla, informa o total e sugere termos mais específicos tirados das ementas. A resposta pede um recorte: período, classe, comarca ou uma expressão mais específica. O número que a resposta diz ter encontrado é o campo `total`. Não é a quantidade de decisões dessa amostra. Se o modelo contar a amostra, ou se a geração estourar o limite, a função monta a resposta com o total, as cinco decisões e o fechamento.
+A busca pede uma página por vez, no máximo três. No e-SAJ são vinte decisões por página. No TRT-15 e no TJSC, dez. A resposta leva no máximo cinco decisões, também quando o total é menor que 40. Um recorte novo volta à página 1. Se a página consultada não tiver decisão e o total for maior que zero, a resposta usa a primeira página. Se o total passa de 40, a primeira frase diz que a busca é ampla, informa o total e sugere termos mais específicos tirados das ementas. A resposta pede um recorte: período, classe ou uma expressão mais específica. O número que a resposta diz ter encontrado é o campo `total`. Não é a quantidade de decisões dessa amostra. Se o modelo contar a amostra, ou se a geração estourar o limite, a função monta a resposta com o total, as cinco decisões e o fechamento.
 
 Datas vão no formato `DD/MM/AAAA`, as duas juntas. No TJSP elas filtram a data do julgamento. No TRT-15 e a data mostrada no TJES são a de juntada. No TJSC o período filtra a data da decisão. TJDFT, TJES e TJPA não recebem período nesta leitura, e a resposta repete esse aviso.
 
@@ -26,9 +26,27 @@ A primeira página do e-SAJ sai na hora. A pausa de um segundo fica antes da pá
 
 A mensagem seguinte continua a mesma consulta. O recorte mantém a ementa, a classe e os demais filtros, e muda só o que a pessoa pediu. A ementa da busca fica como está, mesmo com mais de quatro palavras.
 
-Semana passada, mês passado, ontem, hoje, um ano e um intervalo de datas são período. Entram em `inicio` e `fim`. Não viram texto de ementa nem de `livre`. Um ano, como em 2024, substitui o período já usado e vai de 01/01 a 31/12. Primeiro de setembro, ou 1º de setembro, é só esse dia, com o ano dito na frase. A ementa dessa busca é a última que a pessoa nomeou no fio, não o termo gravado na última consulta. Se a frase disser o termo, a ementa passa a ser só esse termo. Quando a função lê esse período ou esse termo, ela mesma faz a busca e escreve a resposta. A função grava os filtros da última ferramenta na conversa e os recoloca na mensagem seguinte, junto com a data de hoje em `America/Sao_Paulo`. O texto que a pessoa escreveu continua o que aparece na bolha. Uma consulta nova só começa quando o assunto muda.
+Semana passada, mês passado, ontem, hoje, um ano e um intervalo de datas são período. Entram em `inicio` e `fim`. Não viram texto de ementa nem de `livre`. Um ano, sem um número, vai da mesma data no ano anterior até hoje. Em 2024 substitui o período já usado e vai de 01/01 a 31/12. Primeiro de setembro, ou 1º de setembro, é só esse dia, com o ano dito na frase. A conversa tem duas etapas. Na primeira, a função monta o filtro e responde com o que já entendeu: tribunal, tema, período e classe. Não há julgado. Pergunta só o que ainda está em aberto. Tira esse intervalo, sem período e um mês dito na frase atualizam esse filtro. A pesquisa começa quando a frase já traz o tema e o período, quando a pessoa pede para pesquisar, ou quando aceita o filtro. Uma data sozinha, sem tema anterior, continua buscando esse dia. Depois da primeira pesquisa, o recorte seguinte busca de novo. A ementa dessa busca é a última que a pessoa nomeou no fio, não o termo gravado na última consulta. Se a frase disser o termo, a ementa passa a ser só esse termo. Sem filtro de data, ignora a data, sem período, tira a data, tira esse intervalo ou qualquer data tira o período e mantém o tema. Um mês dito sem ano, como fevereiro depois de janeiro de 2026, usa o ano que já está no fio. Quando a função lê esse período ou esse termo, ela mesma faz a busca e escreve a resposta. A função grava os filtros da última ferramenta na conversa e os recoloca na mensagem seguinte, junto com a data de hoje em `America/Sao_Paulo`. O texto que a pessoa escreveu continua o que aparece na bolha. A mensagem que segue para o agente leva o fio inteiro, da primeira até a anterior: o que a pessoa escreveu e a linha da consulta, sem reenviar a ementa do julgado. Uma narrativa ou uma referência ao tema, como esse tema, mantém a ementa da última busca. Uma consulta nova só começa quando o assunto muda.
 
 A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Esse id permanece na conversa. Se a ferramenta já devolveu as decisões, mesmo com o JSON cortado ou a geração no teto de tokens, a função monta a resposta com o total, no máximo cinco ementas e o fechamento, e a sessão permanece. Se a ferramenta não chegou, a função troca o id e tenta a mesma pergunta mais uma vez. A tentativa que falha não entra no histórico. A mensagem seguinte não abre outra sessão e não reenvia as ementas já citadas.
+
+## Por que a função lê a frase
+
+O modelo, com a instrução de repetir o período, manteve a semana já usada e colocou 2024 dentro da ementa. Na tentativa seguinte escreveu a chamada da ferramenta em prosa e disse que a consulta tinha zero julgados. A mesma busca no e-SAJ, embriaguez de 01/01/2024 a 31/12/2024, encontrou 2.005. Uma frase com período ou termo claro passa a ser lida pela função, que faz a busca e escreve a resposta. Petição e pergunta aberta continuam com o modelo. "E o que diz sobre dano moral?", depois de um tema, troca a ementa, mantém o período e a função faz a busca. "Por que a busca deu isso?" continua com o modelo. "Também" seguido de um termo acrescenta esse termo à ementa.
+
+"Primeiro de setembro de 2019" é o dia 01/09/2019. Ler "primeiro" como ementa e setembro como o mês inteiro citou embargos de declaração. A ementa é a última que a pessoa nomeou no fio, mesmo quando o filtro gravado na última busca ficou com a palavra errada. Uma frase que só diz a data, sem tema anterior, busca esse dia e não inventa ementa. O nome de uma classe no fio, como Apelação Criminal, é classe.
+
+O manual do TJSP descreve E, OU, NÃO, aspas, `*` e `?` na pesquisa livre. Os mesmos operadores no campo `dados.buscaEmenta` mudam o total: embriaguez encontrou 28.378, embriaguez NÃO volante encontrou 8.057, e embriaguez OU direção encontrou 57.910. A mesma frase com NÃO na pesquisa livre encontrou 39.104, porque esse campo percorre o acórdão inteiro. A frase da pessoa vai na ementa. O E é o padrão quando as palavras vêm juntas. "Não, eu quero" e "não quero" continuam uma correção. "Não whatsapp", depois de um tema, acrescenta NÃO e a data seguinte mantém a expressão. "Menos whatsapp" vira NÃO, porque whatsapp não é classe. "Menos apelação cível" não vai como NÃO: o formulário só recebe os códigos de classe que entram na busca. A amostra, em até três páginas, deixa essa classe de fora. O total continua o de todas as classes. Na conta, esse total ficou em 310 e a amostra trouxe agravo e embargos. No dia 01/09/2019, as páginas lidas dessa expressão eram Apelação Cível.
+
+Um tema novo substitui o anterior. "Dano moral ou dano material", depois de "danos morais" em 2024, encontrou 46.033. "Danos morais" no mesmo ano encontrou 155.250. O singular é outra consulta.
+
+A palavra depois de NÃO não precisa aparecer na ementa para a decisão permanecer. Com OU, basta um dos termos. Sem isso, o tribunal devolve a decisão e o filtro local a descarta.
+
+Trinta e sete julgados ocupam as páginas 1 e 2. O modelo avançou sozinho até a página 3, o total continuou 37 e a lista veio vazia. A sessão do harness ainda lembra o número da página. A função, depois da ferramenta, refaz a busca na página 1, salvo quando a pessoa pede a próxima. Uma página pedida, vazia, com total maior que zero, também usa a primeira.
+
+Enquanto uma busca está no ar, Nova conversa precisa abrir o fio vazio. O texto que ainda não foi enviado permanece no compositor. O pedido que já saiu continua: a conversa entra na lista na hora, com esse texto, e a resposta completa o item. Se o envio falha depois que a pessoa já saiu do fio, o texto volta para o compositor. Arquivar, restaurar e abrir conversa nova mostram o andamento no próprio botão. No plano, os botões do rodapé ocupam a largura do painel. Sair abre a página pública. Uma sessão que expira abre `/entrar`.
+
+A suíte importa o `botocore`. Instalar só o extra `dev` interrompe o deploy antes da stack. O workflow instala `dev` e `aws`.
 
 ## O que a resposta contém
 
@@ -52,7 +70,9 @@ Caso queira explorar mais julgados ou refinar a busca, dá para ajustar o recort
 Se precisar de outro recorte, é só dizer.
 ```
 
-Quando a ferramenta devolve decisões, a função escreve a resposta a partir delas: o total, no máximo cinco, a ementa inteira e esse fechamento. O texto do modelo não entra. A sugestão de cada linha sai do ano, da classe ou de um termo da ementa. Comarca e órgão julgador não entram no fechamento, porque a consulta não recorta por esses códigos. Se o título `Próximos passos` já está na resposta, ele fica como foi escrito e ninguém grava um segundo bloco. Se o modelo encerrar na última decisão e a ferramenta não trouxe decisões, `incluir_ementas` grava o texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Uma consulta sem decisão não ganha esse fechamento.
+Antes das decisões, uma linha diz a consulta que valeu: tribunal, ementa, período, classe e página. Se a ementa mudou só no singular ou no plural, a frase diz que são consultas diferentes. No TJDFT, no TJES e no TJPA, um período pedido não entra e a resposta avisa. No TRT-15 e no TJES a data é a de juntada. Cada decisão traz o relator. Na busca ampla a página mostra o total, os próximos passos e uma decisão; as outras ficam fechadas, com a ementa inteira ao abrir. A página seguinte é o botão Ver mais, até a página 3. Período, classe e expressão enviam o recorte. A partir da segunda resposta com decisões, o fechamento fica com o título e as três sugestões.
+
+Quando a ferramenta devolve decisões, a função escreve a resposta a partir delas: o total, no máximo cinco, a ementa inteira e esse fechamento. O texto do modelo não entra. A sugestão de cada linha sai do ano, da classe ou de um termo da ementa. Comarca e órgão julgador não entram no fechamento, porque a consulta não recorta por esses códigos. Se o título `Próximos passos` já está na resposta, ele fica como foi escrito e ninguém grava um segundo bloco. Se o modelo encerrar na última decisão e a ferramenta não trouxe decisões, `incluir_ementas` grava o texto. A página, em `prepararResposta`, também o coloca quando a resposta já gravada cita um processo e não tem o título. Uma consulta sem decisão não ganha esse fechamento. A frase diz que não encontrou julgados e que dá para ampliar o período, pedir qualquer classe ou usar um termo mais curto. Quando a amostra deixou uma classe de fora, a frase diz que dá para pedir outra classe ou qualquer classe. A página mostra Pesquisar assim quando o filtro já pode ser buscado, e Sem período ou Qualquer classe quando não há julgado. Esses botões enviam o recorte; não inventam decisão.
 
 Não tire o bloco para encurtar a resposta e não o esconda dentro da ementa. A frase não vira uma pergunta aberta. O recorte seguinte continua a mesma consulta.
 
@@ -64,7 +84,7 @@ A sessão é o cookie `tjsp_sessao`, HttpOnly, `SameSite=Lax` e `Secure` fora do
 
 Login e cadastro aceitam 60 tentativas em 15 minutos. Leitura, 120. Mutação, 72. Consulta ao agente, 48. O contador fica na tabela, em `RATE#`.
 
-A mensagem só segue para o agente se a conta tem assinatura vigente. O plano publicado é o Teste: R$ 1 por mês, mensagens ilimitadas, lookup `assessor_teste`. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
+A mensagem só segue para o agente se a conta tem assinatura vigente e o aceite da versão vigente dos termos. O plano publicado é o Teste: R$ 1 por mês, 15 mensagens no período, lookup `assessor_teste`. Uma franquia ilimitada já gravada segue até a renovação. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
 
 O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `PROFILE` traz `plano` `bypass`, `franquia` `ilimitado` e `periodoFim` no futuro. O Stripe não grava nem substitui esse plano.
 
@@ -76,7 +96,7 @@ A preferência de som pode ficar no `localStorage`. A corte escolhida no composi
 
 ## Página
 
-`/` é a apresentação. `/entrar` cria a conta ou entra. `/app` é o chat. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
+`/` é a apresentação. `/entrar` cria a conta ou entra. `/app` é o chat. `/termos` e `/privacidade` são públicos. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
 
 No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do Assessor é o assistente robô.
 
@@ -94,4 +114,12 @@ O site de produção é `https://main.d34vbamn1fgnay.amplifyapp.com`. Homologaç
 
 O deploy pelo Actions repete o `cdk deploy`. Não muda modelo, teto de tokens nem prompt. No commit que criou os workflows, a URL da função de chat passou a aceitar só as origens do site e do localhost, com credencial, e o pacote da função passou a levar o pacote `tjsp_cjsg` inteiro. Sem `--context contact`, o User-Agent da busca fica `consulta-pontual`.
 
-A release `v0.2.0` está em `main`. O recorte que guarda os filtros da consulta anterior entrou no código depois dessa release e segue no próximo publish.
+A release `v0.4.0` está em `main`. Ela publica o começo da conversa com tema e período, o botão para pesquisar o filtro já montado, e o recorte quando a consulta não encontra julgado. O cadastro exige o aceite dos termos vigentes. O plano Teste inclui 15 mensagens no período. A `v0.3.0` publica a leitura do período, do OU, do NÃO e da classe deixada de fora, e a volta para a primeira página quando a pessoa não pediu outra. A `v0.2.0` limitou a geração a 2048 tokens, separou as stacks e acrescentou arquivar, compartilhar e o seletor das cortes.
+
+## Conta, termos e franquia
+
+O cadastro grava a versão dos termos e a data do aceite. Sem esse aceite a conta nova não abre, e a conta antiga não envia mensagem nem inicia outro pagamento. Apagar a conta não depende de aceite novo: a senha confere, o cliente sai do Stripe, e somem as conversas, os links e as sessões. Uma sessão antiga, aberta antes do ponteiro na conta, deixa de valer porque o perfil já não existe.
+
+O plano Teste passa a incluir 15 mensagens no período. Quem já tem `franquia` `ilimitado` no período corrente segue assim até a renovação. A tabela ganha recuperação pontual. Em produção ela permanece se a stack for removida.
+
+O contato do responsável é `giovani.murakami@outlook.com`. A versão vigente dos textos é `2026-10-25`.

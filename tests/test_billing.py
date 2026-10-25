@@ -57,14 +57,15 @@ def setup_function():
     set_pagamento(_Stripe())
 
 
-def test_the_only_published_plan_is_one_real_and_unlimited():
+def test_the_only_published_plan_is_one_real_with_fifteen_messages():
     planos = listar_planos()
 
     assert [item["id"] for item in planos] == ["teste"]
     assert planos[0]["centavos"] == 100
     assert planos[0]["preco"] == "R$ 1,00"
-    assert planos[0]["ilimitado"] is True
-    assert PLANOS["teste"].mensagens is None
+    assert planos[0]["ilimitado"] is False
+    assert planos[0]["mensagens"] == 15
+    assert PLANOS["teste"].mensagens == 15
     assert PLANOS["bypass"].publicado is False
     try:
         conceder_plano("ana@example.com", "bypass", customer_id="", subscription_id="", periodo_fim="2099-01-01T00:00:00+00:00")
@@ -194,7 +195,7 @@ def test_checkout_rejects_an_unknown_return_address():
     assert response["statusCode"] == 400
 
 
-def test_webhook_activates_the_unlimited_plan():
+def test_webhook_activates_the_fifteen_message_plan():
     _conta()
     event = {
         "id": "evt_1",
@@ -219,8 +220,56 @@ def test_webhook_activates_the_unlimited_plan():
     assert second["statusCode"] == 200
     assinatura = json.loads(me["body"])["assinatura"]
     assert assinatura["id"] == "teste"
-    assert assinatura["ilimitado"] is True
+    assert assinatura["ilimitado"] is False
+    assert assinatura["mensagens"] == 15
     assert assinatura["usadas"] == 0
+
+
+def test_an_unlimited_grant_lasts_until_the_period_changes():
+    from datetime import datetime, timezone
+
+    _conta()
+    fim = datetime.fromtimestamp(4102444800, timezone.utc).isoformat(timespec="seconds")
+    conceder_plano(
+        "ana@example.com",
+        "teste",
+        customer_id="cus_teste",
+        subscription_id="sub_teste",
+        periodo_fim=fim,
+        franquia="ilimitado",
+    )
+    mesmo = _request(
+        "POST",
+        "/stripe/webhook",
+        {
+            "id": "evt_mesmo",
+            "type": "customer.subscription.updated",
+            "data": {
+                "object": {
+                    "id": "sub_teste",
+                    "status": "active",
+                    "current_period_end": 4102444800,
+                    "customer": "cus_teste",
+                    "metadata": {"plano": "teste", "email": "ana@example.com"},
+                }
+            },
+        },
+        signature="assinatura-de-teste",
+    )
+
+    assert mesmo["statusCode"] == 200
+    durante = json.loads(_request("GET", "/me", cookie=_token_of("ana@example.com"))["body"])["assinatura"]
+    assert durante["ilimitado"] is True
+    conceder_plano(
+        "ana@example.com",
+        "teste",
+        customer_id="cus_teste",
+        subscription_id="sub_teste",
+        periodo_fim="2099-06-01T00:00:00+00:00",
+    )
+    seguinte = json.loads(_request("GET", "/me", cookie=_token_of("ana@example.com"))["body"])["assinatura"]
+    assert seguinte["ilimitado"] is False
+    assert seguinte["mensagens"] == 15
 
 
 def test_a_finite_allowance_stops_the_next_message(monkeypatch):
@@ -303,7 +352,7 @@ def test_signature_rejects_a_stale_stamp():
 
 
 def _conta() -> str:
-    signup("ana@example.com", "senha-forte")
+    signup("ana@example.com", "senha-forte", aceite=True)
     return _token_of("ana@example.com")
 
 

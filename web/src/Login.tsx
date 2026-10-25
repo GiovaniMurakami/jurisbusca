@@ -3,15 +3,19 @@ import { api } from "./api";
 import { Wordmark } from "./brand";
 import { Icon } from "./icons";
 import { Esqueleto } from "./Skeleton";
+import { BotaoTema } from "./modo";
 
 export function Login({
   onEnter,
   onHome,
+  onAbrir,
 }: {
-  onEnter: (email: string) => void;
+  onEnter: (email: string, termosAceitos?: boolean) => void;
   onHome: () => void;
+  onAbrir: (path: string) => void;
 }) {
   const [criar, setCriar] = useState(false);
+  const [aceite, setAceite] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [erro, setErro] = useState("");
@@ -22,11 +26,11 @@ export function Login({
     setEnviando(true);
     setErro("");
     try {
-      const account = await api<{ email: string }>(criar ? "/signup" : "/login", {
+      const account = await api<{ email: string; termos?: { aceito: boolean } }>(criar ? "/signup" : "/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(criar ? { email, password, aceite } : { email, password }),
       });
-      onEnter(account.email);
+      onEnter(account.email, account.termos ? account.termos.aceito : true);
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível entrar.");
     } finally {
@@ -37,6 +41,7 @@ export function Login({
   return (
     <main className="entrada">
       <form className="cartao" onSubmit={onSubmit}>
+        <BotaoTema />
         <Wordmark />
         <h1>{criar ? "Criar conta" : "Entrar"}</h1>
         <p className="linha">O assessor de jurisprudência. A conversa fica na sua conta.</p>
@@ -59,6 +64,23 @@ export function Login({
           minLength={8}
           required
         />
+        {criar ? (
+          <label className="aceite" htmlFor="aceite">
+            <input
+              id="aceite"
+              type="checkbox"
+              checked={aceite}
+              onChange={(event) => setAceite(event.target.checked)}
+              required
+            />
+            <span>
+              Li e aceito os{" "}
+              <a href="/termos" onClick={(event) => abrir(event, "/termos")}>termos de uso</a>
+              {" "}e a{" "}
+              <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade")}>política de privacidade</a>.
+            </span>
+          </label>
+        ) : null}
         {erro ? <p className="erro">{erro}</p> : null}
         <button type="submit" disabled={enviando} aria-busy={enviando}>
           {enviando ? (
@@ -91,4 +113,10 @@ export function Login({
       </form>
     </main>
   );
+
+  function abrir(event: { preventDefault: () => void; stopPropagation: () => void }, path: string) {
+    event.preventDefault();
+    event.stopPropagation();
+    onAbrir(path);
+  }
 }

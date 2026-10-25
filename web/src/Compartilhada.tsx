@@ -4,6 +4,7 @@ import { Mensagem, api } from "./api";
 import { Retrato } from "./brand";
 import { Icon } from "./icons";
 import { Esqueleto, EsqueletoFio } from "./Skeleton";
+import { BotaoTema } from "./modo";
 import { nomeTribunal } from "./tribunais";
 
 export function Compartilhada({ token, onHome }: { token: string; onHome: () => void }) {
@@ -47,10 +48,13 @@ export function Compartilhada({ token, onHome }: { token: string; onHome: () => 
             )}
           </h1>
         </div>
-        <button type="button" className="texto" onClick={onHome}>
-          <Icon nome="casa" />
-          Início
-        </button>
+        <div className="leitura-acoes">
+          <BotaoTema />
+          <button type="button" className="texto" onClick={onHome}>
+            <Icon nome="casa" />
+            Início
+          </button>
+        </div>
       </header>
       {erro ? <p className="erro">{erro}</p> : null}
       {mensagens === null && !erro ? <EsqueletoFio rotulo="Carregando a conversa" /> : null}

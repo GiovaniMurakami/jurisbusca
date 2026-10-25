@@ -45,6 +45,29 @@ h1 {
   font-size: 13px;
 }
 
+.compositor .erro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.compositor .erro button {
+  min-width: 0;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #ff3b30;
+  background: transparent;
+  color: #ff3b30;
+  font-size: 13px;
+}
+
+.compositor .erro button:focus-visible {
+  outline: 2px solid #ff3b30;
+  outline-offset: 2px;
+}
+
 .entrada {
   min-height: 100dvh;
   display: grid;
@@ -305,6 +328,8 @@ button.texto .esqueleto-no-botao,
 }
 
 .item-acoes {
+  position: relative;
+  z-index: 1;
   grid-row: 1;
   grid-column: 2;
   display: flex;
@@ -332,11 +357,71 @@ button.texto .esqueleto-no-botao,
 .item-acoes > button.feito,
 .item-acoes > button.feito .icone-svg { color: #248a3d; }
 
+.item-acoes > button.copiado {
+  background: #248a3d;
+}
+
+.item-acoes > button.copiado .icone-svg { color: #fff; }
+
 .lista-status {
   margin: 12px 0 0;
   color: #1d1d1f;
   font-size: 13px;
   font-weight: 590;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.lista-status.confirma {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #248a3d;
+  color: #fff;
+  font-size: 15px;
+}
+
+.lista-status.confirma .icone-svg { color: #fff; }
+
+.lista-status.link {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #1d1d1f;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.copia-aviso {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 0 auto 16px;
+  padding: 10px 16px;
+  border-radius: 980px;
+  background: #248a3d;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 590;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.copia-aviso .icone-svg { color: #fff; }
+
+.copia-aviso.link {
+  width: min(100%, 36rem);
+  border-radius: 16px;
+  background: #1d1d1f;
+  line-height: 1.4;
+  text-align: center;
+  user-select: text;
 }
 
 .item .item-aviso { color: #248a3d; font-weight: 590; }
@@ -589,6 +674,34 @@ button.menu { display: none; }
 
 .vazio p { color: #6e6e73; }
 
+.exemplos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+
+.exemplos button {
+  border: 1px solid #d2d2d7;
+  border-radius: 999px;
+  background: #fff;
+  color: #1d1d1f;
+  min-height: 40px;
+  padding: 0 14px;
+  font-weight: 510;
+}
+
+.exemplos button:hover {
+  border-color: #007aff;
+  color: #007aff;
+}
+
+.exemplos button:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+
 .vazio .icone-svg {
   display: block;
   width: 36px;
@@ -686,6 +799,78 @@ button.menu { display: none; }
 }
 
 .resposta li { margin: 8px 0; }
+
+.resposta button.recorte,
+.resposta .mais button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #007aff;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 590;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.resposta button.recorte::after,
+.resposta .mais button::after {
+  content: "›";
+  font-size: 18px;
+  line-height: 1;
+}
+
+.resposta li:has(> button.recorte) {
+  list-style: none;
+  margin-left: -1.1rem;
+}
+
+.resposta button.recorte:hover,
+.resposta .mais button:hover {
+  background: #0066d6;
+  color: #fff;
+}
+
+.resposta button.recorte:active,
+.resposta .mais button:active {
+  transform: translateY(1px);
+}
+
+.resposta button.recorte:focus-visible,
+.resposta .mais button:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+
+.resposta .mais {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.resposta mark {
+  background: #ffe8a3;
+  color: inherit;
+  padding: 0 0.08em;
+  border-radius: 2px;
+}
+
+.resposta details.amostra {
+  margin: 12px 0 16px;
+}
+
+.resposta details.amostra > summary {
+  cursor: pointer;
+  color: #007aff;
+  font-weight: 590;
+}
 
 .resposta li + li { margin-top: 10px; }
 
@@ -910,6 +1095,14 @@ button.menu { display: none; }
   box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.16);
 }
 
+.tribunal optgroup {
+  font-weight: 590;
+}
+
+.tribunal option:disabled {
+  color: #6e6e73;
+}
+
 .ouvindo {
   margin: 8px 0 0;
   color: #ff3b30;
@@ -1015,6 +1208,73 @@ button.menu { display: none; }
   margin: 0 auto;
 }
 
+.rodape nav {
+  display: flex;
+  gap: 16px;
+}
+
+.rodape a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.marca-botao {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.documento {
+  width: min(720px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 32px 0 64px;
+}
+
+.documento h1 {
+  margin: 8px 0 20px;
+  font-size: 40px;
+  letter-spacing: -0.03em;
+}
+
+.documento h2 {
+  margin: 32px 0 8px;
+  font-size: 22px;
+}
+
+.documento p {
+  margin: 0 0 12px;
+}
+
+.documento a, .cartao a, .linha a {
+  color: #007aff;
+}
+
+.aceite {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 8px;
+  color: #6e6e73;
+  font-size: 14px;
+}
+
+.aceite input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  padding: 0;
+}
+
+.apagar-conta {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: #ff3b30;
+  padding: 0;
+  min-height: 32px;
+  font-weight: 510;
+}
+
 .topo {
   position: sticky;
   top: 0;
@@ -1064,6 +1324,33 @@ button.menu { display: none; }
   min-height: 44px;
   padding: 0 18px;
   font-weight: 590;
+}
+
+button.tema {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 980px;
+  background: rgba(0, 0, 0, 0.06);
+  color: #1d1d1f;
+}
+
+button.tema:hover { background: rgba(0, 0, 0, 0.1); }
+
+.cartao > button.tema { justify-self: end; }
+
+.leitura-acoes {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .planos-lista {
@@ -1253,14 +1540,22 @@ button.menu { display: none; }
   border-top: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-tema="escuro"] {
+  color: #f5f5f7;
+  background: #1c1c1e;
+  color-scheme: dark;
+
+  .marca, .linha, .item span, .conta, .vazio p, .espera { color: #aeaeb2; }
+
+  .exemplos button {
+    background: #2c2c2e;
+    border-color: #3a3a3c;
     color: #f5f5f7;
-    background: #1c1c1e;
-    color-scheme: dark;
   }
 
-  .marca, .linha, .item span, .conta, .vazio p, .espera { color: #98989d; }
+  .exemplos button:hover { color: #409cff; border-color: #409cff; }
+
+  .resposta mark { background: #6b5420; color: #fff8e7; }
 
   .cartao input, .cartao textarea, input, textarea {
     background: #2c2c2e;
@@ -1285,6 +1580,18 @@ button.menu { display: none; }
 .compositor button.microfone.ativo { background: #ff3b30; color: #fff; }
 
   .resposta, .espera { background: #2c2c2e; }
+
+  .resposta button.recorte,
+  .resposta .mais button {
+    background: #0a84ff;
+    color: #fff;
+  }
+
+  .resposta button.recorte:hover,
+  .resposta .mais button:hover {
+    background: #409cff;
+    color: #fff;
+  }
 
   .resposta blockquote,
   .resposta .ementa { border-left-color: #48484a; }
@@ -1335,7 +1642,22 @@ button.menu { display: none; }
   .item-acoes > button.feito .icone-svg,
   .item .item-aviso { color: #30d158; }
 
+  .item-acoes > button.copiado {
+    background: #30d158;
+  }
+
+  .item-acoes > button.copiado .icone-svg { color: #fff; }
+
   .lista-status { color: #f5f5f7; }
+
+  .lista-status.confirma,
+  .copia-aviso {
+    background: #248a3d;
+    color: #fff;
+  }
+
+  .copia-aviso.link,
+  .lista-status.link { background: #3a3a3c; color: #fff; }
 
   .assinatura { color: #f5f5f7; }
 
@@ -1374,6 +1696,13 @@ button.menu { display: none; }
   .ficha { background: #1c1c1e; }
 
   .rodape { border-top-color: rgba(255, 255, 255, 0.1); }
+
+  button.tema {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f5f5f7;
+  }
+
+  button.tema:hover { background: rgba(255, 255, 255, 0.16); }
 }
 
 .cortina { display: none; }

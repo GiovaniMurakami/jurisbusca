@@ -19,7 +19,10 @@ class IdentificarSessao:
         session = self.repositorio.get(f"SESSION#{digest(token)}", "SESSION")
         if session is None or int(session.get("ttl", 0)) < epoca():
             return None
-        return str(session["email"])
+        email = str(session["email"])
+        if self.repositorio.get(f"USER#{email}", "PROFILE") is None:
+            return None
+        return email
 
 
 def email_from_token(token: str, store: Store | None = None) -> str | None:

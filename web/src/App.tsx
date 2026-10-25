@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { abrirCheckout, Plano } from "./billing";
 import { Compartilhada } from "./Compartilhada";
+import { Aceite, Privacidade, Termos } from "./Documentos";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
 import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
@@ -37,6 +38,7 @@ function normalize(path: string) {
 export function App() {
   const { path, go } = usePath();
   const [email, setEmail] = useState("");
+  const [termosAceitos, setTermosAceitos] = useState(true);
   const [estado, setEstado] = useState<"carregando" | "fora" | "dentro">("carregando");
   const [aviso, setAviso] = useState("");
   const [assinando, setAssinando] = useState("");
@@ -53,15 +55,16 @@ export function App() {
         }
       })
       .catch(() => {
-        setPlanos([{ id: "teste", nome: "Teste", preco: "R$ 1,00", intervalo: "mês", ilimitado: true, mensagens: null }]);
+        setPlanos([{ id: "teste", nome: "Teste", preco: "R$ 1,00", intervalo: "mês", ilimitado: false, mensagens: 15 }]);
       })
       .finally(() => setPlanosProntos(true));
   }, []);
 
   useEffect(() => {
-    api<{ email: string }>("/me")
+    api<{ email: string; termos?: { aceito: boolean } }>("/me")
       .then((me) => {
         setEmail(me.email);
+        setTermosAceitos(me.termos ? me.termos.aceito : true);
         setEstado("dentro");
       })
       .catch(() => setEstado("fora"));
@@ -69,6 +72,7 @@ export function App() {
 
   const sair = useCallback(() => {
     setEmail("");
+    setTermosAceitos(true);
     setEstado("fora");
     go("/");
   }, [go]);
@@ -79,8 +83,9 @@ export function App() {
     go("/entrar");
   }, [go]);
 
-  const entrar = useCallback((conta: string) => {
+  const entrar = useCallback((conta: string, aceito = true) => {
     setEmail(conta);
+    setTermosAceitos(aceito);
     setEstado("dentro");
     go("/app");
   }, [go]);
@@ -102,6 +107,12 @@ export function App() {
   if (compartilhada) {
     return <Compartilhada token={compartilhada} onHome={() => go("/")} />;
   }
+  if (path === "/termos") {
+    return <Termos onHome={() => go("/")} onAbrir={go} />;
+  }
+  if (path === "/privacidade") {
+    return <Privacidade onHome={() => go("/")} onAbrir={go} />;
+  }
   if (!aplicativo) {
     return (
       <Landing
@@ -112,6 +123,7 @@ export function App() {
         planosProntos={planosProntos}
         assinando={assinando}
         onEntrar={() => go(estado === "dentro" ? "/app" : "/entrar")}
+        onAbrir={go}
         onAssinar={assinar}
       />
     );
@@ -120,7 +132,10 @@ export function App() {
     return path === "/app" ? <EsqueletoAplicacao /> : <EsqueletoEntrada />;
   }
   if (estado === "fora") {
-    return <Login onEnter={entrar} onHome={() => go("/")} />;
+    return <Login onEnter={entrar} onHome={() => go("/")} onAbrir={go} />;
+  }
+  if (!termosAceitos) {
+    return <Aceite onAceito={() => setTermosAceitos(true)} onLeave={sair} onAbrir={go} />;
   }
   return <Workspace email={email} onLeave={sair} onUnauthorized={exigirEntrada} />;
 }

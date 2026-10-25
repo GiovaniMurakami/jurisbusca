@@ -18,7 +18,7 @@ PLANOS = {
         id="teste",
         nome="Teste",
         centavos=100,
-        mensagens=None,
+        mensagens=15,
         lookup_key="assessor_teste",
     ),
     "bypass": Plano(

@@ -90,6 +90,11 @@ class StripePagamento:
             {"cancel_at_period_end": "false" if manter else "true"},
         )
 
+    def encerrar(self, customer_id: str) -> None:
+        if not customer_id:
+            return
+        _stripe("DELETE", f"/customers/{urllib.parse.quote(customer_id)}", ausente_ok=True)
+
 
 _pagamento: Pagamento | None = None
 
@@ -153,7 +158,7 @@ def _price_id(plano: Plano) -> str:
     return str(data[0]["id"])
 
 
-def _stripe(method: str, path: str, form: dict | None = None) -> dict:
+def _stripe(method: str, path: str, form: dict | None = None, *, ausente_ok: bool = False) -> dict:
     key = os.environ.get("STRIPE_SECRET_KEY", "")
     if not key:
         raise ValueError("O pagamento ainda não está configurado.")
@@ -168,6 +173,8 @@ def _stripe(method: str, path: str, form: dict | None = None) -> dict:
         with urllib.request.urlopen(request, timeout=20) as response:
             body = json.loads(response.read().decode())
     except urllib.error.HTTPError as exc:
+        if ausente_ok and exc.code == 404:
+            return {}
         raise ValueError("Não foi possível falar com o Stripe.") from exc
     if not isinstance(body, dict):
         raise ValueError("Não foi possível falar com o Stripe.")

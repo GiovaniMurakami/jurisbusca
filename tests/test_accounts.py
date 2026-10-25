@@ -12,7 +12,7 @@ def setup_function():
 
 def test_login_sets_an_httponly_cookie(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "true")
-    created = _request("POST", "/signup", {"email": "ana@example.com", "password": "senha-forte"})
+    created = _request("POST", "/signup", {"email": "ana@example.com", "password": "senha-forte", "aceite": True})
 
     assert created["statusCode"] == 201
     cookie = created["cookies"][0]
@@ -34,7 +34,7 @@ def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
         "tjsp_cjsg.chat.perguntar",
         lambda pergunta, sessao, documento="": sessions.append(sessao) or f"achei {pergunta}",
     )
-    token = _token(_request("POST", "/signup", {"email": "bia@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "bia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "bia@example.com",
         "teste",
@@ -48,13 +48,13 @@ def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
     first = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "erro médico oftalmológico"},
+        {"pergunta": "por que a primeira busca ficou assim?"},
         cookie=token,
     )
     second = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "e o que diz sobre dano moral?"},
+        {"pergunta": "por que a busca deu isso?"},
         cookie=token,
     )
 
@@ -62,7 +62,7 @@ def test_a_conversation_keeps_the_same_harness_session(monkeypatch):
     assert sessions[0] == sessions[1]
     body = json.loads(second["body"])
     assert [item["papel"] for item in body["mensagens"]] == ["user", "assistant", "user", "assistant"]
-    assert body["titulo"] == "erro médico oftalmológico"
+    assert body["titulo"] == "por que a primeira busca ficou assim?"
 
 
 def test_a_token_limit_without_decisions_is_retried_on_a_new_session(monkeypatch):
@@ -77,7 +77,7 @@ def test_a_token_limit_without_decisions_is_retried_on_a_new_session(monkeypatch
         return "A consulta encontrou 10 julgados."
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    token = _token(_request("POST", "/signup", {"email": "lia@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "lia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "lia@example.com",
         "teste",
@@ -90,7 +90,7 @@ def test_a_token_limit_without_decisions_is_retried_on_a_new_session(monkeypatch
     sent = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral"},
+        {"pergunta": "por que a busca deu isso?"},
         cookie=token,
     )
 
@@ -113,7 +113,7 @@ def test_a_second_token_failure_stays_out_of_the_history(monkeypatch):
         return "A consulta encontrou 4 julgados."
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    token = _token(_request("POST", "/signup", {"email": "rui@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "rui@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "rui@example.com",
         "teste",
@@ -126,13 +126,13 @@ def test_a_second_token_failure_stays_out_of_the_history(monkeypatch):
     failed = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral"},
+        {"pergunta": "por que a busca deu isso?"},
         cookie=token,
     )
     sent = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral de novo"},
+        {"pergunta": "por que de novo?"},
         cookie=token,
     )
 
@@ -149,15 +149,20 @@ def test_a_second_token_failure_stays_out_of_the_history(monkeypatch):
 def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
     recebidas = []
+    buscas = []
 
     def responder(pergunta, sessao, documento=""):
         recebidas.append(pergunta)
-        if "semana" not in pergunta:
-            anotar_filtros({"classe_nome": "Apelação Criminal", "classe": "417"})
+        anotar_filtros({"classe_nome": "Apelação Criminal", "classe": "417"})
         return "achei"
 
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {"total": 0, "busca_ampla": False, "filtros": {"classe_nome": params.classe}, "decisoes": []}
+
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    token = _token(_request("POST", "/signup", {"email": "eva@example.com", "password": "senha-forte"})["cookies"][0])
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _token(_request("POST", "/signup", {"email": "eva@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "eva@example.com",
         "teste",
@@ -179,12 +184,108 @@ def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
         cookie=token,
     )
 
-    assert "classe=Apelação Criminal" in recebidas[1]
-    assert "417" not in recebidas[1]
-    assert "inicio e fim" in recebidas[1]
-    assert "da semana passada" in recebidas[1]
-    mensagens = json.loads(second["body"])["mensagens"]
-    assert mensagens[2]["texto"] == "da semana passada"
+    assert recebidas == []
+    assert buscas[0].ementa == ""
+    assert buscas[0].classe == "Apelação Criminal"
+    assert buscas[0].inicio
+    assert buscas[0].fim
+    assert buscas[0].inicio != buscas[0].fim
+    texto = json.loads(second["body"])["mensagens"][-1]["texto"]
+    assert buscas[0].inicio in texto
+    assert "divida" not in texto.lower()
+
+
+def test_dropping_the_date_keeps_the_theme_of_the_thread(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    recebidas = []
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        recebidas.append(pergunta)
+        anotar_filtros({"ementa": "inocente preso", "inicio": "01/02/2026", "fim": "28/02/2026"})
+        return "achei"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {
+            "total": 0,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa, "inicio": params.inicio, "fim": params.fim},
+            "decisoes": [],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _token(_request("POST", "/signup", {"email": "lia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    conceder_plano(
+        "lia@example.com",
+        "teste",
+        customer_id="cus_teste",
+        subscription_id="sub_teste",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "inocente preso em fevereiro de 2026"},
+        cookie=token,
+    )
+    second = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "tira esse intervalo"},
+        cookie=token,
+    )
+
+    assert recebidas == []
+    assert buscas[0].ementa == "inocente preso"
+    assert buscas[0].inicio == "01/02/2026"
+    assert buscas[1].ementa == "inocente preso"
+    assert buscas[1].inicio == ""
+    assert buscas[1].fim == ""
+    assert "sem filtro de data" in json.loads(second["body"])["mensagens"][-1]["texto"]
+
+
+def test_the_agent_receives_the_whole_thread(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    recebidas = []
+
+    def responder(pergunta, sessao, documento=""):
+        recebidas.append(pergunta)
+        return (
+            'Consulta no TJSP: ementa "inocente preso", página 1.\n\n'
+            "Processo: 0000000-00.2026.8.26.0000\n"
+            "Ementa: TEXTO LONGO QUE NAO PODE IR"
+        )
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    token = _token(_request("POST", "/signup", {"email": "nara@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
+    conceder_plano(
+        "nara@example.com",
+        "teste",
+        customer_id="cus_teste",
+        subscription_id="sub_teste",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "por que o cliente declarado inocente ainda está aprisionado?"},
+        cookie=token,
+    )
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "por que a busca ficou assim?"},
+        cookie=token,
+    )
+
+    assert len(recebidas) == 2
+    assert "declarado inocente" in recebidas[0]
+    assert "por que a busca ficou assim?" in recebidas[1]
+    assert "TEXTO LONGO QUE NAO PODE IR" not in recebidas[1]
 
 
 def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypatch):
@@ -194,7 +295,7 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
         "tjsp_cjsg.chat.perguntar",
         lambda pergunta, sessao, documento="": recebidas.append(pergunta) or "achei",
     )
-    token = _token(_request("POST", "/signup", {"email": "cia@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "cia@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "cia@example.com",
         "teste",
@@ -213,8 +314,11 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
     )
 
     assert response["statusCode"] == 200
-    assert "tjsp-cjsg___buscar_trt15" in recebidas[0]
-    assert "horas extras" in recebidas[0]
+    assert recebidas == []
+    texto = json.loads(response["body"])["mensagens"][-1]["texto"]
+    assert "TRT15" in texto
+    assert "horas extras" in texto
+    assert "Filtro até aqui" in texto
     mensagem = json.loads(response["body"])["mensagens"][0]
     assert mensagem["texto"] == "horas extras"
     assert mensagem["tribunal"] == "TRT15"
@@ -222,7 +326,7 @@ def test_the_selected_court_reaches_the_agent_and_stays_on_the_message(monkeypat
 
 def test_an_unknown_court_is_refused(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
-    token = _token(_request("POST", "/signup", {"email": "dio@example.com", "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": "dio@example.com", "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         "dio@example.com",
         "teste",
@@ -257,7 +361,7 @@ def test_a_court_without_a_reader_has_no_tool(monkeypatch):
     response = _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral", "tribunal": "TJRJ"},
+        {"pergunta": "por que essa corte não entra?", "tribunal": "TJRJ"},
         cookie=token,
     )
 
@@ -302,7 +406,7 @@ def test_a_share_link_reads_the_thread_without_a_session(monkeypatch):
     _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
-        {"pergunta": "dano moral"},
+        {"pergunta": "por que a busca deu isso?"},
         cookie=token,
     )
 
@@ -315,7 +419,7 @@ def test_a_share_link_reads_the_thread_without_a_session(monkeypatch):
     assert json.loads(again["body"])["token"] == link
     body = json.loads(public["body"])
     assert public["statusCode"] == 200
-    assert body["titulo"] == "dano moral"
+    assert body["titulo"] == "por que a busca deu isso?"
     assert body["mensagens"][1]["texto"] == "achei o julgado"
     assert "email" not in body
 
@@ -325,7 +429,7 @@ def test_a_share_link_reads_the_thread_without_a_session(monkeypatch):
 
 
 def _conta(email: str) -> str:
-    token = _token(_request("POST", "/signup", {"email": email, "password": "senha-forte"})["cookies"][0])
+    token = _token(_request("POST", "/signup", {"email": email, "password": "senha-forte", "aceite": True})["cookies"][0])
     conceder_plano(
         email,
         "teste",
@@ -373,10 +477,16 @@ def test_a_later_day_keeps_the_theme_named_earlier_in_the_conversation(monkeypat
         {"pergunta": "danos morais"},
         cookie=token,
     )
-    sent = _request(
+    _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
         {"pergunta": "primeiro de setembro de 2019"},
+        cookie=token,
+    )
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "pode pesquisar"},
         cookie=token,
     )
 
@@ -434,7 +544,7 @@ def test_a_named_year_is_searched_without_asking_the_model(monkeypatch):
         cookie=token,
     )
 
-    assert len(chamadas) == 1
+    assert chamadas == []
     assert buscas[0].ementa == "embriaguez"
     assert buscas[0].inicio == "01/01/2024"
     assert buscas[0].fim == "31/12/2024"
@@ -501,8 +611,11 @@ def test_a_class_without_a_previous_term_still_reaches_the_model(monkeypatch):
         cookie=token,
     )
 
-    assert len(chamadas) == 1
-    assert "segue com o modelo" in json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert chamadas == []
+    texto = json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert "Filtro até aqui" in texto
+    assert "Apelação Criminal" in texto
+    assert "01/01/2024" in texto
 
 
 def test_a_court_without_a_reader_explains_the_limit_when_the_year_is_clear(monkeypatch):
@@ -582,10 +695,22 @@ def test_any_class_except_civil_appeal_is_left_out_of_the_sample(monkeypatch):
         {"pergunta": "danos morais"},
         cookie=token,
     )
-    sent = _request(
+    _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "em setembro de 2019"},
+        cookie=token,
+    )
+    _request(
         "POST",
         f"/conversations/{conversation_id}/messages",
         {"pergunta": "qualquer classe menos apelacao civel"},
+        cookie=token,
+    )
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "pode pesquisar"},
         cookie=token,
     )
 
@@ -722,19 +847,195 @@ def test_a_normal_thread_keeps_the_term_and_leaves_an_open_question_to_the_model
         assert sent["statusCode"] == 200
         return json.loads(sent["body"])["mensagens"][-1]["texto"]
 
-    assert "segue com o modelo" in enviar("embriaguez")
+    assert "Filtro até aqui" in enviar("embriaguez")
     ano = enviar("em 2024")
+    pesquisado = enviar("pode pesquisar")
     confirmado = enviar("nao, eu quero o termo embriaguez e a data de filtro é o ano de 2024")
-    aberto = enviar("e o que diz sobre dano moral?")
+    aberto = enviar("por que a busca deu isso?")
 
     assert [item.ementa for item in buscas] == ["embriaguez", "embriaguez"]
     assert buscas[0].inicio == "01/01/2024"
     assert buscas[0].fim == "31/12/2024"
     assert "NÃO" not in buscas[1].ementa
+    assert "Filtro até aqui" in ano
     assert "01/01/2024" in ano
+    assert "EMBRIAGUEZ AO VOLANTE." in pesquisado
     assert "EMBRIAGUEZ AO VOLANTE." in confirmado
     assert aberto == "segue com o modelo"
-    assert len(chamadas) == 2
+    assert len(chamadas) == 1
+
+
+def test_a_thread_names_a_new_theme_and_shortens_the_later_close(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    chamadas = []
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        del sessao, documento
+        chamadas.append(pergunta)
+        return "segue com o modelo"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {
+            "total": 12,
+            "busca_ampla": False,
+            "filtros": {
+                "ementa": params.ementa,
+                "inicio": params.inicio,
+                "fim": params.fim,
+                "classe_nome": params.classe,
+                "pagina": params.pagina,
+            },
+            "decisoes": [
+                {
+                    "processo": "1501889-63.2022.8.26.0544",
+                    "classe": "Apelação Cível",
+                    "relator": "Ana Lima",
+                    "ementa": "DANO MORAL. Indenização por plataforma.",
+                    "data_julgamento": "02/03/2024",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=544&casChecked=true",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.tema@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+
+    def enviar(frase: str) -> str:
+        sent = _request(
+            "POST",
+            f"/conversations/{conversation_id}/messages",
+            {"pergunta": frase},
+            cookie=token,
+        )
+        assert sent["statusCode"] == 200, frase
+        return json.loads(sent["body"])["mensagens"][-1]["texto"]
+
+    primeira = enviar("embriaguez em 2024")
+    assunto = enviar("e o que diz sobre dano moral?")
+    plural = enviar("danos morais")
+    tambem = enviar("também plataforma")
+    classe = enviar("Apelação Criminal")
+    aberta = enviar("por que a busca deu isso?")
+
+    assert [item.ementa for item in buscas] == [
+        "embriaguez",
+        "dano moral",
+        "danos morais",
+        "danos morais plataforma",
+        "danos morais plataforma",
+    ]
+    assert buscas[0].inicio == "01/01/2024"
+    assert buscas[1].inicio == "01/01/2024"
+    assert buscas[1].fim == "31/12/2024"
+    assert buscas[4].classe == "Apelação Criminal"
+    assert "Consulta no TJSP" in primeira
+    assert 'ementa "embriaguez"' in primeira
+    assert "Relator: Ana Lima" in primeira
+    assert "Caso queira explorar mais julgados" in primeira
+    assert "Se precisar de outro recorte, é só dizer." in primeira
+    assert 'ementa "dano moral"' in assunto
+    assert "01/01/2024" in assunto
+    assert "Próximos passos" in assunto
+    assert "Caso queira explorar mais julgados" not in assunto
+    assert "Se precisar de outro recorte" not in assunto
+    assert "Singular e plural são consultas diferentes." in plural
+    assert 'ementa "danos morais plataforma"' in tambem
+    assert "classe Apelação Criminal" in classe
+    assert aberta == "segue com o modelo"
+    assert "danos morais plataforma" in chamadas[-1]
+    assert len(chamadas) == 1
+
+
+def test_a_period_is_dropped_on_tjdft_and_kept_as_juntada_on_trt15(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    buscas = []
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        filtros = {"ementa": params.ementa, "tribunal": params.tribunal or "TJSP"}
+        if params.inicio:
+            filtros["inicio"] = params.inicio
+            filtros["fim"] = params.fim
+        return {
+            "total": 2,
+            "busca_ampla": False,
+            "filtros": filtros,
+            "decisoes": [
+                {
+                    "processo": "0000001-11.2024.8.07.0001",
+                    "classe": "Apelação Cível",
+                    "relator": "Bruno",
+                    "ementa": "DANO MORAL.",
+                    "data_julgamento": "02/03/2024",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.corte@example.com")
+
+    def enviar(tribunal: str) -> str:
+        conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+        sent = _request(
+            "POST",
+            f"/conversations/{conversation_id}/messages",
+            {"pergunta": "dano moral em 2024", "tribunal": tribunal},
+            cookie=token,
+        )
+        assert sent["statusCode"] == 200
+        return json.loads(sent["body"])["mensagens"][-1]["texto"]
+
+    df = enviar("TJDFT")
+    trt = enviar("TRT15")
+
+    assert buscas[0].tribunal == "TJDFT"
+    assert buscas[0].inicio == ""
+    assert "Nesta corte a leitura não envia o período." in df
+    assert "A data é a de juntada." not in df
+    assert buscas[1].tribunal == "TRT15"
+    assert buscas[1].inicio == "01/01/2024"
+    assert "juntada de 01/01/2024 a 31/12/2024" in trt
+    assert "A data é a de juntada." in trt
+
+
+def test_a_date_alone_is_searched_without_a_theme(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    chamadas = []
+    buscas = []
+
+    def responder(pergunta, sessao, documento=""):
+        del sessao, documento
+        chamadas.append(pergunta)
+        return "julgados de divida ativa tributaria"
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {"total": 0, "busca_ampla": False, "filtros": {"inicio": params.inicio, "fim": params.fim}, "decisoes": []}
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    token = _conta("nara.data@example.com")
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    sent = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "28 de fevereiro de 2001"},
+        cookie=token,
+    )
+
+    texto = json.loads(sent["body"])["mensagens"][-1]["texto"]
+    assert chamadas == []
+    assert buscas[0].ementa == ""
+    assert buscas[0].inicio == "28/02/2001"
+    assert buscas[0].fim == "28/02/2001"
+    assert "divida" not in texto.lower()
+    assert "28/02/2001" in texto
+    assert "Próximos passos" not in texto
 
 
 def test_cookie_header_is_httponly():
@@ -743,6 +1044,114 @@ def test_cookie_header_is_httponly():
     assert "HttpOnly" in header
     assert "Secure" in header
     assert header.startswith("tjsp_sessao=segredo;")
+
+
+def test_signup_without_acceptance_is_refused():
+    recusado = _request("POST", "/signup", {"email": "sem@example.com", "password": "senha-forte"})
+    termos = _request("GET", "/termos")
+
+    assert recusado["statusCode"] == 400
+    assert "termos" in json.loads(recusado["body"])["erro"]
+    publicado = json.loads(termos["body"])
+    assert publicado["versao"] == "2026-10-25"
+    assert "@" in publicado["contato"]
+
+
+def test_an_existing_account_accepts_before_the_next_message():
+    from tjsp_cjsg.store import get_store
+
+    token = _token(
+        _request(
+            "POST",
+            "/signup",
+            {"email": "velha@example.com", "password": "senha-forte", "aceite": True},
+        )["cookies"][0]
+    )
+    conceder_plano(
+        "velha@example.com",
+        "teste",
+        customer_id="cus",
+        subscription_id="sub",
+        periodo_fim="2099-01-01T00:00:00+00:00",
+    )
+    conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    perfil = get_store().get("USER#velha@example.com", "PROFILE")
+    perfil.pop("termosVersao")
+    perfil.pop("termosAceitosEm")
+    get_store().put(perfil)
+
+    bloqueada = _request("POST", "/conversations", cookie=token)
+    mensagem = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "dano moral"},
+        cookie=token,
+    )
+    legado = _request("POST", "/", {"pergunta": "dano moral"}, cookie=token)
+    checkout = _request(
+        "POST",
+        "/assinatura/checkout",
+        {"plano": "teste", "retorno": "https://main.d34vbamn1fgnay.amplifyapp.com"},
+        cookie=token,
+    )
+    sem_aceite = _request("POST", "/conta/termos", {"aceite": False}, cookie=token)
+    aceite = _request("POST", "/conta/termos", {"aceite": True}, cookie=token)
+    criada = _request("POST", "/conversations", cookie=token)
+
+    assert bloqueada["statusCode"] == 403
+    assert mensagem["statusCode"] == 403
+    assert legado["statusCode"] == 403
+    assert checkout["statusCode"] == 403
+    assert sem_aceite["statusCode"] == 400
+    assert aceite["statusCode"] == 204
+    assert criada["statusCode"] == 201
+    assert json.loads(_request("GET", "/me", cookie=token)["body"])["termos"]["aceito"] is True
+
+
+def test_deleting_the_account_removes_the_thread_the_link_and_the_stripe_customer():
+    from tjsp_cjsg.billing import set_pagamento
+    from tjsp_cjsg.store import get_store
+
+    class _Pagamento:
+        def __init__(self) -> None:
+            self.cliente = ""
+            self.falha = False
+
+        def encerrar(self, customer_id: str) -> None:
+            if self.falha:
+                raise ValueError("Não foi possível falar com o Stripe.")
+            self.cliente = customer_id
+
+    pagamento = _Pagamento()
+    set_pagamento(pagamento)
+    try:
+        token = _conta("apaga@example.com")
+        outro = _token(
+            _request("POST", "/login", {"email": "apaga@example.com", "password": "senha-forte"})["cookies"][0]
+        )
+        conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+        link = json.loads(
+            _request("POST", f"/conversations/{conversation_id}/compartilhar", cookie=token)["body"]
+        )["token"]
+        errada = _request("DELETE", "/conta", {"password": "senha-errada"}, cookie=token)
+        pagamento.falha = True
+        falha = _request("DELETE", "/conta", {"password": "senha-forte"}, cookie=token)
+        ainda = _request("GET", "/me", cookie=token)
+        pagamento.falha = False
+        apagada = _request("DELETE", "/conta", {"password": "senha-forte"}, cookie=token)
+
+        assert errada["statusCode"] == 401
+        assert falha["statusCode"] == 502
+        assert "continua" in json.loads(falha["body"])["erro"]
+        assert ainda["statusCode"] == 200
+        assert _request("GET", "/me", cookie=token)["statusCode"] == 401
+        assert _request("GET", "/me", cookie=outro)["statusCode"] == 401
+        assert _request("GET", f"/compartilhamentos/{link}")["statusCode"] == 404
+        assert apagada["statusCode"] == 204
+        assert pagamento.cliente == "cus"
+        assert get_store().get("USER#apaga@example.com", "PROFILE") is None
+    finally:
+        set_pagamento(None)
 
 
 def _request(method: str, path: str, body: dict | None = None, cookie: str = "") -> dict:

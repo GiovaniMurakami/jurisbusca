@@ -16,7 +16,12 @@ class Sair:
     def executar(self, token: str) -> None:
         if not token:
             return
-        self.repositorio.delete(f"SESSION#{digest(token)}", "SESSION")
+        chave = digest(token)
+        sessao = self.repositorio.get(f"SESSION#{chave}", "SESSION")
+        self.repositorio.delete(f"SESSION#{chave}", "SESSION")
+        email = str(sessao.get("email") or "") if sessao else ""
+        if email:
+            self.repositorio.delete(f"USER#{email}", f"SESSION#{chave}")
 
 
 def logout(token: str, store: Store | None = None) -> None:

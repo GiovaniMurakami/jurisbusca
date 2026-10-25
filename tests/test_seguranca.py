@@ -43,7 +43,7 @@ def test_markup_is_removed_before_the_account_is_created():
     response = _request(
         "POST",
         "/signup",
-        {"email": "<b>ana</b>@example.com", "password": "senha-forte"},
+        {"email": "<b>ana</b>@example.com", "password": "senha-forte", "aceite": True},
     )
 
     assert response["statusCode"] == 201
