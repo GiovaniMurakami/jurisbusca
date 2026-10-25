@@ -1236,6 +1236,96 @@ def test_deleting_the_account_removes_the_thread_the_link_and_the_stripe_custome
         set_pagamento(None)
 
 
+def test_homolog_publishes_its_own_mcp_address(monkeypatch):
+    from tjsp_cjsg.casos_de_uso.conta.conexao import _url_publica
+
+    monkeypatch.delenv("MCP_URL", raising=False)
+    monkeypatch.setenv("SITE_URL", "https://homolog.jurisbusca.com.br")
+
+    assert _url_publica() == "https://homologapi.jurisbusca.com.br/mcp"
+
+    monkeypatch.setenv("MCP_URL", "https://api.jurisbusca.com.br/mcp")
+    monkeypatch.setenv("SITE_URL", "https://homolog.jurisbusca.com.br")
+
+    assert _url_publica() == "https://api.jurisbusca.com.br/mcp"
+
+
+def test_a_remote_mcp_searches_with_the_account_token(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setenv("MCP_URL", "https://api.jurisbusca.com.br/mcp")
+    vistas = []
+
+    def responder(pergunta, sessao, documento=""):
+        vistas.append((pergunta, sessao, documento))
+        return "Consulta no TRT2."
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
+    from tjsp_cjsg.billing import set_pagamento
+
+    class _Pagamento:
+        def encerrar(self, customer_id: str) -> None:
+            del customer_id
+
+    set_pagamento(_Pagamento())
+    try:
+        token = _conta("ia@example.com")
+        criada = _request("POST", "/conta/conexao", cookie=token)
+        corpo = json.loads(criada["body"])
+        sessao = "12345678-1234-1234-1234-123456789abc"
+
+        assert criada["statusCode"] == 200
+        assert corpo["url"] == "https://api.jurisbusca.com.br/mcp"
+        assert "token" not in criada["headers"].get("set-cookie", "")
+
+        sem_token = handler(
+            {
+                "requestContext": {"http": {"method": "POST", "path": "/mcp"}},
+                "headers": {"origin": "https://claude.ai"},
+                "body": json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+            },
+            None,
+        )
+        assert sem_token["statusCode"] == 401
+
+        pedido = {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "consultar_jurisprudencia",
+                "arguments": {"pergunta": "horas extras em 2024", "tribunal": "TRT2"},
+            },
+        }
+        chamada = handler(
+            {
+                "requestContext": {"http": {"method": "POST", "path": "/mcp"}},
+                "headers": {"authorization": f"Bearer {corpo['token']}", "mcp-session-id": sessao},
+                "body": json.dumps(pedido),
+            },
+            None,
+        )
+        saida = json.loads(chamada["body"])
+
+        assert chamada["statusCode"] == 200
+        assert saida["result"]["isError"] is False
+        assert "TRT2" in saida["result"]["content"][0]["text"]
+        assert vistas[0][1] == sessao
+        assert "buscar_trt2" in vistas[0][0]
+
+        assert _request("DELETE", "/conta", {"password": "senha-forte"}, cookie=token)["statusCode"] == 204
+        revogada = handler(
+            {
+                "requestContext": {"http": {"method": "POST", "path": "/mcp"}},
+                "headers": {"authorization": f"Bearer {corpo['token']}"},
+                "body": json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/list"}),
+            },
+            None,
+        )
+        assert revogada["statusCode"] == 401
+    finally:
+        set_pagamento(None)
+
+
 def _request(method: str, path: str, body: dict | None = None, cookie: str = "") -> dict:
     event = {
         "requestContext": {"http": {"method": method, "path": path}},

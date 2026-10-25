@@ -37,13 +37,9 @@ O Amplify publica essa pasta. O endereço da função entra na variável `VITE_A
 
 ## Claude Code e outras IAs
 
-O cliente não chama a API direto. O projeto sobe um servidor MCP em stdio, o mesmo para o Claude Code, o Cursor, o VS Code e qualquer cliente que fale MCP por processo. A ferramenta é `consultar_jurisprudencia`. Ela reenvia `pergunta`, a sigla em `tribunal` e, se houver, o texto de uma petição para a função `Chat`. Sem sigla, a busca é o TJSP. A função exige o cookie `tjsp_sessao`. Exporte `TJSP_SESSAO` com o token, ou `TJSP_EMAIL` e `TJSP_PASSWORD` para o servidor entrar uma vez. Um arquivo `.env.mcp` na raiz, fora do repositório, também serve: o `scripts/mcp.sh` carrega essas variáveis antes de subir o processo.
+Quem está em outra rede não roda o projeto. O passo a passo público fica em `/mcp`. A conta gera o token em Gerenciar plano, no ambiente da página: produção em `https://api.jurisbusca.com.br/mcp` e homologação em `https://homologapi.jurisbusca.com.br/mcp`, com o cabeçalho `Authorization: Bearer` e esse token. O token vale 90 dias, gasta a franquia da conta e deixa de valer quando a senha troca ou a conta é apagada. A ferramenta é `consultar_jurisprudencia`. Sem sigla em `tribunal`, a busca é o TJSP.
 
-```bash
-claude mcp add tjsp-jurisprudencia -- sh scripts/mcp.sh
-```
-
-Na pasta do repositório, o `.mcp.json` registra o comando para o Claude Code, o `.cursor/mcp.json` para o Cursor e o `.vscode/mcp.json` para o VS Code. Outro cliente usa o mesmo comando, `sh scripts/mcp.sh`, com o diretório de trabalho na raiz. A skill fica em `.claude/skills/tjsp-jurisprudencia/`.
+Nesta máquina, o mesmo servidor sobe em stdio com `sh scripts/mcp.sh`. O `.mcp.json`, o `.cursor/mcp.json` e o `.vscode/mcp.json` registram esse comando. A entrada local usa `TJSP_SESSAO`, ou `TJSP_EMAIL` e `TJSP_PASSWORD`, ou um arquivo `.env.mcp` na raiz.
 
 ## Deploy
 

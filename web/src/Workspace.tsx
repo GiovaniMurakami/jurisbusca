@@ -1000,8 +1000,26 @@ function PainelPlano({
   onApagar: () => void;
   onRenovar: (manter: boolean) => void;
 }) {
+  const [conexao, setConexao] = useState<{ url: string; token: string } | null>(null);
+  const [gerando, setGerando] = useState(false);
+  const [erroConexao, setErroConexao] = useState("");
+  const [copiado, setCopiado] = useState(false);
+  const [falhaCopia, setFalhaCopia] = useState(false);
   const ate = assinatura ? dataPorExtenso(assinatura.ate) : "";
   const andamento = renovando === "manter" ? "Mantendo a renovação…" : renovando === "cancelar" ? "Cancelando a renovação…" : "";
+  async function gerarConexao() {
+    setErroConexao("");
+    setCopiado(false);
+    setFalhaCopia(false);
+    setGerando(true);
+    try {
+      setConexao(await api<{ url: string; token: string }>("/conta/conexao", { method: "POST", body: "{}" }));
+    } catch (error) {
+      setErroConexao(error instanceof Error ? error.message : "Não foi possível gerar a conexão.");
+    } finally {
+      setGerando(false);
+    }
+  }
   return (
     <div className="painel" role="presentation" onClick={renovando ? undefined : onFechar}>
       <div
@@ -1068,6 +1086,35 @@ function PainelPlano({
             </div>
           </>
         )}
+        {assinatura !== undefined ? (
+          <div className="conexao">
+            <p>Para consultar numa IA, sem instalar nada. A busca usa esta conta. O passo a passo está em <a href="/mcp">Como conectar</a>.</p>
+            <button type="button" className="secundario" disabled={gerando || renovando !== ""} aria-busy={gerando} onClick={() => void gerarConexao()}>
+              {gerando ? <Esqueleto className="esqueleto-no-botao" /> : "Gerar conexão"}
+            </button>
+            {erroConexao ? <p className="erro" role="alert">{erroConexao}</p> : null}
+            {conexao ? (
+              <>
+                <p>Cole o endereço no Claude, no Cursor ou em outra IA. A autorização é Bearer e o token vale 90 dias.</p>
+                <p className="conexao-valor">{conexao.url}</p>
+                <p className="conexao-valor">{conexao.token}</p>
+                <button
+                  type="button"
+                  className="secundario"
+                  onClick={() => {
+                    void copiarTexto(`URL\n${conexao.url}\n\nAuthorization: Bearer ${conexao.token}`).then((ok) => {
+                      setCopiado(ok);
+                      setFalhaCopia(!ok);
+                    });
+                  }}
+                >
+                  {copiado ? "Copiado" : "Copiar"}
+                </button>
+                {falhaCopia ? <p className="erro" role="alert">Não foi possível copiar. Selecione o endereço e o token acima.</p> : null}
+              </>
+            ) : null}
+          </div>
+        ) : null}
         {assinatura !== undefined ? (
           <button type="button" className="apagar-conta" disabled={renovando !== ""} onClick={onApagar}>
             Apagar conta

@@ -341,6 +341,7 @@ class TjspJurisprudenciaStack(Stack):
                 "COOKIE_SECURE": "true",
                 "CADASTRO_ABERTO": "false" if produzir else "true",
                 "SITE_URL": "https://www.jurisbusca.com.br" if produzir else "https://homolog.jurisbusca.com.br",
+                "MCP_URL": "https://api.jurisbusca.com.br/mcp" if produzir else "https://homologapi.jurisbusca.com.br/mcp",
                 "SES_FROM": "JurisBusca <noreply@jurisbusca.com.br>",
                 **_stripe_env(stage),
             },
@@ -373,7 +374,7 @@ class TjspJurisprudenciaStack(Stack):
                     lambda_.HttpMethod.POST,
                     lambda_.HttpMethod.DELETE,
                 ],
-                allowed_headers=["content-type"],
+                allowed_headers=["content-type", "authorization", "mcp-session-id", "accept"],
                 allow_credentials=True,
             ),
         )

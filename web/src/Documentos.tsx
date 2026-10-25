@@ -1,5 +1,5 @@
 import { FormEvent, ReactNode, useState } from "react";
-import { api } from "./api";
+import { api, enderecoDoMcp } from "./api";
 import { Wordmark } from "./brand";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
@@ -96,13 +96,146 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
   );
 }
 
+function claudeCode(endereco: string) {
+  return `{
+  "mcpServers": {
+    "jurisbusca": {
+      "type": "http",
+      "url": "${endereco}",
+      "headers": {
+        "Authorization": "Bearer SEU_TOKEN"
+      }
+    }
+  }
+}`;
+}
+
+function cursor(endereco: string) {
+  return `{
+  "mcpServers": {
+    "jurisbusca": {
+      "url": "${endereco}",
+      "headers": {
+        "Authorization": "Bearer SEU_TOKEN"
+      }
+    }
+  }
+}`;
+}
+
+function vscode(endereco: string) {
+  return `{
+  "servers": {
+    "jurisbusca": {
+      "type": "http",
+      "url": "${endereco}",
+      "headers": {
+        "Authorization": "Bearer SEU_TOKEN"
+      }
+    }
+  }
+}`;
+}
+
+export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path: string) => void }) {
+  const endereco = enderecoDoMcp();
+  return (
+    <Documento titulo="Conectar uma IA" olho="MCP" onHome={onHome} onAbrir={onAbrir}>
+      <p>
+        A conta do JurisBusca vira a ferramenta <code>consultar_jurisprudencia</code> no Claude, no Cursor, no VS Code e em qualquer cliente que fale MCP por HTTP.
+        O endereço é o deste site. O token gerado aqui vale neste endereço, e cada consulta gasta uma mensagem do plano.
+      </p>
+      <h2>Endereço</h2>
+      <Exemplo texto={endereco} />
+      <p>
+        Produção publica <code>https://api.jurisbusca.com.br/mcp</code>. Homologação publica <code>https://homologapi.jurisbusca.com.br/mcp</code>.
+        Gerar conexão grava o token no ambiente da página aberta.
+      </p>
+      <p>
+        A autorização vai no cabeçalho <code>Authorization</code>. O valor é <code>Bearer</code>, um espaço e o token.
+        O token não entra no endereço.
+      </p>
+      <h2>Token</h2>
+      <p>
+        Entre na conta, abra Gerenciar plano e escolha Gerar conexão. O endereço e o token aparecem nessa tela.
+        O token vale 90 dias. Gerar de novo substitui o anterior. Trocar a senha ou apagar a conta encerra o token. Sair da página mantém o token.
+      </p>
+      <p>
+        A conta precisa da assinatura vigente e do aceite dos termos. Cada pessoa gera o token na própria conta.
+        Um token compartilhado pesquisa e gasta as mensagens de quem o gerou.
+      </p>
+      <h2>Claude no site</h2>
+      <p>
+        Em Configurações, abra Conectores e adicione um conector personalizado. O nome pode ser JurisBusca. O endereço é o de cima.
+        Em cabeçalhos do pedido, o nome é <code>Authorization</code> e o valor é <code>Bearer</code> seguido do token, com o espaço.
+        O Claude envia o valor como foi escrito.
+      </p>
+      <p>
+        Se a conta não mostrar o campo de cabeçalhos, o conector do site ainda não envia esse token. Use o Claude Code ou o Cursor.
+      </p>
+      <h2>Claude Code</h2>
+      <p>No arquivo de MCP do Claude Code, troque <code>SEU_TOKEN</code> pelo token da conta.</p>
+      <Exemplo texto={claudeCode(endereco)} />
+      <h2>Cursor</h2>
+      <p>
+        Em Cursor Settings, abra MCP e adicione o servidor, ou grave o bloco em <code>.cursor/mcp.json</code>.
+        Troque <code>SEU_TOKEN</code> pelo token da conta.
+      </p>
+      <Exemplo texto={cursor(endereco)} />
+      <h2>VS Code</h2>
+      <p>No <code>mcp.json</code> do VS Code, troque <code>SEU_TOKEN</code> pelo token da conta.</p>
+      <Exemplo texto={vscode(endereco)} />
+      <h2>A ferramenta</h2>
+      <p>
+        O nome é <code>consultar_jurisprudencia</code>. <code>pergunta</code> leva o tema, o período ou o número do processo.
+        <code>tribunal</code> leva a sigla, como TJSP, TJBA ou TRT2. Sem sigla, a busca é o TJSP. TRT1 a TRT24 são as regiões do trabalho.
+        <code>documento</code> é o texto de uma petição, opcional, com no máximo 12 mil caracteres.
+      </p>
+      <p>
+        A leitura é do que o tribunal publicou. A resposta cita processo, classe, órgão, data, a ementa e o link.
+        Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado.
+      </p>
+    </Documento>
+  );
+}
+
+function Exemplo({ texto }: { texto: string }) {
+  const [estado, setEstado] = useState<"copiado" | "falha" | "">("");
+
+  return (
+    <div className="exemplo">
+      <pre><code>{texto}</code></pre>
+      <button
+        type="button"
+        onClick={() => {
+          void copiar(texto).then((ok) => setEstado(ok ? "copiado" : "falha"));
+        }}
+      >
+        {estado === "copiado" ? "Copiado" : "Copiar"}
+      </button>
+      {estado === "falha" ? <p className="erro" role="alert">Não foi possível copiar. Selecione o texto.</p> : null}
+    </div>
+  );
+}
+
+async function copiar(texto: string) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function Documento({
   titulo,
+  olho,
   onHome,
   onAbrir,
   children,
 }: {
   titulo: string;
+  olho?: string;
   onHome: () => void;
   onAbrir: (path: string) => void;
   children: ReactNode;
@@ -118,16 +251,13 @@ function Documento({
         </div>
       </header>
       <main className="documento">
-        <p className="olho">Versão {VERSAO_TERMOS}</p>
+        <p className="olho">{olho ?? `Versão ${VERSAO_TERMOS}`}</p>
         <h1>{titulo}</h1>
         {children}
       </main>
       <footer className="rodape">
         <Wordmark />
-        <nav>
-          <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>Termos</a>
-          <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>Privacidade</a>
-        </nav>
+        <Links onAbrir={onAbrir} />
       </footer>
     </div>
   );
@@ -137,10 +267,7 @@ export function Rodape({ onAbrir }: { onAbrir: (path: string) => void }) {
   return (
     <footer className="rodape">
       <Wordmark />
-      <nav>
-        <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>Termos</a>
-        <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>Privacidade</a>
-      </nav>
+      <Links onAbrir={onAbrir} />
     </footer>
   );
 }
@@ -252,6 +379,16 @@ export function PainelApagar({ onFechar, onApagada }: { onFechar: () => void; on
         </div>
       </form>
     </div>
+  );
+}
+
+function Links({ onAbrir }: { onAbrir: (path: string) => void }) {
+  return (
+    <nav>
+      <a href="/mcp" onClick={(event) => abrir(event, "/mcp", onAbrir)}>Conectar</a>
+      <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>Termos</a>
+      <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>Privacidade</a>
+    </nav>
   );
 }
 

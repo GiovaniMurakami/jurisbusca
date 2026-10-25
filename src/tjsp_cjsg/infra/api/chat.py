@@ -81,11 +81,15 @@ def handler(event, context):
 def _tratar(event: dict) -> dict:
     method = event.get("requestContext", {}).get("http", {}).get("method", "POST")
     path = _path(event)
-    if not origem_permitida(_header(event, "origin")):
+    if not origem_permitida(_header(event, "origin")) and path != "/mcp":
         return _http(403, {"erro": "Origem não permitida."})
     if len(_corpo(event)) > MAX_CORPO:
         return _http(413, {"erro": "O pedido passou do tamanho permitido."})
     if method == "OPTIONS":
+        if path == "/mcp":
+            resposta = _http(204, "")
+            resposta["headers"].update(_cors_mcp())
+            return resposta
         return _http(204, "")
     if path == "/stripe/webhook" and method == "POST":
         return _webhook(event)
@@ -94,6 +98,8 @@ def _tratar(event: dict) -> dict:
         _anotar(_reservar(event, body, method, path))
         if path in {"", "/"} and method == "POST":
             return _legacy(event)
+        if path == "/mcp":
+            return _mcp(event, method)
         return _route(event, method, path, body)
     except LimiteExcedido as exc:
         _anotar(exc.cabecalhos)
@@ -140,6 +146,47 @@ def _legacy(event) -> dict:
     except Exception as exc:
         return _http(502, {"erro": erro_publico(exc)})
     return _http(200, {"resposta": resposta, "sessao": sessao})
+
+
+def _mcp(event: dict, method: str) -> dict:
+    from tjsp_cjsg.infra.mcp.remoto import atender
+
+    status, body, extra = atender(event, method, email_de=_email_do_acesso, chamar=_chamar_mcp)
+    resposta = _http(status, body)
+    resposta["headers"].update(extra)
+    resposta["headers"].update(_cors_mcp())
+    return resposta
+
+
+def _cors_mcp() -> dict[str, str]:
+    return {
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "POST, DELETE, OPTIONS",
+        "access-control-allow-headers": "content-type, authorization, mcp-session-id, accept",
+        "access-control-expose-headers": "mcp-session-id",
+    }
+
+
+def _email_do_acesso(token: str) -> str | None:
+    if not token:
+        return None
+    return casos.identificar_sessao().executar(token) or casos.identificar_conexao().executar(token)
+
+
+def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao: str) -> tuple[str, bool]:
+    try:
+        corte = tribunal_informado(tribunal) if str(tribunal).strip() else ""
+        casos.exigir_termos().executar(email)
+        casos.exigir_mensagem().executar(email)
+        resposta = _perguntar(com_tribunal(pergunta, corte), sessao, documento)
+        casos.registrar_mensagem().executar(email)
+    except AuthError as exc:
+        return str(exc), True
+    except ValueError as exc:
+        return str(exc), True
+    except Exception as exc:
+        return erro_publico(exc), True
+    return resposta, False
 
 
 def _route(event: dict, method: str, path: str, body: dict) -> dict:
@@ -193,6 +240,9 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
             raise AuthError("Aceite os termos e a política de privacidade para continuar.")
         casos.aceitar_termos().executar(email)
         return _http(204, "")
+    if path == "/conta/conexao" and method == "POST":
+        casos.exigir_termos().executar(email)
+        return _http(200, casos.abrir_conexao().executar(email))
     if path == "/conta" and method == "DELETE":
         casos.apagar_conta().executar(email, str(body.get("password") or ""), read_cookie(event))
         return _http(204, "", [clear_cookie(secure=secure)])

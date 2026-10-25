@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { abrirCheckout, Plano } from "./billing";
 import { Compartilhada } from "./Compartilhada";
-import { Aceite, Privacidade, Termos } from "./Documentos";
+import { Aceite, Conexao, Privacidade, Termos } from "./Documentos";
 import { Confirmar, Redefinir } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
@@ -113,6 +113,9 @@ export function App() {
   }
   if (path === "/redefinir") {
     return <Redefinir onEnter={entrar} onHome={() => go("/")} />;
+  }
+  if (path === "/mcp") {
+    return <Conexao onHome={() => go("/")} onAbrir={go} />;
   }
   if (path === "/termos") {
     return <Termos onHome={() => go("/")} onAbrir={go} />;

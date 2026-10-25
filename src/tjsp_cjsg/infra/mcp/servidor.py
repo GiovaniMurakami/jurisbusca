@@ -172,7 +172,7 @@ def _outcome(status: int, payload: dict) -> tuple[str, bool]:
     return str(payload.get("resposta") or "A consulta voltou sem texto."), False
 
 
-def handle(message: dict, session: Session, opener=None) -> dict | None:
+def handle(message: dict, session: Session, opener=None, executor=None) -> dict | None:
     method = message.get("method")
     if method == "notifications/initialized" or method == "notifications/cancelled":
         return None
@@ -203,7 +203,10 @@ def handle(message: dict, session: Session, opener=None) -> dict | None:
         if not pergunta.strip() and not documento.strip():
             return _tool_result(request_id, "Escreva a pergunta ou envie o texto do arquivo.", failed=True)
         try:
-            text, failed = consult(pergunta, documento, session, opener=opener, tribunal=tribunal)
+            if executor is not None:
+                text, failed = executor(pergunta, documento, tribunal, session)
+            else:
+                text, failed = consult(pergunta, documento, session, opener=opener, tribunal=tribunal)
         except Exception as exc:
             return _tool_result(request_id, f"A consulta não foi concluída. {exc}", failed=True)
         return _tool_result(request_id, text, failed=failed)

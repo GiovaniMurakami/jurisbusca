@@ -555,6 +555,36 @@ button.texto .esqueleto-no-botao,
   font-weight: 590;
 }
 
+.conexao {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.conexao-valor {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f5f5f7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.conexao .secundario {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.06);
+  color: #1d1d1f;
+  font-weight: 590;
+}
+
 .painel-acoes {
   display: grid;
   gap: 8px;
@@ -1250,6 +1280,7 @@ button.menu { display: none; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
   width: min(1080px, calc(100% - 40px));
   margin: 0 auto;
@@ -1257,6 +1288,7 @@ button.menu { display: none; }
 
 .rodape nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
 }
 
@@ -1292,8 +1324,43 @@ button.menu { display: none; }
   margin: 0 0 12px;
 }
 
-.documento a, .cartao a, .linha a {
+.documento a, .cartao a, .linha a, .conexao a {
   color: #007aff;
+}
+
+.documento code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92em;
+}
+
+.exemplo {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.exemplo pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border-radius: 12px;
+  background: #f5f5f7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.exemplo button {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.06);
+  color: #1d1d1f;
+  font-weight: 590;
 }
 
 .aceite {
@@ -1737,6 +1804,18 @@ button.tema:hover { background: rgba(0, 0, 0, 0.1); }
   .amostra, .passos li, .grade article, .plano, .painel-cartao { background: #2c2c2e; }
 
   .painel-cartao { color: #f5f5f7; }
+
+  .conexao { border-top-color: rgba(255, 255, 255, 0.1); }
+
+  .conexao-valor { background: #1d1d1f; }
+
+  .conexao .secundario,
+  .exemplo button {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f5f5f7;
+  }
+
+  .exemplo pre { background: #1d1d1f; }
 
   .painel-acoes .secundario {
     background: rgba(255, 255, 255, 0.1);

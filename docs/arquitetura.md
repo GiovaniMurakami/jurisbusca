@@ -13,7 +13,7 @@ navegador  /api  ou  api.jurisbusca.com.br
                     →  o site da ferramenta chamada
 ```
 
-O MCP entra no mesmo agente por `POST /`, com o cookie da conta. O processo local fala stdio: Claude Code, Cursor e VS Code sobem `scripts/mcp.sh` e chamam `consultar_jurisprudencia`, com a sigla no campo `tribunal`. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
+O MCP entra no mesmo agente por `POST /` e por `POST /mcp`. O primeiro pede o cookie e o processo local. O segundo é o endereço público do ambiente: `https://api.jurisbusca.com.br/mcp` em produção e `https://homologapi.jurisbusca.com.br/mcp` em homologação. A conta gera o token na página em que está, a IA manda `Authorization: Bearer`, e não há processo na máquina de quem conecta. A ferramenta é `consultar_jurisprudencia`, com a sigla no campo `tribunal`. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
 
 ## O que fica gravado
 
@@ -54,7 +54,7 @@ https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=ID&cdForo=FORO&casChecked=
 
 ## A página
 
-`/` é a apresentação do JurisBusca. `/entrar` cria a conta ou entra. `/app` é o chat. `/termos` e `/privacidade` são públicos. O compositor tem a lista de tribunais, com uma pílula entre tribunais de justiça e regionais do trabalho. A escolha fica no `localStorage`, na chave `jurisbusca-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
+`/` é a apresentação do JurisBusca. `/entrar` cria a conta ou entra. `/app` é o chat. `/mcp` explica a conexão de uma IA. `/termos` e `/privacidade` são públicos. O compositor tem a lista de tribunais, com uma pílula entre tribunais de justiça e regionais do trabalho. A escolha fica no `localStorage`, na chave `jurisbusca-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
 
 A bolha da pessoa aparece no envio. A resposta substitui a espera quando a função devolve a conversa inteira. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `jurisbusca-som`.
 

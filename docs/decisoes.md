@@ -90,13 +90,13 @@ O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `
 
 O texto de uma petição segue uma vez para a consulta e não é gravado. O histórico guarda só a marca de anexo. Arquivar tira a conversa da lista e mantém o fio. Compartilhar grava um token, e a leitura pública devolve título e mensagens. Apagar a conversa apaga o token.
 
-`POST /` é o caminho do MCP e exige o mesmo cookie da página. Sem sessão a função responde 401 e não chama o agente. O processo local fala stdio. O Claude Code, o Cursor e o VS Code sobem o mesmo `scripts/mcp.sh`. A ferramenta `consultar_jurisprudencia` manda a sigla no campo `tribunal`. Sem sigla, a busca é o TJSP.
+`POST /` é o caminho do MCP local e exige o mesmo cookie da página. Sem sessão a função responde 401 e não chama o agente. `POST /mcp` é o mesmo protocolo para uma IA em outra rede, sem processo local. A autorização é `Bearer` com o token de `POST /conta/conexao`. O token vale 90 dias, usa a franquia da conta e sai quando a senha troca ou a conta é apagada. A ferramenta `consultar_jurisprudencia` manda a sigla no campo `tribunal`. Sem sigla, a busca é o TJSP.
 
 A preferência de som pode ficar no `localStorage`. A corte escolhida no compositor fica na chave `jurisbusca-tribunal`. O tema fica em `jurisbusca-tema`.
 
 ## Página
 
-`/` é a apresentação. `/entrar` cria a conta ou entra. `/app` é o chat. `/termos` e `/privacidade` são públicos. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
+`/` é a apresentação. `/entrar` cria a conta ou entra. `/app` é o chat. `/mcp` explica a conexão de uma IA. `/termos` e `/privacidade` são públicos. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
 
 No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do JurisBusca é o assistente robô.
 
