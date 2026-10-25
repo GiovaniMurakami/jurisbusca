@@ -138,6 +138,27 @@ def test_a_search_without_a_decision_stays_without_the_close():
     assert FRASE not in texto
 
 
+def test_an_empty_search_offers_another_cut_without_inventing_a_decision():
+    from tjsp_cjsg.infra.api.chat import _resposta_lida
+
+    vazio = _resposta_lida(
+        {"decisoes": [], "total": 0},
+        {"ementa": "embriaguez", "inicio": "01/01/2024", "fim": "31/12/2024", "classe": "Apelação Criminal"},
+    )
+    fora = _resposta_lida(
+        {"decisoes": [], "total": 4},
+        {"ementa": "dano moral", "excluir_classe": "Apelação Cível"},
+    )
+
+    assert "não encontrou julgados" in vazio
+    assert "termo mais curto" in vazio
+    assert "Próximos passos" not in vazio
+    assert "1015366" not in vazio
+    assert "dessa classe" in fora
+    assert "qualquer classe" in fora
+    assert "Próximos passos" not in fora
+
+
 def test_the_same_close_stays_in_the_prompt_the_page_and_the_broad_notice():
     fontes = [
         RAIZ / "agent" / "system_prompt.txt",

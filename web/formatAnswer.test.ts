@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fraseDoPasso, partirResposta, podeVerMais, prepararResposta } from "./src/formatAnswer.ts";
+import { acoesDaResposta, fraseDoPasso, partirDestaque, partirResposta, podeVerMais, prepararResposta, termosDaConsulta } from "./src/formatAnswer.ts";
 
 const criminal = "1532139-23.2023.8.26.0228";
 const civel = "1145600-02.2025.8.26.0053";
@@ -203,5 +203,23 @@ assert.equal(partes.decisoes.length, 2);
 assert.match(partes.depois, /Próximos passos/);
 assert.equal(podeVerMais(amostra), true);
 assert.equal(podeVerMais(amostra.replace("página 1", "página 3")), false);
+
+assert.deepEqual(
+  termosDaConsulta('Consulta no TJSP: ementa "danos morais OU lucros", expressão "erro médico".'),
+  ["danos", "morais", "lucros", "erro", "médico"],
+);
+const destaque = partirDestaque("ERRO MEDICO e medicos.", ["médico"]);
+assert.deepEqual(destaque.filter((parte) => parte.destaque).map((parte) => parte.texto), ["MEDICO"]);
+assert.deepEqual(acoesDaResposta("Pode pesquisar assim, ou ajustar o filtro."), [
+  { rotulo: "Pesquisar assim", frase: "pesquisar" },
+]);
+assert.deepEqual(acoesDaResposta("A consulta não encontrou julgados com esses filtros."), [
+  { rotulo: "Sem período", frase: "sem período" },
+  { rotulo: "Qualquer classe", frase: "qualquer classe" },
+]);
+assert.deepEqual(acoesDaResposta("Nas páginas lidas, as decisões eram dessa classe."), [
+  { rotulo: "Qualquer classe", frase: "qualquer classe" },
+]);
+assert.deepEqual(acoesDaResposta(`Processo: ${criminal}\nA consulta não encontrou julgados.`), []);
 
 console.log("formatAnswer ok");

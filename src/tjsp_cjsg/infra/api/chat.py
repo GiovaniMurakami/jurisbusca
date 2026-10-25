@@ -658,8 +658,15 @@ def _resposta_lida(consulta: dict, leitura: dict[str, str]) -> str:
     if not decisoes:
         aviso = " ".join(_avisos.get())
         if leitura.get("excluir_classe"):
-            return f"{frase} Nas páginas lidas, as decisões eram dessa classe. {aviso}".strip()
-        vazio = "A consulta não encontrou julgados com esses filtros."
+            return (
+                f"{frase} Nas páginas lidas, as decisões eram dessa classe. "
+                "Dá para pedir outra classe ou qualquer classe. "
+                f"{aviso}"
+            ).strip()
+        vazio = (
+            "A consulta não encontrou julgados com esses filtros. "
+            "Dá para ampliar o período, pedir qualquer classe ou usar um termo mais curto."
+        )
         return f"{frase} {vazio} {aviso}".strip()
     corpo = _texto_da_consulta(consulta)
     if leitura.get("sem_data"):

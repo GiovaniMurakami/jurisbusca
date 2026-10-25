@@ -14,6 +14,12 @@ import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTri
 
 const SEGURAR_EXCLUSAO = 900;
 
+const EXEMPLOS = [
+  { rotulo: "Danos morais em 2024", pergunta: "danos morais em 2024" },
+  { rotulo: "Erro médico em janeiro de 2024", pergunta: "erro médico em janeiro de 2024" },
+  { rotulo: "Um número de processo", pergunta: "1015366-43.2020.8.26.0008" },
+];
+
 export function Workspace({
   email,
   onLeave,
@@ -62,6 +68,7 @@ export function Workspace({
   const fimRef = useRef<HTMLDivElement>(null);
   const renovandoRef = useRef(false);
   const envioRef = useRef(0);
+  const ocupadoRef = useRef(false);
   const exclusaoRef = useRef<number | null>(null);
   const exclusaoConcluida = useRef(false);
   const { ouvindo, comecar, parar } = useDitado(setPergunta, setErro);
@@ -143,6 +150,7 @@ export function Workspace({
 
   function deixarEnvio() {
     envioRef.current += 1;
+    ocupadoRef.current = false;
     setEnviando(false);
     setPendente(null);
     setDestaque("");
@@ -235,7 +243,7 @@ export function Workspace({
   async function enviarTexto(bruto: string, recorte: boolean) {
     const texto = bruto.trim();
     const anexo = recorte ? "" : documento;
-    if ((!texto && !anexo) || enviando || extraindo) {
+    if ((!texto && !anexo) || enviando || extraindo || ocupadoRef.current) {
       return;
     }
     parar();
@@ -243,6 +251,7 @@ export function Workspace({
       setErro("Assine o plano Teste para enviar mensagens. Ele custa R$ 1 por mês e inclui 15 mensagens.");
       return;
     }
+    ocupadoRef.current = true;
     const envio = envioRef.current + 1;
     envioRef.current = envio;
     setEnviando(true);
@@ -303,6 +312,7 @@ export function Workspace({
       fail(error, onUnauthorized, setErro);
     } finally {
       if (envioRef.current === envio) {
+        ocupadoRef.current = false;
         setEnviando(false);
       }
     }
@@ -745,7 +755,21 @@ export function Workspace({
             <div className="vazio">
               <Retrato grande nome />
               <h2>O que o tribunal já decidiu?</h2>
-              <p>Escolha o tribunal e escreva, dite ou anexe uma petição. A sua mensagem fica à direita e a resposta chega à esquerda.</p>
+              <p>
+                Um tema e um período, como danos morais em 2024, já consultam o tribunal.
+                Sem período, o filtro é confirmado antes da busca.
+              </p>
+              <div className="exemplos">
+                {EXEMPLOS.map((exemplo) => (
+                  <button
+                    key={exemplo.pergunta}
+                    type="button"
+                    onClick={() => void enviarTexto(exemplo.pergunta, false)}
+                  >
+                    {exemplo.rotulo}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           {enviando ? (
@@ -774,8 +798,19 @@ export function Workspace({
               </button>
             </div>
           ) : null}
-          {erro ? <p className="erro">{erro}</p> : null}
+          {erro ? (
+            <p className="erro" id="erro-envio" role="alert">
+              {erro}
+              {podeRepetir(erro) ? (
+                <button type="button" onClick={() => void enviarTexto(pergunta, false)}>
+                  Tentar de novo
+                </button>
+              ) : null}
+            </p>
+          ) : null}
+          <label className="sr" htmlFor="pergunta">Pergunta</label>
           <textarea
+            id="pergunta"
             ref={perguntaRef}
             value={pergunta}
             onChange={(event) => setPergunta(event.target.value)}
@@ -786,7 +821,9 @@ export function Workspace({
               }
             }}
             disabled={enviando}
-            placeholder="Pergunte sobre um julgado"
+            placeholder="Tema e período, como danos morais em 2024"
+            aria-invalid={erro ? true : undefined}
+            aria-errormessage={erro ? "erro-envio" : undefined}
             rows={2}
             maxLength={2000}
           />
@@ -872,7 +909,28 @@ async function copiarTexto(texto: string): Promise<boolean> {
 }
 
 function consultaEmAndamento(tribunal: string): string {
-  return `Consultando no ${tribunal || "TJSP"}`;
+  return `Consultando o ${tribunal || "TJSP"}. A mensagem fica nesta conversa.`;
+}
+
+function mensagemDeFalha(error: unknown): string {
+  if (error instanceof TypeError) {
+    return "Não foi possível falar com o servidor. A mensagem foi mantida.";
+  }
+  if (error instanceof ApiError && error.status >= 500) {
+    const base = error.message.trim() || "A consulta não foi concluída. Tente de novo em instantes.";
+    if (/mensagem foi mantida/i.test(base)) {
+      return base;
+    }
+    return `${base} A mensagem foi mantida.`;
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return "Não foi possível concluir.";
+}
+
+function podeRepetir(texto: string): boolean {
+  return /mensagem foi mantida/i.test(texto);
 }
 
 function PainelPlano({
@@ -1003,5 +1061,5 @@ function fail(error: unknown, onUnauthorized: () => void, setErro: (value: strin
     onUnauthorized();
     return;
   }
-  setErro(error instanceof Error ? error.message : "Não foi possível concluir.");
+  setErro(mensagemDeFalha(error));
 }

@@ -339,6 +339,98 @@ function limpar(linhas: string[]): string {
 
 const VAZIO_PASSO = /datas de início e fim|tipo de processo, como uma apelação|termo mais estreito da ementa/i;
 
+const OPERADORES = new Set(["ou", "não", "nao", "e"]);
+
+const ACENTO: Record<string, string> = {
+  a: "aáàâãä",
+  e: "eéèêë",
+  i: "iíìîï",
+  o: "oóòôõö",
+  u: "uúùûü",
+  c: "cç",
+  n: "nñ",
+};
+
+export type AcaoDaResposta = { rotulo: string; frase: string };
+
+export type TrechoDestacado = { texto: string; destaque: boolean };
+
+export function termosDaConsulta(texto: string): string[] {
+  const vistos = new Set<string>();
+  const termos: string[] = [];
+  for (const match of texto.matchAll(/(?:ementa|expressão)\s+"([^"]+)"/gi)) {
+    for (const bruto of match[1].split(/\s+/)) {
+      const palavra = bruto.replace(/^[^0-9A-Za-zÀ-ÿ]+|[^0-9A-Za-zÀ-ÿ]+$/g, "");
+      const chave = palavra.toLocaleLowerCase("pt-BR");
+      if (palavra.length < 3 || OPERADORES.has(chave) || vistos.has(chave)) {
+        continue;
+      }
+      vistos.add(chave);
+      termos.push(palavra);
+    }
+  }
+  return termos;
+}
+
+export function partirDestaque(texto: string, termos: string[]): TrechoDestacado[] {
+  const padrao = padraoDosTermos(termos);
+  if (!padrao) {
+    return [{ texto, destaque: false }];
+  }
+  const partes: TrechoDestacado[] = [];
+  let cursor = 0;
+  for (const match of texto.matchAll(padrao)) {
+    const inicio = match.index ?? 0;
+    if (inicio > cursor) {
+      partes.push({ texto: texto.slice(cursor, inicio), destaque: false });
+    }
+    partes.push({ texto: match[0], destaque: true });
+    cursor = inicio + match[0].length;
+  }
+  if (cursor < texto.length) {
+    partes.push({ texto: texto.slice(cursor), destaque: false });
+  }
+  return partes.length ? partes : [{ texto, destaque: false }];
+}
+
+export function acoesDaResposta(texto: string): AcaoDaResposta[] {
+  if (/pode pesquisar assim/i.test(texto)) {
+    return [{ rotulo: "Pesquisar assim", frase: "pesquisar" }];
+  }
+  const semJulgado = /não encontrou julgados/i.test(texto);
+  const classeFora = /decisões eram dessa classe/i.test(texto);
+  if ((!semJulgado && !classeFora) || PROCESSO.test(texto)) {
+    return [];
+  }
+  const acoes: AcaoDaResposta[] = [];
+  if (semJulgado) {
+    acoes.push({ rotulo: "Sem período", frase: "sem período" });
+  }
+  acoes.push({ rotulo: "Qualquer classe", frase: "qualquer classe" });
+  return acoes;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function padraoDosTermos(termos: string[]): RegExp | null {
+  if (termos.length === 0) {
+    return null;
+  }
+  const corpo = termos.map((termo) =>
+    [...termo.normalize("NFC")].map((char) => {
+      const base = char.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      const grupo = ACENTO[base];
+      if (grupo) {
+        return `[${grupo}${grupo.toUpperCase()}]`;
+      }
+      return escapeRegExp(char);
+    }).join(""),
+  ).join("|");
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${corpo})(?![\\p{L}\\p{N}])`, "giu");
+}
+
 export function fraseDoPasso(item: string): string | null {
   const limpo = semMarcacao(item).replace(/\.$/, "").trim();
   const periodo = limpo.match(/^período:\s*(.+)$/i);

@@ -45,6 +45,29 @@ h1 {
   font-size: 13px;
 }
 
+.compositor .erro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.compositor .erro button {
+  min-width: 0;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #ff3b30;
+  background: transparent;
+  color: #ff3b30;
+  font-size: 13px;
+}
+
+.compositor .erro button:focus-visible {
+  outline: 2px solid #ff3b30;
+  outline-offset: 2px;
+}
+
 .entrada {
   min-height: 100dvh;
   display: grid;
@@ -651,6 +674,34 @@ button.menu { display: none; }
 
 .vazio p { color: #6e6e73; }
 
+.exemplos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+
+.exemplos button {
+  border: 1px solid #d2d2d7;
+  border-radius: 999px;
+  background: #fff;
+  color: #1d1d1f;
+  min-height: 40px;
+  padding: 0 14px;
+  font-weight: 510;
+}
+
+.exemplos button:hover {
+  border-color: #007aff;
+  color: #007aff;
+}
+
+.exemplos button:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+
 .vazio .icone-svg {
   display: block;
   width: 36px;
@@ -797,7 +848,19 @@ button.menu { display: none; }
   outline-offset: 2px;
 }
 
-.resposta .mais { margin: 12px 0; }
+.resposta .mais {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.resposta mark {
+  background: #ffe8a3;
+  color: inherit;
+  padding: 0 0.08em;
+  border-radius: 2px;
+}
 
 .resposta details.amostra {
   margin: 12px 0 16px;
@@ -1482,7 +1545,17 @@ button.tema:hover { background: rgba(0, 0, 0, 0.1); }
   background: #1c1c1e;
   color-scheme: dark;
 
-  .marca, .linha, .item span, .conta, .vazio p, .espera { color: #98989d; }
+  .marca, .linha, .item span, .conta, .vazio p, .espera { color: #aeaeb2; }
+
+  .exemplos button {
+    background: #2c2c2e;
+    border-color: #3a3a3c;
+    color: #f5f5f7;
+  }
+
+  .exemplos button:hover { color: #409cff; border-color: #409cff; }
+
+  .resposta mark { background: #6b5420; color: #fff8e7; }
 
   .cartao input, .cartao textarea, input, textarea {
     background: #2c2c2e;
