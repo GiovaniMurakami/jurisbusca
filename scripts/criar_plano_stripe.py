@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Cria o plano Teste na conta Stripe: R$ 1 por mês, 15 mensagens.
+"""Cria Pro e Premium na conta Stripe e arquiva o preço do Teste.
 
-Lê STRIPE_SECRET_KEY do ambiente ou de um arquivo .env na raiz. Imprime só o
-id do preço. A chave não aparece na saída.
+Pro: R$ 79 por mês, 300 mensagens. Premium: R$ 149 por mês, sem limite.
+Lê STRIPE_SECRET_KEY do ambiente ou de um arquivo .env na raiz. Imprime só
+os ids dos preços. A chave não aparece na saída.
 """
 
 from __future__ import annotations
@@ -16,7 +17,25 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LOOKUP = "jurisbusca_teste"
+OFERTA = (
+    {
+        "lookup": "jurisbusca_pro",
+        "nome": "JurisBusca — Pro",
+        "descricao": "300 mensagens por mês para pesquisar jurisprudência de segundo grau.",
+        "plano": "pro",
+        "centavos": "7900",
+        "apelido": "Pro",
+    },
+    {
+        "lookup": "jurisbusca_premium",
+        "nome": "JurisBusca — Premium",
+        "descricao": "Mensagens ilimitadas para pesquisar jurisprudência de segundo grau.",
+        "plano": "premium",
+        "centavos": "14900",
+        "apelido": "Premium",
+    },
+)
+ARQUIVAR = ("jurisbusca_teste", "assessor_teste")
 
 
 def main() -> None:
@@ -24,30 +43,48 @@ def main() -> None:
     key = os.environ.get("STRIPE_SECRET_KEY", "")
     if not key:
         raise SystemExit("Defina STRIPE_SECRET_KEY no ambiente ou no arquivo .env da raiz.")
+    for plano in OFERTA:
+        print(f"{plano['plano']} {_preco(key, plano)}")
+    for lookup in ARQUIVAR:
+        _arquivar(key, lookup)
+
+
+def _preco(key: str, plano: dict) -> str:
     found = _stripe(key, "GET", "/prices?" + urllib.parse.urlencode({
-        "lookup_keys[]": LOOKUP,
+        "lookup_keys[]": plano["lookup"],
         "active": "true",
         "limit": "1",
     }))
     data = found.get("data") if isinstance(found.get("data"), list) else []
     if data and isinstance(data[0], dict) and data[0].get("id"):
-        print(data[0]["id"])
-        return
+        return str(data[0]["id"])
     product = _stripe(key, "POST", "/products", {
-        "name": "JurisBusca — Teste",
-        "description": "Mensagens ilimitadas para experimentar o JurisBusca.",
-        "metadata[plano]": "teste",
+        "name": plano["nome"],
+        "description": plano["descricao"],
+        "metadata[plano]": plano["plano"],
     })
     price = _stripe(key, "POST", "/prices", {
         "product": product["id"],
-        "unit_amount": "100",
+        "unit_amount": plano["centavos"],
         "currency": "brl",
         "recurring[interval]": "month",
-        "lookup_key": LOOKUP,
-        "nickname": "Teste",
-        "metadata[plano]": "teste",
+        "lookup_key": plano["lookup"],
+        "nickname": plano["apelido"],
+        "metadata[plano]": plano["plano"],
     })
-    print(price["id"])
+    return str(price["id"])
+
+
+def _arquivar(key: str, lookup: str) -> None:
+    found = _stripe(key, "GET", "/prices?" + urllib.parse.urlencode({
+        "lookup_keys[]": lookup,
+        "active": "true",
+        "limit": "1",
+    }))
+    data = found.get("data") if isinstance(found.get("data"), list) else []
+    if not data or not isinstance(data[0], dict) or not data[0].get("id"):
+        return
+    _stripe(key, "POST", f"/prices/{data[0]['id']}", {"active": "false"})
 
 
 def _carregar_env(path: Path) -> None:

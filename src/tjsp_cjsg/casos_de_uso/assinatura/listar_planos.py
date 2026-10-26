@@ -22,7 +22,7 @@ class ListarPlanos:
                 "ilimitado": plano.mensagens is None,
             }
             for plano in PLANOS.values()
-            if plano.publicado
+            if plano.publicado and plano.venda
         ]
 
 

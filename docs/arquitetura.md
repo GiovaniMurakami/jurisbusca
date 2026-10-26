@@ -21,7 +21,7 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 
 | Item | pk | sk | Conteúdo |
 | --- | --- | --- | --- |
-| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao`, `termosAceitosEm` e `emailVerificado`. Conta nova fica com `emailVerificado` falso até o link. Conta antiga, sem o campo, continua entrando. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. O plano Teste publicado inclui 15 mensagens no período |
+| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao`, `termosAceitosEm` e `emailVerificado`. Conta nova fica com `emailVerificado` falso até o link. Conta antiga, sem o campo, continua entrando. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. O Pro publicado inclui 300 mensagens no período. O Premium não tem limite. O Teste não entra na página nem no checkout |
 | Link de e-mail | `LINK#sha256` | `confirmacao` ou `senha` | e-mail e `ttl`. A confirmação vale 24 horas. A senha nova vale 1 hora. O uso apaga o item |
 | Evento Stripe | `STRIPE#id` | `EVENT` | marca do webhook já aplicado, com `ttl` |
 | Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |

@@ -84,7 +84,7 @@ A sessão é o cookie `tjsp_sessao`, HttpOnly, `SameSite=Lax` e `Secure` fora do
 
 Login e cadastro aceitam 60 tentativas em 15 minutos. Leitura, 120. Mutação, 72. Consulta ao agente, 48. O contador fica na tabela, em `RATE#`.
 
-A mensagem só segue para o agente se a conta tem assinatura vigente e o aceite da versão vigente dos termos. O plano publicado é o Teste: R$ 1 por mês, 15 mensagens no período, lookup `jurisbusca_teste`. Uma franquia ilimitada já gravada segue até a renovação. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
+A mensagem só segue para o agente se a conta tem assinatura vigente e o aceite da versão vigente dos termos. Os planos publicados são o Pro, R$ 79 por mês e 300 mensagens, lookup `jurisbusca_pro`, e o Premium, R$ 149 por mês e sem limite, lookup `jurisbusca_premium`. O Teste sai da página e do checkout. Quem já assinou segue até o fim do período. Uma franquia ilimitada já gravada segue até a renovação. O checkout devolve para `/app`. O webhook é `POST /stripe/webhook`. As chaves do Stripe ficam no ambiente da função e não entram no repositório.
 
 O plano Bypass não entra na lista nem no checkout. Ele só vale quando o item `PROFILE` traz `plano` `bypass`, `franquia` `ilimitado` e `periodoFim` no futuro. O Stripe não grava nem substitui esse plano.
 

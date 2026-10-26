@@ -51,15 +51,10 @@ export function Landing({
       <main>
         <section className="hero">
           <div>
-            <p className="olho">Assistente para o advogado</p>
-            <h1>JurisBusca consulta os tribunais e permanece na conversa.</h1>
+            <p className="olho">Jurisprudência de segundo grau</p>
+            <h1>Peça o tema. A resposta cita a decisão.</h1>
             <p className="lead">
-              Descreva o caso, dite ou anexe a petição. O agente busca os julgados de segundo grau,
-              cita processo, classe, órgão, data e ementa com o link da decisão, e a mensagem seguinte
-              continua no mesmo fio. O seletor separa os tribunais de justiça e os regionais do
-              trabalho. A leitura automática cobre o e-SAJ, a Bahia, o Distrito Federal, o Espírito
-              Santo, o Pará, Santa Catarina e os TRTs da 1ª à 24ª Região. Nas outras cortes a
-              resposta explica o limite da página pública.
+              Processo, data, ementa e o link do acórdão. A mensagem seguinte continua a busca.
             </p>
             <div className="chamadas">
               {carregandoConta ? (
@@ -70,53 +65,35 @@ export function Landing({
                   <Icon nome="seta" />
                 </button>
               )}
-              <a href="#como">Como o agente trabalha</a>
+              <a href="#como">Como funciona</a>
             </div>
           </div>
           <Example />
         </section>
 
         <section id="como" className="faixa">
-          <h2>O agente faz a pesquisa. Você conduz o recorte.</h2>
+          <h2>Como funciona</h2>
           <ol className="passos">
             <li>
               <Icon nome="documento" />
               <strong>O caso</strong>
-              <span>Escreva, dite ou anexe a petição em PDF ou texto.</span>
+              <span>Escreva, dite ou anexe a petição.</span>
             </li>
             <li>
               <Icon nome="busca" />
-              <strong>A consulta</strong>
-              <span>O agente formula os termos, pesquisa o tribunal e separa as ementas que respondem ao tema.</span>
+              <strong>A busca</strong>
+              <span>A resposta traz o julgado e o link.</span>
             </li>
             <li>
               <Icon nome="mensagem" />
-              <strong>O fio</strong>
-              <span>Peça um período, uma classe ou um processo. O histórico fica na sua conta.</span>
+              <strong>O recorte</strong>
+              <span>Peça um período, uma classe ou outro processo.</span>
             </li>
           </ol>
         </section>
 
-        <section className="faixa grade">
-          <article>
-            <Icon nome="externo" />
-            <h2>Citação verificável</h2>
-            <p>Cada julgado volta com processo, classe, órgão julgador, data, ementa e o link da decisão.</p>
-          </article>
-          <article>
-            <Icon nome="mensagem" />
-            <h2>A conversa continua</h2>
-            <p>A próxima mensagem segue o que já foi encontrado. Nova conversa abre outro fio de pesquisa.</p>
-          </article>
-          <article>
-            <Icon nome="cadeado" />
-            <h2>Feito para a banca</h2>
-            <p>A conta guarda o histórico. A sessão fica num cookie HTTP-only, fora do alcance da página.</p>
-          </article>
-        </section>
-
         <section id="planos" className="faixa">
-          <h2>Planos por quantidade de mensagens.</h2>
+          <h2>Planos</h2>
           <div className="planos-lista">
             {planosProntos ? null : <EsqueletoPlano />}
             {planosProntos ? planos.map((plano) => (
@@ -127,7 +104,6 @@ export function Landing({
                   {plano.ilimitado
                     ? "Mensagens ilimitadas."
                     : `${plano.mensagens} mensagens por mês.`}
-                  {" "}O pagamento é feito no Stripe.
                 </p>
                 {aviso ? <p className="erro">{aviso}</p> : null}
                 <button type="button" className="acao" disabled={assinando === plano.id} aria-busy={assinando === plano.id} onClick={() => onAssinar(plano.id)}>
@@ -147,8 +123,7 @@ export function Landing({
 
         <section className="faixa limite">
           <p>
-            Pesquisa dos julgados de segundo grau. O e-SAJ, a Bahia, o Distrito Federal, o Espírito Santo, o Pará, Santa Catarina e os TRTs da 1ª à 24ª Região têm leitura automática.
-            A leitura é da ementa, uma página por vez. O texto acompanha a fonte e não substitui o acórdão nem um parecer.
+            A leitura é do que o tribunal publicou. Não é parecer. Sem tribunal na frase, a busca é o TJSP. Outras cortes de segundo grau e os TRTs também entram.
           </p>
           {carregandoConta ? (
             <Esqueleto className="esqueleto-botao" />

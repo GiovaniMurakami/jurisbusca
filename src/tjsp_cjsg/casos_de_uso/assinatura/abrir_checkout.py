@@ -16,7 +16,7 @@ class AbrirCheckout:
 
     def executar(self, email: str, plano_id: str, endereco: str) -> str:
         plano = PLANOS.get(plano_id)
-        if plano is None or not plano.publicado:
+        if plano is None or not plano.publicado or not plano.venda:
             raise ValueError("Esse plano não existe.")
         origem = retorno(endereco)
         item = profile(self.repositorio, email)

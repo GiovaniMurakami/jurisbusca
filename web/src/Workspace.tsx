@@ -1,7 +1,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Answer } from "./Answer";
 import { ApiError, Conversa, ConversaAberta, Mensagem, api } from "./api";
-import { abrirCheckout, alterarRenovacao, type Assinatura } from "./billing";
+import { alterarRenovacao, type Assinatura } from "./billing";
 import { PainelApagar } from "./Documentos";
 import { Retrato, Wordmark } from "./brand";
 import { extractFile } from "./extract";
@@ -56,7 +56,6 @@ export function Workspace({
   const [menu, setMenu] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [abrindo, setAbrindo] = useState(false);
-  const [assinando, setAssinando] = useState(false);
   const [segurando, setSegurando] = useState("");
   const [progresso, setProgresso] = useState(0);
   const [pendente, setPendente] = useState<Mensagem | null>(null);
@@ -258,7 +257,7 @@ export function Workspace({
     }
     parar();
     if (assinatura === null) {
-      setErro("Assine o plano Teste para enviar mensagens. Ele custa R$ 1 por mês e inclui 15 mensagens.");
+      setErro("Assine um plano para enviar mensagens.");
       return;
     }
     ocupadoRef.current = true;
@@ -633,8 +632,6 @@ export function Workspace({
             setAvisoRenovacao("");
             setErroRenovacao("");
           }}
-          assinando={assinando}
-          onAssinar={() => assinarPlano(setErro, setAssinando)}
           onApagar={() => {
             setPainel(false);
             setApagandoConta(true);
@@ -833,10 +830,8 @@ export function Workspace({
             </div>
           ) : assinatura === null ? (
             <div className="aviso-plano">
-              <p>O plano Teste custa R$ 1 por mês e inclui 15 mensagens.</p>
-              <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={() => assinarPlano(setErro, setAssinando)}>
-                {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
-              </button>
+              <p>O Pro inclui 300 mensagens por mês. O Premium não tem limite.</p>
+              <a className="acao" href="/#planos">Ver planos</a>
             </div>
           ) : null}
           {erro ? (
@@ -983,9 +978,7 @@ function PainelPlano({
   renovando,
   aviso,
   falha,
-  assinando,
   onFechar,
-  onAssinar,
   onApagar,
   onRenovar,
 }: {
@@ -994,9 +987,7 @@ function PainelPlano({
   renovando: "" | "manter" | "cancelar";
   aviso: string;
   falha: string;
-  assinando: boolean;
   onFechar: () => void;
-  onAssinar: () => void;
   onApagar: () => void;
   onRenovar: (manter: boolean) => void;
 }) {
@@ -1077,11 +1068,9 @@ function PainelPlano({
           </>
         ) : (
           <>
-            <p>O plano Teste custa R$ 1 por mês e inclui 15 mensagens.</p>
+            <p>O Pro inclui 300 mensagens por mês. O Premium não tem limite.</p>
             <div className="painel-acoes">
-              <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={onAssinar}>
-                {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
-              </button>
+              <a className="acao" href="/#planos">Ver planos</a>
               <button type="button" className="secundario" onClick={onFechar}>Fechar</button>
             </div>
           </>
@@ -1131,16 +1120,6 @@ function dataPorExtenso(iso: string) {
     return iso;
   }
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(data);
-}
-
-function assinarPlano(setErro: (value: string) => void, setAssinando: (value: boolean) => void) {
-  setErro("");
-  setAssinando(true);
-  abrirCheckout()
-    .catch((error) => {
-      setErro(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
-    })
-    .finally(() => setAssinando(false));
 }
 
 function chave(index: number) {

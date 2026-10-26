@@ -21,7 +21,7 @@ class _Stripe:
 
     def checkout(self, *, email: str, plano, retorno: str, customer_id: str) -> str:
         self.checkout_email = email
-        assert plano.id == "teste"
+        assert plano.id == "pro"
         assert retorno.startswith("https://")
         assert customer_id == ""
         return "https://checkout.stripe.com/c/pay/cs_teste"
@@ -57,14 +57,17 @@ def setup_function():
     set_pagamento(_Stripe())
 
 
-def test_the_only_published_plan_is_one_real_with_fifteen_messages():
+def test_the_published_plans_are_pro_and_premium():
     planos = listar_planos()
 
-    assert [item["id"] for item in planos] == ["teste"]
-    assert planos[0]["centavos"] == 100
-    assert planos[0]["preco"] == "R$ 1,00"
-    assert planos[0]["ilimitado"] is False
-    assert planos[0]["mensagens"] == 15
+    assert [item["id"] for item in planos] == ["pro", "premium"]
+    assert planos[0]["centavos"] == 7900
+    assert planos[0]["preco"] == "R$ 79,00"
+    assert planos[0]["mensagens"] == 300
+    assert planos[1]["centavos"] == 14900
+    assert planos[1]["preco"] == "R$ 149,00"
+    assert planos[1]["ilimitado"] is True
+    assert PLANOS["teste"].venda is False
     assert PLANOS["teste"].mensagens == 15
     assert PLANOS["bypass"].publicado is False
     try:
@@ -164,7 +167,7 @@ def test_a_message_without_a_plan_asks_for_the_subscription():
     listed = _request("GET", "/conversations", cookie=token)
 
     assert created["statusCode"] == 402
-    assert "R$ 1" in json.loads(created["body"])["erro"]
+    assert "Assine um plano" in json.loads(created["body"])["erro"]
     assert json.loads(listed["body"])["conversas"] == []
 
 
@@ -174,7 +177,7 @@ def test_checkout_uses_the_account_and_known_origin():
     response = _request(
         "POST",
         "/assinatura/checkout",
-        {"plano": "teste", "retorno": "https://main.d34vbamn1fgnay.amplifyapp.com"},
+        {"plano": "pro", "retorno": "https://main.d34vbamn1fgnay.amplifyapp.com"},
         cookie=token,
     )
 

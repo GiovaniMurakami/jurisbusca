@@ -27,9 +27,10 @@ export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path
       </p>
       <h2>Plano e pagamento</h2>
       <p>
-        O plano Teste custa R$ 1 por mês e inclui 15 mensagens naquele período. Cada envio concluído na conversa conta uma mensagem.
+        O plano Pro custa R$ 79 por mês e inclui 300 mensagens naquele período. O plano Premium custa R$ 149 por mês e não tem limite de mensagens.
+        Cada envio concluído na conversa conta uma mensagem.
         O pagamento é feito no Stripe. Cancelar a renovação mantém o plano até o fim do período já pago.
-        Uma franquia ilimitada já gravada neste período segue até a renovação. O período seguinte entra com as 15 mensagens.
+        Uma franquia ilimitada já gravada neste período segue até a renovação. O período seguinte entra com a franquia do plano vigente.
       </p>
       <p>
         Nos sete dias seguintes à primeira cobrança, dá para pedir o cancelamento e a devolução pelo e-mail {CONTATO}.
