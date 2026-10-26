@@ -66,12 +66,22 @@ def test_other_esaj_court_keeps_the_decision_on_its_own_host():
 
 
 def test_class_code_stays_on_tjsp():
-    with pytest.raises(SearchError, match="valem no TJSP"):
-        search(
-            SearchParams(ementa="dano moral", classe="Apelação", tribunal="TJMS"),
-            today=TODAY,
-            sleeper=lambda _seconds: None,
-        )
+    pages = {
+        f"{TJAC}/trocaDePagina.do?tipoDeDecisao=A&pagina=1": FIXTURE,
+        f"{TJAC}/trocaDePagina.do?tipoDeDecisao=A&pagina=2": "<html></html>",
+    }
+    client = FakeEsaj(pages)
+
+    payload = search(
+        SearchParams(ementa="dano moral", classe="Apelação", tribunal="TJAC"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert ("classesTreeSelection.values", "") in client.fields
+    assert "classe" not in payload["filtros"]
+    assert payload["filtros"]["ementa"] == "dano moral"
 
 
 def test_unknown_court_names_the_accepted_list():

@@ -231,7 +231,7 @@ def resolve_classe(value: str) -> tuple[str, str]:
     chosen = _one(text, _longest(contained))
     if chosen:
         return chosen
-    if len(folded) >= 8:
+    if " " in folded:
         prefixes = [item for item in CLASSES if _fold(item[1]).startswith(folded)]
         chosen = _one(text, prefixes)
         if chosen:
