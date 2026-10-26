@@ -148,7 +148,7 @@ def search(
     client: EsajClient | None = None,
     today: date | None = None,
     sleeper=time.sleep,
-    teto: int = 5,
+    teto: int | None = None,
 ) -> dict:
     params = _so_na_ementa(params)
     try:
@@ -253,13 +253,13 @@ def build_response(
     resultados_por_pagina: int = 20,
     tribunal: str = "TJSP",
     parsed: Pagina | None = None,
-    teto: int = 5,
+    teto: int | None = None,
 ) -> dict:
     page = parsed if parsed is not None else parse_page(page_html)
     broad = page.total is not None and page.total > _BROAD_TOTAL
     relevant, omitted = _relevant(page.decisoes, f"{params.ementa} {params.livre}")
-    # A resposta leva no máximo cinco. O total do tribunal continua no campo total.
-    shown = relevant[:teto]
+    limite = resultados_por_pagina if teto is None else teto
+    shown = relevant[:limite]
     payload = {
         "fonte": fonte,
         "pagina": params.pagina,
@@ -313,7 +313,7 @@ def build_response(
         payload["aviso"] = (
             f"O campo total vale {page.total}. Diga esse número como a quantidade encontrada. "
             f"Não diga que a consulta encontrou {len(shown)}. "
-            "As decisões desta resposta são uma amostra, no máximo cinco. "
+            "As decisões desta resposta são as desta página. "
             "Não escreva a ementa nem um resumo."
         )
     return payload

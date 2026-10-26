@@ -60,7 +60,7 @@ A bolha da pessoa aparece no envio. A resposta substitui a espera quando a funç
 
 ## Limites
 
-Uma página, no máximo três. Até vinte decisões lidas no e-SAJ e dez no TRT, cinco quando a busca passa de 40. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos. A página espera cerca de 30 segundos: a primeira página não pausa, e uma demora do e-SAJ não dispara a segunda tentativa. Cada consulta grava uma métrica com a corte e o tipo de falha. O texto buscado não entra.
+Uma página, no máximo três. Até vinte decisões lidas no e-SAJ e dez no TRT. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos. A página espera cerca de 30 segundos: a primeira página não pausa, e uma demora do e-SAJ não dispara a segunda tentativa. Cada consulta grava uma métrica com a corte e o tipo de falha. O texto buscado não entra.
 
 ## Avaliação e otimização
 
