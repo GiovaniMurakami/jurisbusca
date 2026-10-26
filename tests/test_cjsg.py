@@ -143,6 +143,13 @@ def test_resolve_classe_accepts_the_name_and_a_typo():
     assert resolve_classe("") == ("", "")
 
 
+def test_resolve_classe_keeps_a_short_term_out_of_the_class_catalog():
+    with pytest.raises(SearchError, match="Não encontrei"):
+        resolve_classe("dissídio")
+    with pytest.raises(SearchError, match="Não encontrei"):
+        resolve_classe("dissidio")
+
+
 def test_resolve_classe_asks_for_a_code_when_the_name_is_ambiguous():
     with pytest.raises(SearchError, match="50002") as caught:
         resolve_classe("Agravo de Instrumento")

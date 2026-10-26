@@ -125,6 +125,23 @@ def _so_na_ementa(params: SearchParams) -> SearchParams:
     return replace(params, ementa=params.livre, livre="")
 
 
+def _sem_codigo_local(params: SearchParams, codigo: str) -> SearchParams:
+    """Classe, assunto, órgão e comarca por código só existem no e-SAJ de São Paulo."""
+    if codigo == "TJSP":
+        return params
+    if not any((params.classe, params.assunto, params.orgao_julgador, params.comarca)):
+        return params
+    ementa = params.ementa or params.classe
+    return replace(
+        params,
+        ementa=ementa,
+        classe="",
+        assunto="",
+        orgao_julgador="",
+        comarca="",
+    )
+
+
 def search(
     params: SearchParams,
     *,
@@ -139,6 +156,7 @@ def search(
     except KeyError as exc:
         registrar("", "erro", "tribunal")
         raise SearchError(f"tribunal aceita {tribunais_aceitos()}.") from exc
+    params = _sem_codigo_local(params, codigo)
     if codigo in TRTS:
         from tjsp_cjsg.infra.busca.trt import search_trt
 
@@ -359,11 +377,6 @@ def validate(params: SearchParams, *, today: date, tribunal: str = "TJSP") -> No
             raise SearchError("A data do julgamento não pode ser futura.")
     if tribunal == "TJSP":
         resolve_classe(params.classe)
-    elif any((params.classe, params.assunto, params.orgao_julgador, params.comarca)):
-        raise SearchError(
-            "Classe, assunto, órgão e comarca por código valem no TJSP. "
-            "Nos outros tribunais deixe esses campos vazios e ponha o nome na ementa."
-        )
 
 
 def _filtros(

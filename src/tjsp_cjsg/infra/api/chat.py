@@ -296,27 +296,37 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
     if not pergunta and not documento:
         raise ValueError("Escreva a pergunta ou envie um arquivo com texto.")
     casos.exigir_mensagem().executar(email)
+    filtros, seguinte, fio, corte_anterior = _filtros_do_fio(email, conversation_id)
+    corte = tribunal or "TJSP"
+    mudou_corte = bool(corte_anterior) and corte_anterior != corte
+    if mudou_corte:
+        casos.trocar_sessao_do_agente().executar(email, conversation_id)
+        filtros = _filtros_da_corte(filtros, corte)
     sessao = casos.sessao_do_agente().executar(email, conversation_id)
-    filtros, seguinte, fio = _filtros_do_fio(email, conversation_id)
     token_continuidade = _continuidade.set(seguinte)
     token_anterior = _anterior_ementa.set(filtros.get("ementa", ""))
     token_avisos = _avisos.set(())
-    token_corte = _corte.set(tribunal or "TJSP")
+    token_corte = _corte.set(corte)
     pedido_recorte = None if documento else recorte_informado(body.get("recorte"))
     pedido = _recorte(filtros, pergunta, fio)
     etapa = casos.buscar_conversa().etapa(email, conversation_id)
+    if mudou_corte:
+        etapa = "filtro"
     if pedido_recorte is not None:
         leitura = aplicar_recorte(pedido_recorte, filtros)
         modo = "pesquisa" if _tem_busca(leitura) else "filtro"
     else:
-        leitura = None if documento else _leitura(pergunta, filtros)
+        leitura = None if documento else _leitura(pergunta, filtros, corte)
         modo = "modelo" if documento else intencao(pergunta, filtros, etapa, _hoje_data())
+    if mudou_corte and modo == "pesquisa" and not so_confirma(pergunta) and pedido_recorte is None:
+        modo = "filtro"
     if (
         modo == "pesquisa"
         and etapa == "filtro"
         and not filtros.get("ementa")
         and not so_confirma(pergunta)
         and _so_classe(pergunta)
+        and corte == "TJSP"
     ):
         modo = "filtro"
     _consulta.set({})
@@ -326,13 +336,14 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
             conversation_id,
             pergunta,
             documento,
-            tribunal,
+            corte,
             sessao,
             leitura,
             pedido,
             filtros,
             modo,
             etapa,
+            mudou_corte=mudou_corte,
         )
     finally:
         _continuidade.reset(token_continuidade)
@@ -353,6 +364,7 @@ def _enviar_mensagem(
     filtros: dict[str, str],
     modo: str,
     etapa: str,
+    mudou_corte: bool = False,
 ) -> dict:
     if modo == "pesquisa":
         efetiva = _dos_filtros(filtros) if so_confirma(pergunta) else leitura
@@ -370,13 +382,13 @@ def _enviar_mensagem(
             )
         modo = "modelo" if etapa == "pesquisa" else "filtro"
     if modo == "filtro":
-        leitura_card = leitura or _completar_leitura(pergunta, filtros)
+        leitura_card = leitura or _completar_leitura(pergunta, filtros, tribunal or "TJSP")
         filtros_card = _filtros_gravados(leitura_card, filtros)
         return _gravar_troca(
             email,
             conversation_id,
             pergunta,
-            _cartao(filtros_card, tribunal),
+            _cartao(filtros_card, tribunal, troca=mudou_corte),
             documento=documento,
             tribunal=tribunal,
             filtros=filtros_card,
@@ -452,11 +464,11 @@ def _so_classe(pergunta: str) -> bool:
     return bool(dito) and bool(_nome_de_classe(dito))
 
 
-def _completar_leitura(pergunta: str, filtros: dict[str, str]) -> dict[str, str] | None:
+def _completar_leitura(pergunta: str, filtros: dict[str, str], tribunal: str = "") -> dict[str, str] | None:
     dito = tema_dito(pergunta, _hoje_data())
     if not dito:
         return None
-    classe = _nome_de_classe(dito)
+    classe = _nome_de_classe(dito) if (tribunal or "TJSP") == "TJSP" else ""
     if classe:
         return _dos_filtros({**filtros, "classe": classe, "excluir_classe": ""})
     return _dos_filtros({**filtros, "ementa": dito})
@@ -483,7 +495,7 @@ def _filtros_gravados(leitura: dict[str, str] | None, anterior: dict[str, str]) 
     return novo
 
 
-def _cartao(filtros: dict[str, str], tribunal: str) -> str:
+def _cartao(filtros: dict[str, str], tribunal: str, troca: bool = False) -> str:
     corte = tribunal or "TJSP"
     tema = filtros.get("ementa") or "ainda sem tema"
     if filtros.get("inicio") and filtros.get("fim"):
@@ -499,6 +511,8 @@ def _cartao(filtros: dict[str, str], tribunal: str) -> str:
     linhas = [f"Filtro até aqui: {corte}. Tema: {tema}. Período: {quando}."]
     if corte == "TJSP":
         linhas[0] = f"Filtro até aqui: {corte}. Tema: {tema}. Período: {quando}. Classe: {classe}."
+    if troca:
+        linhas.insert(0, f"A consulta passa a ser no {corte}.")
     if corte in _SO_DIA:
         linhas.append("Nesta corte a leitura só envia um dia, não um intervalo.")
     elif corte in _JUNTADA and filtros.get("inicio"):
@@ -584,26 +598,51 @@ def _hoje_data():
     return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
-def _filtros_do_fio(email: str, conversation_id: str) -> tuple[dict[str, str], bool, str]:
+def _filtros_do_fio(email: str, conversation_id: str) -> tuple[dict[str, str], bool, str, str]:
     conversa = casos.buscar_conversa()
     filtros = conversa.filtros(email, conversation_id)
     hoje = _hoje_data()
     frases = []
     seguinte = False
     mensagens = conversa.executar(email, conversation_id)["mensagens"]
+    corte_anterior = _corte_do_fio(mensagens)
     for mensagem in mensagens:
         if mensagem.get("papel") != "user":
             seguinte = True
             continue
         texto = str(mensagem.get("texto") or "")
         dito = tema_dito(texto, hoje)
-        if dito and _nome_de_classe(dito):
+        if dito and corte_anterior == "TJSP" and _nome_de_classe(dito):
             continue
         frases.append(texto)
     ementa = ementa_do_fio(frases, filtros.get("ementa", ""), hoje)
     if ementa:
         filtros = {**filtros, "ementa": ementa}
-    return filtros, seguinte, _linhas_do_fio(mensagens)
+    return filtros, seguinte, _linhas_do_fio(mensagens), corte_anterior
+
+
+def _corte_do_fio(mensagens: list[dict]) -> str:
+    for mensagem in reversed(mensagens):
+        if mensagem.get("papel") != "user":
+            continue
+        codigo = str(mensagem.get("tribunal") or "").strip()
+        if not codigo:
+            return "TJSP"
+        try:
+            return codigo_tribunal(codigo)
+        except KeyError:
+            return "TJSP"
+    return ""
+
+
+def _filtros_da_corte(filtros: dict[str, str], tribunal: str) -> dict[str, str]:
+    if tribunal == "TJSP":
+        return dict(filtros)
+    return {
+        chave: valor
+        for chave, valor in filtros.items()
+        if chave not in {"classe", "excluir_classe"}
+    }
 
 
 def _nome_de_classe(texto: str) -> str:
@@ -614,12 +653,12 @@ def _nome_de_classe(texto: str) -> str:
     return nome
 
 
-def _leitura(pergunta: str, filtros: dict[str, str]) -> dict[str, str] | None:
+def _leitura(pergunta: str, filtros: dict[str, str], tribunal: str = "") -> dict[str, str] | None:
     leitura = entender(pergunta, filtros, _hoje_data())
     if leitura is None:
         return None
     if leitura.get("excluir_classe"):
-        nome = _nome_de_classe(leitura["excluir_classe"])
+        nome = _nome_de_classe(leitura["excluir_classe"]) if (tribunal or "TJSP") == "TJSP" else ""
         if nome:
             leitura["excluir_classe"] = nome
             leitura["classe"] = ""
@@ -630,14 +669,23 @@ def _leitura(pergunta: str, filtros: dict[str, str]) -> dict[str, str] | None:
                 return None
             leitura["ementa"] = f"{base} NÃO {termo}"
             leitura["classe"] = ""
-    leitura = _classe_no_lugar_do_tema(leitura, filtros)
+    leitura = _classe_no_lugar_do_tema(leitura, filtros, tribunal)
     if leitura and leitura.get("classe"):
         leitura.pop("excluir_classe", None)
     return leitura
 
 
-def _classe_no_lugar_do_tema(leitura: dict[str, str], filtros: dict[str, str]) -> dict[str, str] | None:
+def _classe_no_lugar_do_tema(
+    leitura: dict[str, str],
+    filtros: dict[str, str],
+    tribunal: str = "",
+) -> dict[str, str] | None:
     tema = leitura.get("tema") or ""
+    if (tribunal or "TJSP") != "TJSP":
+        leitura.pop("tema", None)
+        leitura.pop("classe", None)
+        leitura.pop("excluir_classe", None)
+        return leitura
     if not tema or tema != leitura.get("ementa"):
         leitura.pop("tema", None)
         return leitura
@@ -733,6 +781,12 @@ def _sem_acento(texto: str) -> str:
 def _ajuste_da_corte(leitura: dict[str, str], tribunal: str) -> tuple[dict[str, str], list[str]]:
     """No TJDFT um intervalo não entra. No TRT e no TJES a data é a de juntada."""
     avisos: list[str] = []
+    if tribunal != "TJSP" and (leitura.get("classe") or leitura.get("excluir_classe")):
+        classe = leitura.get("classe") or leitura.get("excluir_classe") or ""
+        leitura = {chave: valor for chave, valor in leitura.items() if chave not in {"classe", "excluir_classe"}}
+        if classe and not leitura.get("ementa"):
+            leitura = {**leitura, "ementa": classe}
+        avisos.append("Nesta corte a classe entra como termo, não como filtro.")
     if tribunal in _SO_DIA and leitura.get("inicio") and leitura.get("inicio") != leitura.get("fim"):
         leitura = {**leitura, "inicio": "", "fim": ""}
         avisos.append("Nesta corte a leitura não envia o período.")
