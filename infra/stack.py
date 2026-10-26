@@ -18,10 +18,14 @@ from aws_cdk import BundlingOptions, CfnOutput, CfnResource, Duration, Fn, ILoca
 from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_cloudfront as cloudfront
 from aws_cdk import aws_cloudfront_origins as origins
+from aws_cdk import aws_cloudwatch as cloudwatch
+from aws_cdk import aws_cloudwatch_actions as cloudwatch_actions
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
+from aws_cdk import aws_sns as sns
+from aws_cdk import aws_sns_subscriptions as subscriptions
 from constructs import Construct
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -71,7 +75,8 @@ class TjspJurisprudenciaStack(Stack):
             reserved_concurrent_executions=2,
             log_group=search_logs,
             environment={
-                "TJSP_CONTACT": self.node.try_get_context("contact") or "consulta-pontual",
+                "TJSP_CONTACT": self.node.try_get_context("contact") or "https://www.jurisbusca.com.br",
+                "ESTAGIO": stage,
             },
             description="Consulta uma página de jurisprudência no e-SAJ do TJSP.",
         )
@@ -343,6 +348,8 @@ class TjspJurisprudenciaStack(Stack):
                 "SITE_URL": "https://www.jurisbusca.com.br" if produzir else "https://homolog.jurisbusca.com.br",
                 "MCP_URL": "https://api.jurisbusca.com.br/mcp" if produzir else "https://homologapi.jurisbusca.com.br/mcp",
                 "SES_FROM": "JurisBusca <noreply@jurisbusca.com.br>",
+                "TJSP_CONTACT": self.node.try_get_context("contact") or "https://www.jurisbusca.com.br",
+                "ESTAGIO": stage,
                 **_stripe_env(stage),
             },
             description="Recebe a conversa da página e chama o harness.",
@@ -358,6 +365,16 @@ class TjspJurisprudenciaStack(Stack):
             )
         )
         table.grant_read_write_data(chat_fn)
+        search_fn.add_environment("TABLE_NAME", table.table_name)
+        search_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                sid="PausaDoTribunal",
+                actions=["dynamodb:GetItem", "dynamodb:PutItem"],
+                resources=[table.table_arn],
+                conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["PAUSA#*"]}},
+            )
+        )
+        self._alarme_de_bloqueio(stage)
         chat_fn.add_to_role_policy(
             iam.PolicyStatement(
                 sid="EnviarEmail",
@@ -385,6 +402,34 @@ class TjspJurisprudenciaStack(Stack):
         CfnOutput(self, "ChatUrl", value=chat_url.url)
         if str(self.node.try_get_context("publicarApi") or "") == "true":
             self._publicar_api(chat_url, produzir)
+
+    def _alarme_de_bloqueio(self, stage: str) -> None:
+        topico = sns.Topic(self, "Alertas", display_name=f"JurisBusca {stage}")
+        email = str(self.node.try_get_context("alertaEmail") or "").strip()
+        if email:
+            topico.add_subscription(subscriptions.EmailSubscription(email))
+        alarme = cloudwatch.Alarm(
+            self,
+            "BloqueioDeTribunal",
+            alarm_name=f"jurisbusca-{stage}-bloqueio-de-tribunal",
+            alarm_description=(
+                "Um tribunal limitou, recusou ou pediu verificação. A leitura dessa corte "
+                "fica em pausa por 10 minutos. Veja a dimensão tribunal da métrica Bloqueios."
+            ),
+            metric=cloudwatch.Metric(
+                namespace="JurisBusca/Busca",
+                metric_name="Bloqueios",
+                dimensions_map={"estagio": stage},
+                statistic="Sum",
+                period=Duration.minutes(5),
+            ),
+            threshold=1,
+            evaluation_periods=1,
+            comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING,
+        )
+        alarme.add_alarm_action(cloudwatch_actions.SnsAction(topico))
+        CfnOutput(self, "AlertasTopic", value=topico.topic_arn)
 
     def _publicar_api(self, chat_url, produzir: bool) -> None:
         dominio = "api.jurisbusca.com.br" if produzir else "homologapi.jurisbusca.com.br"
