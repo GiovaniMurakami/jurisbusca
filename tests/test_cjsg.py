@@ -1196,6 +1196,52 @@ def test_perguntar_builds_the_answer_when_generation_hits_the_limit(monkeypatch)
     assert "A consulta encontrou 12.108 julgados." in texto
 
 
+def test_perguntar_keeps_a_full_page_when_the_model_hits_the_token_limit(monkeypatch):
+    decisoes = [
+        {
+            "processo": f"{numero:07d}-00.2024.8.26.0100",
+            "classe": "Apelação Criminal",
+            "relator": "Ana Lima",
+            "orgao_julgador": "1ª Câmara de Direito Criminal",
+            "data_julgamento": "02/03/2024",
+            "ementa": f"EMBRIAGUEZ AO VOLANTE {numero}. " + "Prova pericial firme e coerente. " * 70,
+            "link": f"https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao={numero}&cdForo=0&casChecked=true",
+        }
+        for numero in range(1, 21)
+    ]
+    payload = json.dumps(
+        {"total": 15906, "busca_ampla": True, "filtros": {"ementa": "embriaguez volante"}, "decisoes": decisoes},
+        ensure_ascii=False,
+    )
+    pedacos = [payload[inicio : inicio + 4000] for inicio in range(0, len(payload), 4000)]
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    *(
+                        {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolResult": [{"text": pedaco}]}}}
+                        for pedaco in pedacos
+                    ),
+                    {"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "Processo: 0000001 corta"}}},
+                    {"messageStop": {"stopReason": "max_tokens"}},
+                ]
+            }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("embriaguez volante", "s" * 33, client=Client())
+
+    assert len(payload) > 40000
+    assert "corta" not in texto
+    assert texto.count("Processo:") == 20
+    for numero in range(1, 21):
+        assert f"EMBRIAGUEZ AO VOLANTE {numero}." in texto
+    assert "A busca é ampla." in texto
+    assert "15.906" in texto
+    assert texto.count("Próximos passos") == 1
+
+
 def test_perguntar_recovers_when_the_stream_breaks_the_tool_json(monkeypatch):
     numero = "1532139-23.2023.8.26.0228"
     payload = json.dumps(
