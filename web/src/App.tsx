@@ -6,6 +6,7 @@ import { Aceite, Conexao, Privacidade, Termos } from "./Documentos";
 import { Confirmar, Redefinir } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
+import { aplicarSeo } from "./seo";
 import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
 import { Workspace } from "./Workspace";
 
@@ -47,6 +48,10 @@ export function App() {
   const [planosProntos, setPlanosProntos] = useState(false);
   const aplicativo = path === "/entrar" || path === "/app";
   const compartilhada = path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : "";
+
+  useEffect(() => {
+    aplicarSeo(path);
+  }, [path]);
 
   useEffect(() => {
     api<{ planos: Plano[] }>("/planos")

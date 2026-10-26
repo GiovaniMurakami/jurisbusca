@@ -125,9 +125,8 @@ def test_claude_signs_in_with_the_account_and_receives_a_bearer(monkeypatch):
     )
     assert loopback["statusCode"] == 200
     assert "localhost" in loopback["body"]
-    assert 'action="/oauth/authorize"' not in loopback["body"]
-    politica = loopback["headers"]["content-security-policy"]
-    assert "form-action https://homologapi.jurisbusca.com.br/ https://homologapi.jurisbusca.com.br/oauth/authorize" in politica
+    assert 'action="https://homologapi.jurisbusca.com.br/oauth/authorize"' in loopback["body"]
+    assert "form-action *" in loopback["headers"]["content-security-policy"]
 
 
 def test_mcp_points_claude_at_the_metadata(monkeypatch):

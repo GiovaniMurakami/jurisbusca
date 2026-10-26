@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /entrar
+Disallow: /app
+Disallow: /c/
+Disallow: /confirmar
+Disallow: /redefinir
+
+Sitemap: https://www.jurisbusca.com.br/sitemap.xml

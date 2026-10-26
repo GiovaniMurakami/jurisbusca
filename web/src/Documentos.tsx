@@ -75,6 +75,11 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
         O pagamento fica com o Stripe, que recebe o e-mail e os identificadores da assinatura.
         A consulta também chega à página pública do tribunal escolhido.
       </p>
+      <h2>Publicidade</h2>
+      <p>
+        O site carrega o Google AdSense, conta <code>ca-pub-7785538630070819</code>. O Google recebe o endereço da página aberta e pode gravar um cookie para medir a exibição e escolher o anúncio.
+        O arquivo <code>ads.txt</code> na raiz publica essa conta.
+      </p>
       <p>
         Essa guarda nos Estados Unidos é transferência internacional. Os contratos da AWS e do Stripe cobrem o tratamento feito por eles.
       </p>
