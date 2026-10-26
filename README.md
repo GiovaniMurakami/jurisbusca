@@ -37,7 +37,7 @@ O Amplify publica essa pasta. O endereço da função entra na variável `VITE_A
 
 ## Claude Code e outras IAs
 
-Quem está em outra rede não roda o projeto. O passo a passo público fica em `/mcp`. Produção usa `https://api.jurisbusca.com.br/mcp` e homologação usa `https://homologapi.jurisbusca.com.br/mcp`. No Claude do site, a pessoa escolhe Sign in now e entra com a conta desse ambiente. No Cursor, no VS Code e no Claude Code, a conta gera um token em Gerenciar plano e a autorização é `Authorization: Bearer`. O token vale 90 dias, gasta a franquia da conta e deixa de valer quando a senha troca ou a conta é apagada. A ferramenta é `consultar_jurisprudencia`. Sem sigla em `tribunal`, a busca é o TJSP.
+Quem está em outra rede não roda o projeto. O passo a passo público fica em `/mcp`. Produção usa `https://api.jurisbusca.com.br/mcp` e homologação usa `https://homologapi.jurisbusca.com.br/mcp`. No Claude do site, a pessoa escolhe Sign in now e entra com a conta desse ambiente. No Claude Code, o conector entra com `claude mcp add --transport http jurisbusca` e o endereço do ambiente; dentro do Claude Code, `/mcp` abre o mesmo login. No Cursor e no VS Code, a conta gera um token em Gerenciar plano e a autorização é `Authorization: Bearer`. O token vale 90 dias, gasta a franquia da conta e deixa de valer quando a senha troca ou a conta é apagada. A ferramenta é `consultar_jurisprudencia`. Sem sigla em `tribunal`, a busca é o TJSP.
 
 Nesta máquina, o mesmo servidor sobe em stdio com `sh scripts/mcp.sh`. O `.mcp.json`, o `.cursor/mcp.json` e o `.vscode/mcp.json` registram esse comando. A entrada local usa `TJSP_SESSAO`, ou `TJSP_EMAIL` e `TJSP_PASSWORD`, ou um arquivo `.env.mcp` na raiz.
 

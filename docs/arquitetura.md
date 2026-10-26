@@ -13,7 +13,7 @@ navegador  /api  ou  api.jurisbusca.com.br
                     →  o site da ferramenta chamada
 ```
 
-O MCP entra no mesmo agente por `POST /` e por `POST /mcp`. O primeiro pede o cookie e o processo local. O segundo é o endereço público do ambiente: `https://api.jurisbusca.com.br/mcp` em produção e `https://homologapi.jurisbusca.com.br/mcp` em homologação. No Claude do site a pessoa entra por OAuth nesse ambiente. Nos outros clientes a conta gera o token na página em que está e a IA manda `Authorization: Bearer`. Não há processo na máquina de quem conecta. A ferramenta é `consultar_jurisprudencia`, com a sigla no campo `tribunal`. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
+O MCP entra no mesmo agente por `POST /` e por `POST /mcp`. O primeiro pede o cookie e o processo local. O segundo é o endereço público do ambiente: `https://api.jurisbusca.com.br/mcp` em produção e `https://homologapi.jurisbusca.com.br/mcp` em homologação. No Claude do site e no Claude Code a pessoa entra por OAuth nesse ambiente. No Cursor e no VS Code a conta gera o token na página em que está e a IA manda `Authorization: Bearer`. Não há processo na máquina de quem conecta. A ferramenta é `consultar_jurisprudencia`, com a sigla no campo `tribunal`. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
 
 ## O que fica gravado
 

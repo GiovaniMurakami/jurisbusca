@@ -102,17 +102,7 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
 }
 
 function claudeCode(endereco: string) {
-  return `{
-  "mcpServers": {
-    "jurisbusca": {
-      "type": "http",
-      "url": "${endereco}",
-      "headers": {
-        "Authorization": "Bearer SEU_TOKEN"
-      }
-    }
-  }
-}`;
+  return `claude mcp add --transport http jurisbusca ${endereco}`;
 }
 
 function cursor(endereco: string) {
@@ -148,7 +138,7 @@ export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (pat
     <Documento titulo="Conectar uma IA" olho="MCP" onHome={onHome} onAbrir={onAbrir}>
       <p>
         A conta do JurisBusca vira a ferramenta <code>consultar_jurisprudencia</code> no Claude, no Cursor, no VS Code e em qualquer cliente que fale MCP por HTTP.
-        No Claude do site a pessoa entra com o e-mail e a senha. Nos outros clientes, a autorização é o token gerado nesta conta.
+        No Claude do site e no Claude Code a pessoa entra com o e-mail e a senha. No Cursor e no VS Code, a autorização é o token gerado nesta conta.
         Cada consulta gasta uma mensagem do plano.
       </p>
       <h2>Endereço</h2>
@@ -166,18 +156,27 @@ export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (pat
       <p>
         A conta precisa da assinatura vigente e do aceite dos termos. Trocar a senha ou apagar a conta encerra o acesso.
       </p>
+      <h2>Claude Code</h2>
+      <p>No terminal, adicione o conector com o endereço desta página.</p>
+      <Exemplo texto={claudeCode(endereco)} />
+      <p>
+        Abra o Claude Code e digite <code>/mcp</code>. Escolha jurisbusca e autentique.
+        O navegador abre o login desta conta. Entre com o e-mail e a senha e autorize.
+        O mesmo login sai no terminal com <code>claude mcp login jurisbusca</code>.
+      </p>
+      <p>
+        A conta precisa da assinatura vigente e do aceite dos termos. Trocar a senha ou apagar a conta encerra o acesso.
+        Quem já coloca o token no cabeçalho <code>Authorization</code> continua com ele. Sem esse cabeçalho, o Claude Code abre o login.
+      </p>
       <h2>Token</h2>
       <p>
-        O Cursor, o VS Code e o Claude Code usam o token. Entre na conta, abra Gerenciar plano e escolha Gerar conexão.
+        O Cursor e o VS Code usam o token. Entre na conta, abra Gerenciar plano e escolha Gerar conexão.
         O endereço e o token aparecem nessa tela. A autorização vai no cabeçalho <code>Authorization</code>. O valor é <code>Bearer</code>, um espaço e o token.
       </p>
       <p>
         O token vale 90 dias. Gerar de novo substitui o anterior. Trocar a senha ou apagar a conta encerra o token. Sair da página mantém o token.
         Um token compartilhado pesquisa e gasta as mensagens de quem o gerou.
       </p>
-      <h2>Claude Code</h2>
-      <p>No arquivo de MCP do Claude Code, troque <code>SEU_TOKEN</code> pelo token da conta.</p>
-      <Exemplo texto={claudeCode(endereco)} />
       <h2>Cursor</h2>
       <p>
         Em Cursor Settings, abra MCP e adicione o servidor, ou grave o bloco em <code>.cursor/mcp.json</code>.
