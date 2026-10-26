@@ -473,18 +473,21 @@ def test_each_readable_site_is_its_own_tool():
         "TJES",
         "TJPA",
         "TJSC",
-        "TRT15",
+        *[f"TRT{numero}" for numero in range(1, 25)],
     ]
     assert all("tribunal" not in ferramenta.esquema["properties"] for ferramenta in FERRAMENTAS)
     tjsp = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TJSP")
     tjdft = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TJDFT")
     trt = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TRT15")
+    trt2 = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TRT2")
     assert "classe" in tjsp.esquema["properties"]
     assert "intervalo" in tjdft.descricao
     assert "inicio" in tjdft.esquema["properties"]
     tjes = next(ferramenta for ferramenta in FERRAMENTAS if ferramenta.codigo == "TJES")
     assert "juntada" in tjes.descricao
     assert "10" in trt.esquema["properties"]["pagina"]["description"]
+    assert "juntada" in trt2.descricao
+    assert trt2.nome == "buscar_trt2"
 
 
 def test_chat_rejects_an_empty_question():

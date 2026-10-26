@@ -21,6 +21,47 @@ class _Response:
         return False
 
 
+def test_the_tool_names_the_court_and_the_server_explains_it():
+    listed = handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, Session())
+    ready = handle(
+        {"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+        Session(),
+    )
+
+    ferramenta = listed["result"]["tools"][0]
+    assert "tribunal" in ferramenta["inputSchema"]["properties"]
+    assert "TRT24" in ferramenta["description"]
+    assert "TRT1 a TRT24" in ready["result"]["instructions"]
+
+
+def test_tool_call_sends_the_court(monkeypatch):
+    monkeypatch.setenv("TJSP_SESSAO", "token-da-conta")
+
+    def opener(request, timeout):
+        del timeout
+        corpo = json.loads(request.data.decode())
+        assert corpo["tribunal"] == "TRT2"
+        assert corpo["pergunta"] == "horas extras em 2024"
+        return _Response(200, {"resposta": "Consulta no TRT2.", "sessao": "x" * 36})
+
+    reply = handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 11,
+            "method": "tools/call",
+            "params": {
+                "name": "consultar_jurisprudencia",
+                "arguments": {"pergunta": "horas extras em 2024", "tribunal": "TRT2"},
+            },
+        },
+        Session(),
+        opener=opener,
+    )
+
+    assert reply["result"]["isError"] is False
+    assert "TRT2" in reply["result"]["content"][0]["text"]
+
+
 def test_tool_call_returns_the_api_answer(monkeypatch):
     monkeypatch.setenv("TJSP_SESSAO", "token-da-conta")
 

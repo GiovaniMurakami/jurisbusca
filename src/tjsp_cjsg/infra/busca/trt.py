@@ -1,7 +1,7 @@
-"""Consulta pública de acórdãos do TRT-15.
+"""Consulta pública de acórdãos dos TRTs.
 
-A página do tribunal exige captcha. A busca usa a consulta sem autenticação da
-jurisprudência nacional da Justiça do Trabalho, filtrada para o TRT-15.
+A página de cada tribunal exige captcha. A busca usa a consulta sem autenticação da
+jurisprudência nacional da Justiça do Trabalho, filtrada para a região pedida.
 """
 
 from __future__ import annotations
@@ -19,14 +19,18 @@ import urllib.request
 from datetime import datetime
 
 from tjsp_cjsg.infra.busca.leitura import Decisao, Pagina, html_text
-from tjsp_cjsg.infra.busca.pesquisa import SearchError, SearchParams, build_response, validate
-from tjsp_cjsg.dominio.entidade.corte import TRT15
+from tjsp_cjsg.infra.busca.pesquisa import SearchError, SearchParams, build_response, texto_repete, validate
+from tjsp_cjsg.dominio.entidade.corte import TRT15, TRTS, codigo_tribunal, rotulo_trt
 
 SEARCH_URL = (
     "https://jurisprudencia.jt.jus.br/jurisprudencia-nacional-backend/api/no-auth/pesquisa"
 )
 FONTE = "https://jurisprudencia.jt.jus.br/jurisprudencia-nacional/pesquisa"
-PJE = "https://pje.trt15.jus.br/consultaprocessual/detalhe-processo/"
+def base_pje(codigo: str) -> str:
+    return f"https://pje.trt{TRTS[codigo].numero}.jus.br/consultaprocessual/detalhe-processo/"
+
+
+PJE = base_pje(TRT15)
 _ORIGEM = "https://jurisprudencia.jt.jus.br"
 _PAGE_SIZE = 10
 _EMENTA_LIMITE = 4000
@@ -37,8 +41,9 @@ _ISO = "%Y-%m-%d"
 class TrtClient:
     """GET da consulta pública. O portal recusa um User-Agent que não pareça navegador."""
 
-    def __init__(self, user_agent: str | None = None) -> None:
+    def __init__(self, user_agent: str | None = None, *, rotulo: str = "TRT-15") -> None:
         contact = os.environ.get("TJSP_CONTACT", "consulta-pontual")
+        self.rotulo = rotulo
         self.user_agent = user_agent or (
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:128.0) "
             f"Gecko/20100101 Firefox/128.0 tjsp-jurisprudencia/0.1 ({contact})"
@@ -53,7 +58,7 @@ class TrtClient:
         except urllib.error.HTTPError as exc:
             return exc.code, _decode(exc.read())
         except urllib.error.URLError as exc:
-            raise SearchError("O TRT-15 não respondeu.") from exc
+            raise SearchError(f"O {self.rotulo} não respondeu.") from exc
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -72,23 +77,27 @@ def search_trt(
     today,
     sleeper,
 ) -> dict:
-    validate(params, today=today, tribunal=TRT15)
+    codigo = codigo_tribunal(params.tribunal)
+    if codigo not in TRTS:
+        raise SearchError(f"A consulta do TRT não atende {codigo}.")
+    rotulo = rotulo_trt(codigo)
+    validate(params, today=today, tribunal=codigo)
     texto, somente = _texto(params)
     sleeper(1)
-    url = f"{SEARCH_URL}?{urllib.parse.urlencode(_query(params, texto, somente))}"
-    status, body = (client or TrtClient()).get_json(url)
+    url = f"{SEARCH_URL}?{urllib.parse.urlencode(_query(codigo, params, texto, somente))}"
+    status, body = (client or TrtClient(rotulo=rotulo)).get_json(url)
     if status == 429:
-        raise SearchError("O TRT-15 limitou as consultas deste endereço. Tente de novo mais tarde.")
+        raise SearchError(f"O {rotulo} limitou as consultas deste endereço. Tente de novo mais tarde.")
     if status == 403:
-        raise SearchError("O TRT-15 recusou a consulta automática.")
+        raise SearchError(f"O {rotulo} recusou a consulta automática.")
     if status != 200 or not isinstance(body, dict):
-        raise SearchError("O TRT-15 não devolveu a consulta.")
+        raise SearchError(f"O {rotulo} não devolveu a consulta.")
     total = body.get("quantidadeTotal")
     if not isinstance(total, int):
-        raise SearchError("O TRT-15 não devolveu o total da consulta.")
+        raise SearchError(f"O {rotulo} não devolveu o total da consulta.")
     documentos = body.get("documentos") or []
     decisoes = tuple(
-        _decisao(item, params.tipo, texto) for item in documentos if isinstance(item, dict)
+        _decisao(item, params.tipo, texto, codigo) for item in documentos if isinstance(item, dict)
     )
     consulta = params
     if params.processo:
@@ -100,14 +109,14 @@ def search_trt(
         "",
         fonte=FONTE,
         resultados_por_pagina=_PAGE_SIZE,
-        tribunal=TRT15,
+        tribunal=codigo,
         parsed=Pagina(total=total, decisoes=decisoes),
     )
     notas = []
     if params.inicio:
-        notas.append("No TRT-15 o período filtra a data de juntada.")
+        notas.append(f"No {rotulo} o período filtra a data de juntada.")
     if params.ementa and params.livre:
-        notas.append("O campo livre não entra na consulta do TRT-15; a busca usou a ementa.")
+        notas.append(f"O campo livre não entra na consulta do {rotulo}; a busca usou a ementa.")
     if notas:
         aviso = payload.get("aviso", "")
         payload["aviso"] = f"{aviso} {' '.join(notas)}".strip()
@@ -125,7 +134,7 @@ def _texto(params: SearchParams) -> tuple[str, bool]:
     return livre, False
 
 
-def _query(params: SearchParams, texto: str, somente: bool) -> dict[str, str]:
+def _query(codigo: str, params: SearchParams, texto: str, somente: bool) -> dict[str, str]:
     alfabeto = string.ascii_lowercase + string.digits
     query = {
         "texto": _frase(texto) if somente else texto,
@@ -133,7 +142,7 @@ def _query(params: SearchParams, texto: str, somente: bool) -> dict[str, str]:
         "sessionId": "_" + "".join(secrets.choice(alfabeto) for _ in range(7)),
         "page": str(params.pagina - 1),
         "size": str(_PAGE_SIZE),
-        "tribunais": TRT15,
+        "tribunais": codigo,
         "ordenacao": "mais_recente",
     }
     if params.inicio:
@@ -162,7 +171,7 @@ def _frase(texto: str) -> str:
     return " ".join(f'"{palavra}"' for palavra in uteis)
 
 
-def _decisao(item: dict, tipo: str, consulta: str) -> Decisao:
+def _decisao(item: dict, tipo: str, consulta: str, codigo: str) -> Decisao:
     processo = str(item.get("numeroProcesso") or "")
     ementa, truncada = _ementa(item, tipo, consulta)
     orgao = item.get("turma") if tipo == "A" else item.get("orgaoJulgador")
@@ -180,27 +189,35 @@ def _decisao(item: dict, tipo: str, consulta: str) -> Decisao:
         data_publicacao=str(item.get("dataJuntada") or ""),
         ementa=ementa,
         ementa_truncada=truncada,
-        link=f"{PJE}{processo}" if processo else FONTE,
+        link=f"{base_pje(codigo)}{processo}" if processo else FONTE,
     )
 
 
 def _ementa(item: dict, tipo: str, consulta: str) -> tuple[str, bool]:
     bruto = item.get("ementa") if tipo == "A" else item.get("conteudoDocumento")
-    if isinstance(bruto, str) and bruto.strip():
-        texto = html_text(bruto)
-        if tipo == "D" and len(texto) > _EMENTA_LIMITE:
-            return texto[:_EMENTA_LIMITE].rstrip(), True
-        return texto, False
+    oficial = html_text(bruto) if isinstance(bruto, str) else ""
     if tipo != "A":
-        return "", False
+        if oficial and len(oficial) > _EMENTA_LIMITE:
+            return oficial[:_EMENTA_LIMITE].rstrip(), True
+        return oficial, False
+    if oficial and texto_repete(oficial, consulta):
+        return oficial, False
+    trecho, cortado = _trecho_do_acordao(item, consulta)
+    if oficial and trecho:
+        return f"{oficial}\n\nTrecho do acórdão: {trecho}", cortado
+    if trecho:
+        return f"O tribunal não trouxe a ementa. Trecho do acórdão: {trecho}", cortado
+    return oficial, False
+
+
+def _trecho_do_acordao(item: dict, consulta: str) -> tuple[str, bool]:
     corpo = item.get("textoAcordao") or item.get("highlightTextoAcordao") or ""
     if not isinstance(corpo, str) or not corpo.strip():
         return "", False
     texto = html_text(corpo)
-    if not texto:
+    if not texto or not texto_repete(texto, consulta):
         return "", False
-    trecho, cortado = _trecho(texto, consulta)
-    return f"O tribunal não trouxe a ementa. Trecho do acórdão: {trecho}", cortado
+    return _trecho(texto, consulta)
 
 
 def _trecho(texto: str, consulta: str) -> tuple[str, bool]:
@@ -211,11 +228,18 @@ def _trecho(texto: str, consulta: str) -> tuple[str, bool]:
     for palavra in consulta.replace('"', " ").split():
         if len(palavra) < 4:
             continue
-        indice = baixo.find(_sem_acento(palavra))
+        indice = _indice_do_termo(baixo, _sem_acento(palavra))
         if indice >= 0:
             inicio = max(0, indice - 180)
             break
     return texto[inicio : inicio + _EMENTA_LIMITE].strip(), True
+
+
+def _indice_do_termo(texto: str, termo: str) -> int:
+    achado = re.search(rf"(?<![a-z0-9]){re.escape(termo)}(?![a-z0-9])", texto)
+    if achado:
+        return achado.start()
+    return texto.find(termo)
 
 
 def _sem_acento(texto: str) -> str:

@@ -1,6 +1,7 @@
 """Apaga a conta, as conversas, as sessões e o cliente no Stripe."""
 
 from tjsp_cjsg.casos_de_uso.conta.apoio import digest, encerrar_sessoes, senha_confere
+from tjsp_cjsg.casos_de_uso.conta.conexao import encerrar_conexao
 from tjsp_cjsg.casos_de_uso.conversa.apagar_conversa import ApagarConversa
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.dominio.gateway.repositorio import Store
@@ -25,6 +26,7 @@ class ApagarConta:
         for conversa in self.repositorio.query_pk(f"USER#{email}", "CONV#"):
             apagar.executar(email, str(conversa["id"]))
         encerrar_sessoes(self.repositorio, email)
+        encerrar_conexao(self.repositorio, email)
         if token:
             chave = digest(token)
             self.repositorio.delete(f"SESSION#{chave}", "SESSION")

@@ -42,6 +42,13 @@ export function baseDaApi(): string {
   return "/api";
 }
 
+export function enderecoDoMcp(): string {
+  if (baseDaApi().includes("homolog")) {
+    return "https://homologapi.jurisbusca.com.br/mcp";
+  }
+  return "https://api.jurisbusca.com.br/mcp";
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("content-type")) {

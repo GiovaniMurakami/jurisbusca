@@ -1,6 +1,7 @@
 """Troca a senha a partir do link e encerra as sessões antigas."""
 
 from tjsp_cjsg.casos_de_uso.conta.apoio import abrir_sessao, encerrar_sessoes, hash_senha, senha_valida
+from tjsp_cjsg.casos_de_uso.conta.conexao import encerrar_conexao
 from tjsp_cjsg.casos_de_uso.conta.link import consumir_link
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.dominio.gateway.repositorio import Store
@@ -26,4 +27,5 @@ class RedefinirSenha:
         profile["emailVerificado"] = True
         self.repositorio.put(profile)
         encerrar_sessoes(self.repositorio, address)
+        encerrar_conexao(self.repositorio, address)
         return address, abrir_sessao(self.repositorio, address)

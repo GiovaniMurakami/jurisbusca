@@ -21,7 +21,7 @@ export type Plano = {
   mensagens: number | null;
 };
 
-export async function abrirCheckout(plano = "teste") {
+export async function abrirCheckout(plano: string) {
   const payload = await api<{ url: string }>("/assinatura/checkout", {
     method: "POST",
     body: JSON.stringify({ plano, retorno: window.location.origin }),

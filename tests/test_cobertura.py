@@ -244,16 +244,16 @@ def test_stripe_customer_delete_treats_a_missing_customer_as_done(monkeypatch: p
 
 def test_stripe_checkout_and_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test")
-    monkeypatch.setenv("STRIPE_PRICE_TESTE", "price_teste")
+    monkeypatch.setenv("STRIPE_PRICE_PRO", "price_pro")
     _abrir(monkeypatch, [_Resposta({"url": "https://checkout.stripe.test/sessao"})])
     assert StripePagamento().checkout(
         email="ana@example.com",
-        plano=PLANOS["teste"],
+        plano=PLANOS["pro"],
         retorno="https://jurisbusca.test",
         customer_id="cus_1",
     ) == "https://checkout.stripe.test/sessao"
 
-    monkeypatch.delenv("STRIPE_PRICE_TESTE", raising=False)
+    monkeypatch.delenv("STRIPE_PRICE_PRO", raising=False)
     _abrir(
         monkeypatch,
         [
@@ -263,26 +263,26 @@ def test_stripe_checkout_and_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert "sem-cliente" in StripePagamento().checkout(
         email="ana@example.com",
-        plano=PLANOS["teste"],
+        plano=PLANOS["pro"],
         retorno="https://jurisbusca.test",
         customer_id="",
     )
 
-    _abrir(monkeypatch, [_Resposta({"data": []}), _Resposta({"data": []})])
+    _abrir(monkeypatch, [_Resposta({"data": []})])
     with pytest.raises(ValueError, match="publicado"):
         StripePagamento().checkout(
             email="ana@example.com",
-            plano=PLANOS["teste"],
+            plano=PLANOS["pro"],
             retorno="https://jurisbusca.test",
             customer_id="",
         )
 
-    monkeypatch.setenv("STRIPE_PRICE_TESTE", "price_teste")
+    monkeypatch.setenv("STRIPE_PRICE_PRO", "price_pro")
     _abrir(monkeypatch, [_Resposta({})])
     with pytest.raises(ValueError, match="endereço"):
         StripePagamento().checkout(
             email="ana@example.com",
-            plano=PLANOS["teste"],
+            plano=PLANOS["pro"],
             retorno="https://jurisbusca.test",
             customer_id="cus_1",
         )

@@ -13,7 +13,7 @@ import urllib.request
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 
-from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRT15, codigo_tribunal, tribunais_aceitos
+from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRTS, codigo_tribunal, tribunais_aceitos
 from tjsp_cjsg.dominio.erros import SearchError
 from tjsp_cjsg.infra.busca.classes import resolve_classe
 from tjsp_cjsg.infra.busca.leitura import Pagina, parse_page
@@ -139,7 +139,7 @@ def search(
     except KeyError as exc:
         registrar("", "erro", "tribunal")
         raise SearchError(f"tribunal aceita {tribunais_aceitos()}.") from exc
-    if codigo == TRT15:
+    if codigo in TRTS:
         from tjsp_cjsg.infra.busca.trt import search_trt
 
         http_trt = client if client is not None and hasattr(client, "get_json") else None
@@ -325,6 +325,14 @@ def _ementa_has_terms(ementa: str, terms: list[str], *, ou: bool = False) -> boo
     hits = sum(1 for term in terms if term in text)
     needed = 1 if ou or len(terms) == 1 else 2
     return hits >= needed
+
+
+def texto_repete(texto: str, consulta: str) -> bool:
+    terms = _content_terms(consulta)
+    if not terms:
+        return True
+    ou = " ou " in f" {_fold(consulta)} "
+    return _ementa_has_terms(texto, terms, ou=ou)
 
 
 def _fold(text: str) -> str:

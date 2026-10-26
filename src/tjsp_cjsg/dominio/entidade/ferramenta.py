@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRT15, nome_tribunal
+from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRTS, nome_tribunal
 
 TARGET_NAME = "tjsp-cjsg"
 HARNESS_TOOL_NAME = "tjsp"
@@ -25,7 +25,7 @@ _ORDEM = (
     "TJES",
     "TJPA",
     "TJSC",
-    TRT15,
+    *TRTS,
 )
 _SITES = {
     "TJBA": "https://jurisprudenciaws.tjba.jus.br",
@@ -33,9 +33,9 @@ _SITES = {
     "TJES": "https://sistemas.tjes.jus.br/consulta-jurisprudencia",
     "TJPA": "https://jurisprudencia.tjpa.jus.br",
     "TJSC": "https://eproc1g.tjsc.jus.br",
-    TRT15: "https://jurisprudencia.jt.jus.br",
 }
-_PAGINA_10 = {"TJSC", TRT15}
+_PAGINA_10 = {"TJSC", *TRTS}
+_JT = "https://jurisprudencia.jt.jus.br"
 
 _COMUM = (
     "Informe ao menos um entre livre, ementa e processo. "
@@ -121,7 +121,7 @@ def _datas(codigo: str) -> dict:
     if codigo == "TJDFT":
         inicio = "Um único dia de julgamento, DD/MM/AAAA. fim repete a mesma data. Um intervalo não entra."
         fim = "O mesmo dia de inicio, DD/MM/AAAA."
-    elif codigo == TRT15 or codigo == "TJES":
+    elif codigo in TRTS or codigo == "TJES":
         inicio = "Data inicial da juntada, DD/MM/AAAA. Exige fim."
         fim = "Data final da juntada, DD/MM/AAAA. Exige inicio."
     elif codigo == "TJSC":
@@ -165,6 +165,8 @@ def _esquema(codigo: str) -> dict:
 def _site(codigo: str) -> str:
     if codigo in ESAJ:
         return ESAJ[codigo].base
+    if codigo in TRTS:
+        return _JT
     return _SITES[codigo]
 
 
@@ -174,7 +176,7 @@ def _descricao(codigo: str) -> str:
     tamanho = 10 if codigo in _PAGINA_10 else 20
     if codigo in ESAJ:
         origem = f"no e-SAJ do {nome}, em {site}"
-    elif codigo == TRT15:
+    elif codigo in TRTS:
         origem = (
             f"do {nome} na consulta pública da jurisprudência nacional "
             f"da Justiça do Trabalho, em {site}"
@@ -197,7 +199,7 @@ def _descricao(codigo: str) -> str:
             "inicio e fim só entram quando são o mesmo dia, no formato DD/MM/AAAA. "
             "Um intervalo não é enviado. "
         )
-    elif codigo == TRT15 or codigo == "TJES":
+    elif codigo in TRTS or codigo == "TJES":
         periodo = "inicio e fim filtram a data de juntada, no formato DD/MM/AAAA, as duas juntas. "
     elif codigo == "TJSC":
         periodo = "inicio e fim filtram a data da decisão, no formato DD/MM/AAAA, as duas juntas. "

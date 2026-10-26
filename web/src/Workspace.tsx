@@ -1,7 +1,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Answer } from "./Answer";
 import { ApiError, Conversa, ConversaAberta, Mensagem, api } from "./api";
-import { abrirCheckout, alterarRenovacao, type Assinatura } from "./billing";
+import { alterarRenovacao, type Assinatura } from "./billing";
 import { PainelApagar } from "./Documentos";
 import { Retrato, Wordmark } from "./brand";
 import { extractFile } from "./extract";
@@ -11,7 +11,16 @@ import { tocar } from "./sounds";
 import { useDitado } from "./speech";
 import { Esqueleto, EsqueletoFio, EsqueletoLista, EsqueletoPainel } from "./Skeleton";
 import { BotaoTema } from "./modo";
-import { definirTribunal, nomeTribunal, tribunalSalvo, TRIBUNAIS, type CodigoTribunal } from "./tribunais";
+import {
+  definirTribunal,
+  nomeTribunal,
+  ramoTribunal,
+  tribunalSalvo,
+  TRIBUNAIS,
+  ultimoDoRamo,
+  type CodigoTribunal,
+  type Ramo,
+} from "./tribunais";
 
 const SEGURAR_EXCLUSAO = 900;
 
@@ -47,7 +56,6 @@ export function Workspace({
   const [menu, setMenu] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [abrindo, setAbrindo] = useState(false);
-  const [assinando, setAssinando] = useState(false);
   const [segurando, setSegurando] = useState("");
   const [progresso, setProgresso] = useState(0);
   const [pendente, setPendente] = useState<Mensagem | null>(null);
@@ -249,7 +257,7 @@ export function Workspace({
     }
     parar();
     if (assinatura === null) {
-      setErro("Assine o plano Teste para enviar mensagens. Ele custa R$ 1 por mês e inclui 15 mensagens.");
+      setErro("Assine um plano para enviar mensagens.");
       return;
     }
     ocupadoRef.current = true;
@@ -424,12 +432,7 @@ export function Workspace({
       window.clearTimeout(copiaTimer.current);
       if (copiou) {
         setCopiado(id);
-        setAvisoCopia("Link copiado.");
-        mostrarAvisoLista("Link copiado.", 5000);
-        copiaTimer.current = window.setTimeout(() => {
-          setCopiado("");
-          setAvisoCopia("");
-        }, 5000);
+        copiaTimer.current = window.setTimeout(() => setCopiado(""), 5000);
         return;
       }
       setAvisoCopia(`Não foi possível copiar. Selecione o link: ${url}`);
@@ -443,6 +446,15 @@ export function Workspace({
   async function sair() {
     await api("/logout", { method: "POST" }).catch(() => undefined);
     onLeave();
+  }
+
+  function escolherRamo(proximo: Ramo) {
+    if (ramoTribunal(tribunal) === proximo) {
+      return;
+    }
+    const codigo = ultimoDoRamo(proximo);
+    setTribunal(codigo);
+    definirTribunal(codigo);
   }
 
   listaArquivo.current = arquivadas;
@@ -476,17 +488,7 @@ export function Workspace({
             </button>
           </div>
           {avisoLista ? (
-            <p
-              className={
-                avisoLista === "Link copiado."
-                  ? "lista-status confirma"
-                  : avisoLista.startsWith("Não foi possível")
-                    ? "lista-status link"
-                    : "lista-status"
-              }
-              role="status"
-            >
-              {avisoLista === "Link copiado." ? <Icon nome="check" /> : null}
+            <p className={avisoLista.startsWith("Não foi possível") ? "lista-status link" : "lista-status"} role="status">
               {avisoLista}
             </p>
           ) : null}
@@ -630,8 +632,6 @@ export function Workspace({
             setAvisoRenovacao("");
             setErroRenovacao("");
           }}
-          assinando={assinando}
-          onAssinar={() => assinarPlano(setErro, setAssinando)}
           onApagar={() => {
             setPainel(false);
             setApagandoConta(true);
@@ -693,44 +693,76 @@ export function Workspace({
           </h1>
           <div className="barra-acoes">
             <BotaoTema />
-            <label className="tribunal">
-              <span className="sr">Tribunal</span>
-              <select
-                aria-label="Tribunal"
-                value={tribunal}
-                disabled={enviando}
-                onChange={(event) => {
-                  const codigo = event.target.value as CodigoTribunal;
-                  const item = TRIBUNAIS.find((entrada) => entrada.codigo === codigo);
-                  if (!item?.pronto) {
-                    return;
-                  }
-                  setTribunal(codigo);
-                  definirTribunal(codigo);
-                }}
+            <div className="seletor-corte">
+              <div
+                className="pilulas"
+                role="tablist"
+                aria-label="Ramo da justiça"
+                data-selecao={ramoTribunal(tribunal)}
               >
-                <optgroup label="Disponíveis">
-                  {TRIBUNAIS.filter((item) => item.pronto).map((item) => (
-                    <option key={item.codigo} value={item.codigo}>
-                      {item.nome}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Em breve">
-                  {TRIBUNAIS.filter((item) => !item.pronto).map((item) => (
-                    <option key={item.codigo} value={item.codigo} disabled>
-                      {item.nome} · em breve
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </label>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={ramoTribunal(tribunal) === "tj"}
+                  disabled={enviando}
+                  onClick={() => escolherRamo("tj")}
+                >
+                  TJ
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={ramoTribunal(tribunal) === "trt"}
+                  disabled={enviando}
+                  onClick={() => escolherRamo("trt")}
+                >
+                  TRT
+                </button>
+              </div>
+              <label className="tribunal">
+                <span className="sr">Tribunal</span>
+                <select
+                  aria-label="Tribunal"
+                  value={tribunal}
+                  disabled={enviando}
+                  onChange={(event) => {
+                    const codigo = event.target.value as CodigoTribunal;
+                    const item = TRIBUNAIS.find((entrada) => entrada.codigo === codigo);
+                    if (!item?.pronto) {
+                      return;
+                    }
+                    setTribunal(codigo);
+                    definirTribunal(codigo);
+                  }}
+                >
+                  <optgroup label="Disponíveis">
+                    {TRIBUNAIS.filter((item) => item.pronto && ramoTribunal(item.codigo) === ramoTribunal(tribunal)).map(
+                      (item) => (
+                        <option key={item.codigo} value={item.codigo}>
+                          {item.nome}
+                        </option>
+                      ),
+                    )}
+                  </optgroup>
+                  {TRIBUNAIS.some((item) => !item.pronto && ramoTribunal(item.codigo) === ramoTribunal(tribunal)) ? (
+                    <optgroup label="Em breve">
+                      {TRIBUNAIS.filter((item) => !item.pronto && ramoTribunal(item.codigo) === ramoTribunal(tribunal)).map(
+                        (item) => (
+                          <option key={item.codigo} value={item.codigo} disabled>
+                            {item.nome} · em breve
+                          </option>
+                        ),
+                      )}
+                    </optgroup>
+                  ) : null}
+                </select>
+              </label>
+            </div>
           </div>
         </header>
         <div className="fio">
           {avisoCopia ? (
-            <p className={avisoCopia === "Link copiado." ? "copia-aviso" : "copia-aviso link"} role="status">
-              {avisoCopia === "Link copiado." ? <Icon nome="check" /> : null}
+            <p className="copia-aviso" role="status">
               {avisoCopia}
             </p>
           ) : null}
@@ -798,10 +830,8 @@ export function Workspace({
             </div>
           ) : assinatura === null ? (
             <div className="aviso-plano">
-              <p>O plano Teste custa R$ 1 por mês e inclui 15 mensagens.</p>
-              <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={() => assinarPlano(setErro, setAssinando)}>
-                {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
-              </button>
+              <p>O Pro inclui 300 mensagens por mês. O Premium não tem limite.</p>
+              <a className="acao" href="/#planos">Ver planos</a>
             </div>
           ) : null}
           {erro ? (
@@ -948,9 +978,7 @@ function PainelPlano({
   renovando,
   aviso,
   falha,
-  assinando,
   onFechar,
-  onAssinar,
   onApagar,
   onRenovar,
 }: {
@@ -959,14 +987,30 @@ function PainelPlano({
   renovando: "" | "manter" | "cancelar";
   aviso: string;
   falha: string;
-  assinando: boolean;
   onFechar: () => void;
-  onAssinar: () => void;
   onApagar: () => void;
   onRenovar: (manter: boolean) => void;
 }) {
+  const [conexao, setConexao] = useState<{ url: string; token: string } | null>(null);
+  const [gerando, setGerando] = useState(false);
+  const [erroConexao, setErroConexao] = useState("");
+  const [copiado, setCopiado] = useState(false);
+  const [falhaCopia, setFalhaCopia] = useState(false);
   const ate = assinatura ? dataPorExtenso(assinatura.ate) : "";
   const andamento = renovando === "manter" ? "Mantendo a renovação…" : renovando === "cancelar" ? "Cancelando a renovação…" : "";
+  async function gerarConexao() {
+    setErroConexao("");
+    setCopiado(false);
+    setFalhaCopia(false);
+    setGerando(true);
+    try {
+      setConexao(await api<{ url: string; token: string }>("/conta/conexao", { method: "POST", body: "{}" }));
+    } catch (error) {
+      setErroConexao(error instanceof Error ? error.message : "Não foi possível gerar a conexão.");
+    } finally {
+      setGerando(false);
+    }
+  }
   return (
     <div className="painel" role="presentation" onClick={renovando ? undefined : onFechar}>
       <div
@@ -1024,15 +1068,42 @@ function PainelPlano({
           </>
         ) : (
           <>
-            <p>O plano Teste custa R$ 1 por mês e inclui 15 mensagens.</p>
+            <p>O Pro inclui 300 mensagens por mês. O Premium não tem limite.</p>
             <div className="painel-acoes">
-              <button type="button" className="acao" disabled={assinando} aria-busy={assinando} onClick={onAssinar}>
-                {assinando ? <Esqueleto className="esqueleto-no-botao" /> : "Assinar"}
-              </button>
+              <a className="acao" href="/#planos">Ver planos</a>
               <button type="button" className="secundario" onClick={onFechar}>Fechar</button>
             </div>
           </>
         )}
+        {assinatura !== undefined ? (
+          <div className="conexao">
+            <p>Para consultar numa IA, sem instalar nada. A busca usa esta conta. O passo a passo está em <a href="/mcp">Como conectar</a>.</p>
+            <button type="button" className="secundario" disabled={gerando || renovando !== ""} aria-busy={gerando} onClick={() => void gerarConexao()}>
+              {gerando ? <Esqueleto className="esqueleto-no-botao" /> : "Gerar conexão"}
+            </button>
+            {erroConexao ? <p className="erro" role="alert">{erroConexao}</p> : null}
+            {conexao ? (
+              <>
+                <p>Cole o endereço no Claude, no Cursor ou em outra IA. A autorização é Bearer e o token vale 90 dias.</p>
+                <p className="conexao-valor">{conexao.url}</p>
+                <p className="conexao-valor">{conexao.token}</p>
+                <button
+                  type="button"
+                  className="secundario"
+                  onClick={() => {
+                    void copiarTexto(`URL\n${conexao.url}\n\nAuthorization: Bearer ${conexao.token}`).then((ok) => {
+                      setCopiado(ok);
+                      setFalhaCopia(!ok);
+                    });
+                  }}
+                >
+                  {copiado ? "Copiado" : "Copiar"}
+                </button>
+                {falhaCopia ? <p className="erro" role="alert">Não foi possível copiar. Selecione o endereço e o token acima.</p> : null}
+              </>
+            ) : null}
+          </div>
+        ) : null}
         {assinatura !== undefined ? (
           <button type="button" className="apagar-conta" disabled={renovando !== ""} onClick={onApagar}>
             Apagar conta
@@ -1049,16 +1120,6 @@ function dataPorExtenso(iso: string) {
     return iso;
   }
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(data);
-}
-
-function assinarPlano(setErro: (value: string) => void, setAssinando: (value: boolean) => void) {
-  setErro("");
-  setAssinando(true);
-  abrirCheckout()
-    .catch((error) => {
-      setErro(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
-    })
-    .finally(() => setAssinando(false));
 }
 
 function chave(index: number) {

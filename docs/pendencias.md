@@ -4,15 +4,8 @@ O que a aplicação ainda não faz. Conta, sessão, confirmação de e-mail, sen
 
 ## SEO
 
-`web/index.html` tem `lang="pt-BR"`, título, descrição e favicon. Título e descrição falam só do TJSP. A página pública já anuncia as outras cortes e o TRT-15.
+O HTML inicial já traz título, descrição, canonical, Open Graph, dado estruturado e o anúncio. A página troca título, descrição e canonical em `/`, `/termos`, `/privacidade` e `/mcp`. `/entrar`, `/app` e `/c/{token}` ficam com `noindex`. `robots.txt` e o sitemap estão na raiz. O preview de WhatsApp e LinkedIn lê o HTML inicial e não espera o React, então o cartão de `/termos` e de `/privacidade` continua o da apresentação até o rastreador executar a página.
 
-O site é uma SPA. `/`, `/termos`, `/privacidade`, `/entrar` e `/c/{token}` entregam o mesmo HTML. O título não muda por rota. Não há `robots.txt`, sitemap, canonical, Open Graph nem dado estruturado. O preview de WhatsApp e LinkedIn lê o HTML inicial e não espera o React.
-
-- Título, descrição e canonical por rota pública: `/`, `/termos` e `/privacidade`.
-- `noindex` em `/entrar`, `/app` e `/c/{token}`. O link compartilhado é a leitura de um fio.
-- `robots.txt` e um sitemap só com as três URLs públicas.
-- Open Graph no HTML inicial: título, descrição e imagem.
-- Descrição alinhada ao que a landing já diz: segundo grau, e-SAJ, TJBA, TJDFT, TJES, TJPA, TJSC e TRT-15.
 - Página pública por tribunal, com HTML no primeiro byte. Uma landing única, montada no cliente, não entra na busca por corte ou por tema.
 
 ## Analytics
@@ -76,7 +69,7 @@ Não há lista das sessões abertas. Encerrar um aparelho pede a troca da senha,
 
 ## Funcionalidades
 
-O plano publicado é um só, o Teste.
+Os planos publicados são o Pro e o Premium.
 
 - Cortes sem leitura. O seletor lista os tribunais de justiça. A consulta automática para nas que já têm leitor. Nas outras a resposta explica captcha ou recusa.
 - Recorte fora do TJSP. Classe, assunto, órgão e comarca por código só valem no e-SAJ de São Paulo. No TJDFT o período é um dia.

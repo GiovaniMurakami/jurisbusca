@@ -29,6 +29,8 @@ jobs:
       CDK_DEFAULT_ACCOUNT: "164704185653"
       CDK_DEFAULT_REGION: us-east-1
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      STRIPE_PRICE_PRO: ${{ secrets.STRIPE_PRICE_PRO }}
+      STRIPE_PRICE_PREMIUM: ${{ secrets.STRIPE_PRICE_PREMIUM }}
       STRIPE_PRICE_TESTE: ${{ secrets.STRIPE_PRICE_TESTE }}
       STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
     steps:
@@ -64,8 +66,8 @@ jobs:
       - name: Conferir segredos
         run: |
           set -euo pipefail
-          if [ -z "${STRIPE_SECRET_KEY:-}" ] || [ -z "${STRIPE_PRICE_TESTE:-}" ]; then
-            echo "::error::STRIPE_SECRET_KEY e STRIPE_PRICE_TESTE precisam estar no Environment production."
+          if [ -z "${STRIPE_SECRET_KEY:-}" ] || [ -z "${STRIPE_PRICE_PRO:-}" ] || [ -z "${STRIPE_PRICE_PREMIUM:-}" ]; then
+            echo "::error::STRIPE_SECRET_KEY, STRIPE_PRICE_PRO e STRIPE_PRICE_PREMIUM precisam estar no Environment production."
             exit 1
           fi
 

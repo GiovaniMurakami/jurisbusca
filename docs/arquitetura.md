@@ -13,7 +13,7 @@ navegador  /api  ou  api.jurisbusca.com.br
                     →  o site da ferramenta chamada
 ```
 
-O MCP do Claude Code entra no mesmo agente por `POST /`, com o cookie da conta. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
+O MCP entra no mesmo agente por `POST /` e por `POST /mcp`. O primeiro pede o cookie e o processo local. O segundo é o endereço público do ambiente: `https://api.jurisbusca.com.br/mcp` em produção e `https://homologapi.jurisbusca.com.br/mcp` em homologação. No Claude do site e no Claude Code a pessoa entra por OAuth nesse ambiente. No Cursor e no VS Code a conta gera o token na página em que está e a IA manda `Authorization: Bearer`. Não há processo na máquina de quem conecta. A ferramenta é `consultar_jurisprudencia`, com a sigla no campo `tribunal`. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
 
 ## O que fica gravado
 
@@ -21,7 +21,7 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 
 | Item | pk | sk | Conteúdo |
 | --- | --- | --- | --- |
-| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao`, `termosAceitosEm` e `emailVerificado`. Conta nova fica com `emailVerificado` falso até o link. Conta antiga, sem o campo, continua entrando. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. O plano Teste publicado inclui 15 mensagens no período |
+| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao`, `termosAceitosEm` e `emailVerificado`. Conta nova fica com `emailVerificado` falso até o link. Conta antiga, sem o campo, continua entrando. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. O Pro publicado inclui 300 mensagens no período. O Premium não tem limite. O Teste não entra na página nem no checkout |
 | Link de e-mail | `LINK#sha256` | `confirmacao` ou `senha` | e-mail e `ttl`. A confirmação vale 24 horas. A senha nova vale 1 hora. O uso apaga o item |
 | Evento Stripe | `STRIPE#id` | `EVENT` | marca do webhook já aplicado, com `ttl` |
 | Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |
@@ -38,11 +38,11 @@ Há duas memórias. O DynamoDB é o histórico que a pessoa relê. O `harnessSes
 
 ## A busca
 
-Cada site com leitura automática é uma ferramenta do gateway: `buscar_tjsp`, `buscar_tjac`, `buscar_tjal`, `buscar_tjam`, `buscar_tjms`, `buscar_tjba`, `buscar_tjdft`, `buscar_tjes`, `buscar_tjpa`, `buscar_tjsc` e `buscar_trt15`. O nome visível ao agente leva o prefixo do alvo, `tjsp-cjsg___`. A função lê `bedrockAgentCoreToolName` no contexto e fixa a corte. Uma chamada direta, sem esse nome, continua aceitando `tribunal` no corpo; vazio é o TJSP. Corte sem leitura não vira ferramenta. O chat, quando a pessoa escolhe uma delas, manda o agente explicar o limite da página.
+Cada site com leitura automática é uma ferramenta do gateway: `buscar_tjsp`, `buscar_tjac`, `buscar_tjal`, `buscar_tjam`, `buscar_tjms`, `buscar_tjba`, `buscar_tjdft`, `buscar_tjes`, `buscar_tjpa`, `buscar_tjsc` e `buscar_trt1` a `buscar_trt24`. O nome visível ao agente leva o prefixo do alvo, `tjsp-cjsg___`. A função lê `bedrockAgentCoreToolName` no contexto e fixa a corte. Uma chamada direta, sem esse nome, continua aceitando `tribunal` no corpo; vazio é o TJSP. Corte sem leitura não vira ferramenta. O chat, quando a pessoa escolhe uma delas, manda o agente explicar o limite da página.
 
-`SearchParams` aceita `livre`, `ementa`, `processo`, `aspas`, `classe`, `assunto`, `orgao_julgador`, `comarca`, `inicio`, `fim`, `tipo`, `pagina` e `tribunal`. `TJAC`, `TJAL`, `TJAM` e `TJMS` usam o mesmo formulário do e-SAJ, cada um no próprio host. `TJBA`, `TJDFT`, `TJES`, `TJPA` e `TJSC` leem a consulta pública da própria corte. `TRT15` usa a consulta pública em `jurisprudencia.jt.jus.br`, filtrada para o TRT-15. Datas são `DD/MM/AAAA`, as duas juntas. No TRT-15 e no TJES elas filtram a data de juntada. No TJES a data exibida é a de juntada. No TJPA o período filtra a data do julgamento. No TJDFT só entra um dia, com inicio e fim iguais; um intervalo não entra. `tipo` é `A` para acórdão ou `D` para decisão monocrática. `comarca`, `orgao_julgador`, `assunto` e `classe` por código valem no TJSP e só existem na ferramenta `buscar_tjsp`. A resposta traz `filtros` com o que foi consultado, para o recorte seguinte repetir a ementa na mesma ferramenta.
+`SearchParams` aceita `livre`, `ementa`, `processo`, `aspas`, `classe`, `assunto`, `orgao_julgador`, `comarca`, `inicio`, `fim`, `tipo`, `pagina` e `tribunal`. `TJAC`, `TJAL`, `TJAM` e `TJMS` usam o mesmo formulário do e-SAJ, cada um no próprio host. `TJBA`, `TJDFT`, `TJES`, `TJPA` e `TJSC` leem a consulta pública da própria corte. Cada `TRT`, da 1ª à 24ª Região, usa a consulta pública em `jurisprudencia.jt.jus.br`, filtrada para essa região. Datas são `DD/MM/AAAA`, as duas juntas. No TRT e no TJES elas filtram a data de juntada. No TJES a data exibida é a de juntada. No TJPA o período filtra a data do julgamento. No TJDFT só entra um dia, com inicio e fim iguais; um intervalo não entra. `tipo` é `A` para acórdão ou `D` para decisão monocrática. `comarca`, `orgao_julgador`, `assunto` e `classe` por código valem no TJSP e só existem na ferramenta `buscar_tjsp`. A resposta traz `filtros` com o que foi consultado, para o recorte seguinte repetir a ementa na mesma ferramenta.
 
-A resposta da ferramenta traz `total`, `busca_ampla`, `pagina` e `decisoes`. Cada decisão tem processo, classe, assunto, relator, comarca, órgão, datas, a ementa inteira e o link. Se a ementa não repete os termos, ela sai da lista e o campo `aviso` diz para não citá-la.
+A resposta da ferramenta traz `total`, `busca_ampla`, `pagina` e `decisoes`. Cada decisão tem processo, classe, assunto, relator, comarca, órgão, datas, a ementa inteira e o link. Se a ementa não repete os termos, ela sai da lista e o campo `aviso` diz para não citá-la. No TRT, a ementa oficial permanece junto de um trecho do acórdão quando só o acórdão repete o termo.
 
 O link de uma decisão do e-SAJ fica no host daquele tribunal:
 
@@ -50,17 +50,17 @@ O link de uma decisão do e-SAJ fica no host daquele tribunal:
 https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=ID&cdForo=FORO&casChecked=true
 ```
 
-`casChecked=true` abre o PDF sem a página intermediária de login no TJSP. O foro vem do HTML. Quando o tribunal não informa, fica `0`. Alguns e-SAJ pedem um código na página do arquivo; a ementa já veio na busca. No TRT-15 o link é `https://pje.trt15.jus.br/consultaprocessual/detalhe-processo/` seguido do número do processo.
+`casChecked=true` abre o PDF sem a página intermediária de login no TJSP. O foro vem do HTML. Quando o tribunal não informa, fica `0`. Alguns e-SAJ pedem um código na página do arquivo; a ementa já veio na busca. No TRT o link é `https://pje.trtN.jus.br/consultaprocessual/detalhe-processo/` seguido do número do processo, com N da região.
 
 ## A página
 
-`/` é a apresentação do JurisBusca. `/entrar` cria a conta ou entra. `/app` é o chat. `/termos` e `/privacidade` são públicos. O compositor tem a lista de tribunais. A escolha fica no `localStorage`, na chave `jurisbusca-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
+`/` é a apresentação do JurisBusca. `/entrar` cria a conta ou entra. `/app` é o chat. `/mcp` explica a conexão de uma IA. `/termos` e `/privacidade` são públicos. O compositor tem a lista de tribunais, com uma pílula entre tribunais de justiça e regionais do trabalho. A escolha fica no `localStorage`, na chave `jurisbusca-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
 
 A bolha da pessoa aparece no envio. A resposta substitui a espera quando a função devolve a conversa inteira. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `jurisbusca-som`.
 
 ## Limites
 
-Uma página, no máximo três. Até vinte decisões lidas no e-SAJ e dez no TRT-15, cinco quando a busca passa de 40. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos. A página espera cerca de 30 segundos: a primeira página não pausa, e uma demora do e-SAJ não dispara a segunda tentativa. Cada consulta grava uma métrica com a corte e o tipo de falha. O texto buscado não entra.
+Uma página, no máximo três. Até vinte decisões lidas no e-SAJ e dez no TRT, cinco quando a busca passa de 40. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos. A página espera cerca de 30 segundos: a primeira página não pausa, e uma demora do e-SAJ não dispara a segunda tentativa. Cada consulta grava uma métrica com a corte e o tipo de falha. O texto buscado não entra.
 
 ## Avaliação e otimização
 

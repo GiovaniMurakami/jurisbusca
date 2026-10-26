@@ -23,7 +23,8 @@ def plano_da_assinatura(sub: dict) -> str | None:
             if not plano.publicado:
                 continue
             esperado = os.environ.get(f"STRIPE_PRICE_{plano.id.upper()}")
-            if lookup == plano.lookup_key or lookup == _anterior(plano.lookup_key) or (esperado and price_id == esperado):
+            anterior = _anterior(plano.lookup_key)
+            if lookup == plano.lookup_key or (anterior and lookup == anterior) or (esperado and price_id == esperado):
                 return plano.id
     return None
 

@@ -1,6 +1,6 @@
 # Jurisprudência do TJSP
 
-Um agente consulta os julgados de segundo grau publicados no e-SAJ do TJSP, do TJAC, do TJAL, do TJAM e do TJMS, na consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e no TRT-15. As outras cortes estaduais estão no seletor e a busca explica o limite da página pública. A resposta traz o que a busca devolveu: número, órgão, data e ementa. A conversa fica no AgentCore Harness. A busca fica numa função Lambda, publicada por um AgentCore Gateway.
+Um agente consulta os julgados de segundo grau publicados no e-SAJ do TJSP, do TJAC, do TJAL, do TJAM e do TJMS, na consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e nos TRTs da 1ª à 24ª Região. As outras cortes estaduais estão no seletor e a busca explica o limite da página pública. A resposta traz o que a busca devolveu: número, órgão, data e ementa. A conversa fica no AgentCore Harness. A busca fica numa função Lambda, publicada por um AgentCore Gateway.
 
 O contrato HTTP está em `openapi.yaml`. O caminho de uma consulta está em `docs/arquitetura.md`. `AGENTS.md` é o contexto para quem altera o código com um assistente.
 
@@ -35,16 +35,11 @@ VITE_API_URL=https://url-da-funcao.lambda-url.us-east-1.on.aws/ npm run dev
 
 O Amplify publica essa pasta. O endereço da função entra na variável `VITE_API_URL` antes do build.
 
-## Claude Code
+## Claude Code e outras IAs
 
-O Claude Code não chama a API direto. O projeto sobe um servidor MCP em stdio, e a skill diz quando usar a ferramenta `consultar_jurisprudencia`. O servidor reenvia `pergunta` e, se houver, o texto de uma petição para a função `Chat`. A função exige o cookie `tjsp_sessao`. Exporte `TJSP_SESSAO` com o token, ou `TJSP_EMAIL` e `TJSP_PASSWORD` para o servidor entrar uma vez.
+Quem está em outra rede não roda o projeto. O passo a passo público fica em `/mcp`. Produção usa `https://api.jurisbusca.com.br/mcp` e homologação usa `https://homologapi.jurisbusca.com.br/mcp`. No Claude do site, a pessoa escolhe Sign in now e entra com a conta desse ambiente. No Claude Code, o conector entra com `claude mcp add --transport http jurisbusca` e o endereço do ambiente; dentro do Claude Code, `/mcp` abre o mesmo login. No Cursor e no VS Code, a conta gera um token em Gerenciar plano e a autorização é `Authorization: Bearer`. O token vale 90 dias, gasta a franquia da conta e deixa de valer quando a senha troca ou a conta é apagada. A ferramenta é `consultar_jurisprudencia`. Sem sigla em `tribunal`, a busca é o TJSP.
 
-```bash
-chmod +x scripts/mcp.sh
-claude mcp add tjsp-jurisprudencia -- sh scripts/mcp.sh
-```
-
-Na pasta do repositório, o `.mcp.json` já registra esse comando. A skill fica em `.claude/skills/tjsp-jurisprudencia/`.
+Nesta máquina, o mesmo servidor sobe em stdio com `sh scripts/mcp.sh`. O `.mcp.json`, o `.cursor/mcp.json` e o `.vscode/mcp.json` registram esse comando. A entrada local usa `TJSP_SESSAO`, ou `TJSP_EMAIL` e `TJSP_PASSWORD`, ou um arquivo `.env.mcp` na raiz.
 
 ## Deploy
 
@@ -61,7 +56,7 @@ npx aws-cdk diff
 npx aws-cdk deploy --context contact=seu-contato
 ```
 
-O GitHub Actions repete esse deploy. Um pull request para `production` ou `homolog` roda `pytest` e o TypeScript da página. O push em `homolog` publica `TjspJurisprudenciaHomolog`. O push em `production` publica `TjspJurisprudencia`. O Amplify publica o site no mesmo push. Os Environments `homolog` e `production` guardam `AWS_ROLE_TO_ASSUME`, `STRIPE_SECRET_KEY` e `STRIPE_PRICE_TESTE`. O papel de cada ambiente só é assumido pelo GitHub via OIDC e, em seguida, assume os papéis do CDK já existentes na conta.
+O GitHub Actions repete esse deploy. Um pull request para `production` ou `homolog` roda `pytest` e o TypeScript da página. O push em `homolog` publica `TjspJurisprudenciaHomolog`. O push em `production` publica `TjspJurisprudencia`. O Amplify publica o site no mesmo push. Os Environments `homolog` e `production` guardam `AWS_ROLE_TO_ASSUME`, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PRO` e `STRIPE_PRICE_PREMIUM`. O papel de cada ambiente só é assumido pelo GitHub via OIDC e, em seguida, assume os papéis do CDK já existentes na conta.
 
 A função de busca tem concorrência reservada em 2, para não disparar várias consultas ao mesmo tempo contra o tribunal.
 

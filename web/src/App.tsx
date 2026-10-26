@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { abrirCheckout, Plano } from "./billing";
 import { Compartilhada } from "./Compartilhada";
-import { Aceite, Privacidade, Termos } from "./Documentos";
+import { Aceite, Conexao, Privacidade, Termos } from "./Documentos";
 import { Confirmar, Redefinir } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
+import { aplicarSeo } from "./seo";
 import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
 import { Workspace } from "./Workspace";
 
@@ -49,6 +50,10 @@ export function App() {
   const compartilhada = path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : "";
 
   useEffect(() => {
+    aplicarSeo(path);
+  }, [path]);
+
+  useEffect(() => {
     api<{ planos: Plano[] }>("/planos")
       .then((payload) => {
         if (payload.planos.length) {
@@ -56,7 +61,10 @@ export function App() {
         }
       })
       .catch(() => {
-        setPlanos([{ id: "teste", nome: "Teste", preco: "R$ 1,00", intervalo: "mês", ilimitado: false, mensagens: 15 }]);
+        setPlanos([
+          { id: "pro", nome: "Pro", preco: "R$ 79,00", intervalo: "mês", ilimitado: false, mensagens: 300 },
+          { id: "premium", nome: "Premium", preco: "R$ 149,00", intervalo: "mês", ilimitado: true, mensagens: null },
+        ]);
       })
       .finally(() => setPlanosProntos(true));
   }, []);
@@ -113,6 +121,9 @@ export function App() {
   }
   if (path === "/redefinir") {
     return <Redefinir onEnter={entrar} onHome={() => go("/")} />;
+  }
+  if (path === "/mcp") {
+    return <Conexao onHome={() => go("/")} onAbrir={go} />;
   }
   if (path === "/termos") {
     return <Termos onHome={() => go("/")} onAbrir={go} />;

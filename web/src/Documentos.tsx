@@ -1,5 +1,5 @@
 import { FormEvent, ReactNode, useState } from "react";
-import { api } from "./api";
+import { api, enderecoDoMcp } from "./api";
 import { Wordmark } from "./brand";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
@@ -12,7 +12,7 @@ export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path
     <Documento titulo="Termos de uso" onHome={onHome} onAbrir={onAbrir}>
       <p>
         O JurisBusca pesquisa jurisprudência publicada de segundo grau. Sem tribunal na pergunta, a busca é o TJSP.
-        O mesmo serviço lê o e-SAJ do TJAC, do TJAL, do TJAM e do TJMS, a consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e o TRT-15 na consulta nacional da Justiça do Trabalho.
+        O mesmo serviço lê o e-SAJ do TJAC, do TJAL, do TJAM e do TJMS, a consulta pública do TJBA, do TJDFT, do TJES, do TJPA e do TJSC, e os TRTs da 1ª à 24ª Região na consulta nacional da Justiça do Trabalho.
         As outras siglas estaduais entram no seletor e a resposta explica o limite da página.
       </p>
       <h2>O que a resposta é</h2>
@@ -27,9 +27,10 @@ export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path
       </p>
       <h2>Plano e pagamento</h2>
       <p>
-        O plano Teste custa R$ 1 por mês e inclui 15 mensagens naquele período. Cada envio concluído na conversa conta uma mensagem.
+        O plano Pro custa R$ 79 por mês e inclui 300 mensagens naquele período. O plano Premium custa R$ 149 por mês e não tem limite de mensagens.
+        Cada envio concluído na conversa conta uma mensagem.
         O pagamento é feito no Stripe. Cancelar a renovação mantém o plano até o fim do período já pago.
-        Uma franquia ilimitada já gravada neste período segue até a renovação. O período seguinte entra com as 15 mensagens.
+        Uma franquia ilimitada já gravada neste período segue até a renovação. O período seguinte entra com a franquia do plano vigente.
       </p>
       <p>
         Nos sete dias seguintes à primeira cobrança, dá para pedir o cancelamento e a devolução pelo e-mail {CONTATO}.
@@ -75,6 +76,11 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
         O pagamento fica com o Stripe, que recebe o e-mail e os identificadores da assinatura.
         A consulta também chega à página pública do tribunal escolhido.
       </p>
+      <h2>Publicidade</h2>
+      <p>
+        O site carrega o Google AdSense, conta <code>ca-pub-7785538630070819</code>. O Google recebe o endereço da página aberta e pode gravar um cookie para medir a exibição e escolher o anúncio.
+        O arquivo <code>ads.txt</code> na raiz publica essa conta.
+      </p>
       <p>
         Essa guarda nos Estados Unidos é transferência internacional. Os contratos da AWS e do Stripe cobrem o tratamento feito por eles.
       </p>
@@ -96,13 +102,142 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
   );
 }
 
+function claudeCode(endereco: string) {
+  return `claude mcp add --transport http jurisbusca ${endereco}`;
+}
+
+function cursor(endereco: string) {
+  return `{
+  "mcpServers": {
+    "jurisbusca": {
+      "url": "${endereco}",
+      "headers": {
+        "Authorization": "Bearer SEU_TOKEN"
+      }
+    }
+  }
+}`;
+}
+
+function vscode(endereco: string) {
+  return `{
+  "servers": {
+    "jurisbusca": {
+      "type": "http",
+      "url": "${endereco}",
+      "headers": {
+        "Authorization": "Bearer SEU_TOKEN"
+      }
+    }
+  }
+}`;
+}
+
+export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path: string) => void }) {
+  const endereco = enderecoDoMcp();
+  return (
+    <Documento titulo="Conectar uma IA" olho="MCP" onHome={onHome} onAbrir={onAbrir}>
+      <p>
+        A conta do JurisBusca vira a ferramenta <code>consultar_jurisprudencia</code> no Claude, no Cursor, no VS Code e em qualquer cliente que fale MCP por HTTP.
+        No Claude do site e no Claude Code a pessoa entra com o e-mail e a senha. No Cursor e no VS Code, a autorização é o token gerado nesta conta.
+        Cada consulta gasta uma mensagem do plano.
+      </p>
+      <h2>Endereço</h2>
+      <Exemplo texto={endereco} />
+      <p>
+        Produção publica <code>https://api.jurisbusca.com.br/mcp</code>. Homologação publica <code>https://homologapi.jurisbusca.com.br/mcp</code>.
+        O login e o token ficam no ambiente da página aberta.
+      </p>
+      <h2>Claude no site</h2>
+      <p>
+        Em Configurações, abra Conectores e adicione um conector personalizado. O nome pode ser JurisBusca. O endereço é o de cima.
+        Em Authentication, escolha Sign in now. Em OAuth client, Claude’s published identity ou Register automatically servem.
+        O transporte fica em Streamable HTTP. O Claude abre o login desta conta e a pessoa autoriza.
+      </p>
+      <p>
+        A conta precisa da assinatura vigente e do aceite dos termos. Trocar a senha ou apagar a conta encerra o acesso.
+      </p>
+      <h2>Claude Code</h2>
+      <p>No terminal, adicione o conector com o endereço desta página.</p>
+      <Exemplo texto={claudeCode(endereco)} />
+      <p>
+        Abra o Claude Code e digite <code>/mcp</code>. Escolha jurisbusca e autentique.
+        O navegador abre o login desta conta. Entre com o e-mail e a senha e autorize.
+        O mesmo login sai no terminal com <code>claude mcp login jurisbusca</code>.
+      </p>
+      <p>
+        A conta precisa da assinatura vigente e do aceite dos termos. Trocar a senha ou apagar a conta encerra o acesso.
+        Quem já coloca o token no cabeçalho <code>Authorization</code> continua com ele. Sem esse cabeçalho, o Claude Code abre o login.
+      </p>
+      <h2>Token</h2>
+      <p>
+        O Cursor e o VS Code usam o token. Entre na conta, abra Gerenciar plano e escolha Gerar conexão.
+        O endereço e o token aparecem nessa tela. A autorização vai no cabeçalho <code>Authorization</code>. O valor é <code>Bearer</code>, um espaço e o token.
+      </p>
+      <p>
+        O token vale 90 dias. Gerar de novo substitui o anterior. Trocar a senha ou apagar a conta encerra o token. Sair da página mantém o token.
+        Um token compartilhado pesquisa e gasta as mensagens de quem o gerou.
+      </p>
+      <h2>Cursor</h2>
+      <p>
+        Em Cursor Settings, abra MCP e adicione o servidor, ou grave o bloco em <code>.cursor/mcp.json</code>.
+        Troque <code>SEU_TOKEN</code> pelo token da conta.
+      </p>
+      <Exemplo texto={cursor(endereco)} />
+      <h2>VS Code</h2>
+      <p>No <code>mcp.json</code> do VS Code, troque <code>SEU_TOKEN</code> pelo token da conta.</p>
+      <Exemplo texto={vscode(endereco)} />
+      <h2>A ferramenta</h2>
+      <p>
+        O nome é <code>consultar_jurisprudencia</code>. <code>pergunta</code> leva o tema, o período ou o número do processo.
+        <code>tribunal</code> leva a sigla, como TJSP, TJBA ou TRT2. Sem sigla, a busca é o TJSP. TRT1 a TRT24 são as regiões do trabalho.
+        <code>documento</code> é o texto de uma petição, opcional, com no máximo 12 mil caracteres.
+      </p>
+      <p>
+        A leitura é do que o tribunal publicou. A resposta cita processo, classe, órgão, data, a ementa e o link.
+        Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado.
+      </p>
+    </Documento>
+  );
+}
+
+function Exemplo({ texto }: { texto: string }) {
+  const [estado, setEstado] = useState<"copiado" | "falha" | "">("");
+
+  return (
+    <div className="exemplo">
+      <pre><code>{texto}</code></pre>
+      <button
+        type="button"
+        onClick={() => {
+          void copiar(texto).then((ok) => setEstado(ok ? "copiado" : "falha"));
+        }}
+      >
+        {estado === "copiado" ? "Copiado" : "Copiar"}
+      </button>
+      {estado === "falha" ? <p className="erro" role="alert">Não foi possível copiar. Selecione o texto.</p> : null}
+    </div>
+  );
+}
+
+async function copiar(texto: string) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function Documento({
   titulo,
+  olho,
   onHome,
   onAbrir,
   children,
 }: {
   titulo: string;
+  olho?: string;
   onHome: () => void;
   onAbrir: (path: string) => void;
   children: ReactNode;
@@ -118,16 +253,13 @@ function Documento({
         </div>
       </header>
       <main className="documento">
-        <p className="olho">Versão {VERSAO_TERMOS}</p>
+        <p className="olho">{olho ?? `Versão ${VERSAO_TERMOS}`}</p>
         <h1>{titulo}</h1>
         {children}
       </main>
       <footer className="rodape">
         <Wordmark />
-        <nav>
-          <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>Termos</a>
-          <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>Privacidade</a>
-        </nav>
+        <Links onAbrir={onAbrir} />
       </footer>
     </div>
   );
@@ -137,10 +269,7 @@ export function Rodape({ onAbrir }: { onAbrir: (path: string) => void }) {
   return (
     <footer className="rodape">
       <Wordmark />
-      <nav>
-        <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>Termos</a>
-        <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>Privacidade</a>
-      </nav>
+      <Links onAbrir={onAbrir} />
     </footer>
   );
 }
@@ -252,6 +381,16 @@ export function PainelApagar({ onFechar, onApagada }: { onFechar: () => void; on
         </div>
       </form>
     </div>
+  );
+}
+
+function Links({ onAbrir }: { onAbrir: (path: string) => void }) {
+  return (
+    <nav>
+      <a href="/mcp" onClick={(event) => abrir(event, "/mcp", onAbrir)}>Conectar</a>
+      <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>Termos</a>
+      <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>Privacidade</a>
+    </nav>
   );
 }
 

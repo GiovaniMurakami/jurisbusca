@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "tjsp-jurisprudencia": {
+      "type": "stdio",
+      "command": "sh",
+      "args": ["scripts/mcp.sh"]
+    }
+  }
+}

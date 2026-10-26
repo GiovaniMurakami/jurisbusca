@@ -12,12 +12,24 @@ import uuid
 DEFAULT_API_URL = "https://djnwfm337syssjcqdmbmylwani0dkrte.lambda-url.us-east-1.on.aws/"
 _TIMEOUT_SECONDS = 150
 
+_INSTRUCAO = (
+    "Consulte jurisprudência publicada de segundo grau com consultar_jurisprudencia. "
+    "Sem tribunal, a busca é o TJSP. "
+    "A sigla vai no campo tribunal: TJSP, TJAC, TJAL, TJAM, TJMS, TJBA, TJDFT, TJES, TJPA, TJSC "
+    "e TRT1 a TRT24. As outras siglas estaduais entram e a resposta explica o limite da página. "
+    "Cite processo, classe, órgão, data, ementa e o link inteiro. Não é parecer jurídico."
+)
+
 TOOL = {
     "name": "consultar_jurisprudencia",
     "description": (
-        "Consulta jurisprudência publicada de segundo grau do TJSP. "
+        "Consulta jurisprudência publicada de segundo grau. "
+        "Sem tribunal, a busca é o TJSP. "
+        "Tribunais de justiça com leitura: TJSP, TJAC, TJAL, TJAM, TJMS, TJBA, TJDFT, TJES, TJPA e TJSC. "
+        "TRT1 a TRT24 leem a jurisprudência nacional da Justiça do Trabalho, filtrada para a região. "
+        "As outras siglas estaduais entram e a resposta explica o limite da página. "
         "Use para tema, número de processo ou texto de petição. "
-        "A resposta cita processo, classe, órgão, data, ementa e link do e-SAJ. "
+        "A resposta cita processo, classe, órgão, data, ementa e link. "
         "Não é parecer jurídico."
     ),
     "inputSchema": {
@@ -26,6 +38,13 @@ TOOL = {
             "pergunta": {
                 "type": "string",
                 "description": "Pergunta em português, com o tema ou o número do processo.",
+            },
+            "tribunal": {
+                "type": "string",
+                "description": (
+                    "Sigla da corte, como TJSP, TJBA ou TRT2. "
+                    "Sem sigla, a busca é o TJSP. TRT1 a TRT24 são as regiões do trabalho."
+                ),
             },
             "documento": {
                 "type": "string",
@@ -50,20 +69,27 @@ class Session:
             self.identifier = str(uuid.uuid4())
 
 
-def consult(pergunta: str, documento: str, session: Session, opener=None) -> tuple[str, bool]:
+def consult(
+    pergunta: str,
+    documento: str,
+    session: Session,
+    opener=None,
+    tribunal: str = "",
+) -> tuple[str, bool]:
     open_url = opener or urllib.request.urlopen
     try:
         token = resolve_token(session, open_url)
     except RuntimeError as exc:
         return str(exc), True
-    body = json.dumps(
-        {
-            "pergunta": pergunta.strip(),
-            "documento": documento.strip(),
-            "sessao": session.identifier,
-        },
-        ensure_ascii=False,
-    ).encode()
+    payload = {
+        "pergunta": pergunta.strip(),
+        "documento": documento.strip(),
+        "sessao": session.identifier,
+    }
+    corte = tribunal.strip()
+    if corte:
+        payload["tribunal"] = corte
+    body = json.dumps(payload, ensure_ascii=False).encode()
     request = urllib.request.Request(
         _endpoint("/"),
         data=body,
@@ -146,7 +172,7 @@ def _outcome(status: int, payload: dict) -> tuple[str, bool]:
     return str(payload.get("resposta") or "A consulta voltou sem texto."), False
 
 
-def handle(message: dict, session: Session, opener=None) -> dict | None:
+def handle(message: dict, session: Session, opener=None, executor=None) -> dict | None:
     method = message.get("method")
     if method == "notifications/initialized" or method == "notifications/cancelled":
         return None
@@ -159,6 +185,7 @@ def handle(message: dict, session: Session, opener=None) -> dict | None:
                 "protocolVersion": version,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "tjsp-jurisprudencia", "version": "0.1.0"},
+                "instructions": _INSTRUCAO,
             },
         )
     if method == "ping":
@@ -172,10 +199,14 @@ def handle(message: dict, session: Session, opener=None) -> dict | None:
         arguments = params.get("arguments") or {}
         pergunta = str(arguments.get("pergunta") or "")
         documento = str(arguments.get("documento") or "")
+        tribunal = str(arguments.get("tribunal") or "")
         if not pergunta.strip() and not documento.strip():
             return _tool_result(request_id, "Escreva a pergunta ou envie o texto do arquivo.", failed=True)
         try:
-            text, failed = consult(pergunta, documento, session, opener=opener)
+            if executor is not None:
+                text, failed = executor(pergunta, documento, tribunal, session)
+            else:
+                text, failed = consult(pergunta, documento, session, opener=opener, tribunal=tribunal)
         except Exception as exc:
             return _tool_result(request_id, f"A consulta não foi concluída. {exc}", failed=True)
         return _tool_result(request_id, text, failed=failed)
