@@ -1140,15 +1140,19 @@ button.menu { display: none; }
 }
 
 .tribunal {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(20rem, 100%);
   margin: 0;
   min-width: 0;
 }
 
 .tribunal select {
-  max-width: min(22rem, 70vw);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   height: 36px;
-  padding: 0 32px;
+  padding: 0 32px 0 12px;
   border: 1px solid #d2d2d7;
   border-radius: 12px;
   background-color: #f5f5f7;
@@ -1161,8 +1165,9 @@ button.menu { display: none; }
   font-size: 14px;
   font-weight: 510;
   line-height: 36px;
-  text-align: center;
-  text-align-last: center;
+  text-align: left;
+  text-align-last: left;
+  text-overflow: ellipsis;
   appearance: none;
 }
 
@@ -1426,6 +1431,15 @@ button.menu { display: none; }
 .topo nav a:hover {
   background: rgba(0, 0, 0, 0.05);
 }
+
+.topo button.tema {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: #1d1d1f;
+}
+
+.topo button.tema:hover { background: rgba(0, 0, 0, 0.05); }
 
 .acao {
   display: inline-flex;
@@ -1792,6 +1806,13 @@ button.tema:hover { background: rgba(0, 0, 0, 0.1); }
 
   .topo nav a:hover { background: rgba(255, 255, 255, 0.08); }
 
+  .topo button.tema {
+    background: transparent;
+    color: #f5f5f7;
+  }
+
+  .topo button.tema:hover { background: rgba(255, 255, 255, 0.08); }
+
   .lead, .passos span, .limite p, .rodape p { color: #98989d; }
 
   .amostra, .passos li, .plano, .painel-cartao { background: #2c2c2e; }
@@ -1884,16 +1905,14 @@ button.tema:hover { background: rgba(0, 0, 0, 0.1); }
   .seletor-corte,
   .tribunal {
     flex: 1;
+    width: auto;
     min-width: 0;
     max-width: 100%;
   }
 
-  .tribunal { flex: 1; }
-
-  .tribunal select {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
+  .barra-acoes,
+  .seletor-corte {
+    overflow: hidden;
   }
 
   .barra h1 { font-size: 16px; }
@@ -1943,4 +1962,13 @@ button.tema:hover { background: rgba(0, 0, 0, 0.1); }
   .limite { align-items: flex-start; }
 
   .faixa { padding-top: 48px; }
+}
+
+@media (max-width: 480px) {
+  .topo-miolo { gap: 8px; }
+
+  .topo button.tema {
+    width: 36px;
+    height: 36px;
+  }
 }

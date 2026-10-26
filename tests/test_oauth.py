@@ -129,6 +129,54 @@ def test_claude_signs_in_with_the_account_and_receives_a_bearer(monkeypatch):
     assert "form-action *" in loopback["headers"]["content-security-policy"]
 
 
+def test_authorize_offers_the_terms_before_returning_the_code(monkeypatch):
+    monkeypatch.setenv("MCP_URL", "https://homologapi.jurisbusca.com.br/mcp")
+    monkeypatch.setenv("SITE_URL", "https://homolog.jurisbusca.com.br")
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    _conta("sem-termos@example.com")
+    from tjsp_cjsg.store import get_store
+
+    perfil = get_store().get("USER#sem-termos@example.com", "PROFILE")
+    perfil.pop("termosAceitosEm", None)
+    perfil.pop("termosVersao", None)
+    get_store().put(perfil)
+    registro = json.loads(
+        _chamar(
+            "POST",
+            "/oauth/register",
+            json.dumps({"client_name": "Claude", "redirect_uris": [_REDIRECT]}),
+        )["body"]
+    )
+    pedido = {
+        "response_type": "code",
+        "client_id": registro["client_id"],
+        "redirect_uri": _REDIRECT,
+        "code_challenge": "a" * 43,
+        "code_challenge_method": "S256",
+        "email": "sem-termos@example.com",
+        "password": "senha-forte",
+    }
+    pagina = _chamar("POST", "/oauth/authorize", _form(pedido), tipo="application/x-www-form-urlencoded")
+
+    assert pagina["statusCode"] == 200
+    assert 'name="aceite"' in pagina["body"]
+    assert "https://homolog.jurisbusca.com.br/termos" in pagina["body"]
+    assert "https://homolog.jurisbusca.com.br/privacidade" in pagina["body"]
+    assert pagina["cookies"][0].startswith("tjsp_sessao=")
+
+    autorizado = _chamar(
+        "POST",
+        "/oauth/authorize",
+        _form({**pedido, "aceite": "true"}),
+        tipo="application/x-www-form-urlencoded",
+        headers={"cookie": pagina["cookies"][0]},
+    )
+
+    assert autorizado["statusCode"] == 302
+    assert "code=" in autorizado["headers"]["location"]
+    assert get_store().get("USER#sem-termos@example.com", "PROFILE")["termosVersao"]
+
+
 def test_mcp_points_claude_at_the_metadata(monkeypatch):
     monkeypatch.setenv("MCP_URL", "https://api.jurisbusca.com.br/mcp")
     resposta = _chamar("POST", "/mcp", json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))

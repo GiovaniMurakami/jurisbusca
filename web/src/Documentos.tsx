@@ -155,7 +155,7 @@ export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (pat
         O transporte fica em Streamable HTTP. O Claude abre o login desta conta e a pessoa autoriza.
       </p>
       <p>
-        A conta precisa da assinatura vigente e do aceite dos termos. Trocar a senha ou apagar a conta encerra o acesso.
+        A conta precisa da assinatura vigente e do aceite dos termos. Sem esse aceite, o login mostra a opção de aceitar. Trocar a senha ou apagar a conta encerra o acesso.
       </p>
       <h2>Claude Code</h2>
       <p>No terminal, adicione o conector com o endereço desta página.</p>
@@ -166,7 +166,7 @@ export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (pat
         O mesmo login sai no terminal com <code>claude mcp login jurisbusca</code>.
       </p>
       <p>
-        A conta precisa da assinatura vigente e do aceite dos termos. Trocar a senha ou apagar a conta encerra o acesso.
+        A conta precisa da assinatura vigente e do aceite dos termos. Sem esse aceite, o login mostra a opção de aceitar. Trocar a senha ou apagar a conta encerra o acesso.
         Quem já coloca o token no cabeçalho <code>Authorization</code> continua com ele. Sem esse cabeçalho, o Claude Code abre o login.
       </p>
       <h2>Token</h2>

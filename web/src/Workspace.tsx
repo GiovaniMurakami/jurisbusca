@@ -723,6 +723,7 @@ export function Workspace({
                 <span className="sr">Tribunal</span>
                 <select
                   aria-label="Tribunal"
+                  title={nomeTribunal(tribunal)}
                   value={tribunal}
                   disabled={enviando}
                   onChange={(event) => {
@@ -830,8 +831,7 @@ export function Workspace({
             </div>
           ) : assinatura === null ? (
             <div className="aviso-plano">
-              <p>O Pro inclui 300 mensagens por mês. O Premium não tem limite.</p>
-              <a className="acao" href="/#planos">Ver planos</a>
+              <p>Assine um plano para enviar mensagens.</p>
             </div>
           ) : null}
           {erro ? (
@@ -1068,9 +1068,8 @@ function PainelPlano({
           </>
         ) : (
           <>
-            <p>O Pro inclui 300 mensagens por mês. O Premium não tem limite.</p>
+            <p>Assine um plano para enviar mensagens.</p>
             <div className="painel-acoes">
-              <a className="acao" href="/#planos">Ver planos</a>
               <button type="button" className="secundario" onClick={onFechar}>Fechar</button>
             </div>
           </>

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { abrirCheckout, Plano } from "./billing";
 import { Compartilhada } from "./Compartilhada";
 import { Aceite, Conexao, Privacidade, Termos } from "./Documentos";
 import { Confirmar, Redefinir } from "./Email";
@@ -42,32 +41,12 @@ export function App() {
   const [email, setEmail] = useState("");
   const [termosAceitos, setTermosAceitos] = useState(true);
   const [estado, setEstado] = useState<"carregando" | "fora" | "dentro">("carregando");
-  const [aviso, setAviso] = useState("");
-  const [assinando, setAssinando] = useState("");
-  const [planos, setPlanos] = useState<Plano[]>([]);
-  const [planosProntos, setPlanosProntos] = useState(false);
   const aplicativo = path === "/entrar" || path === "/app";
   const compartilhada = path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : "";
 
   useEffect(() => {
     aplicarSeo(path);
   }, [path]);
-
-  useEffect(() => {
-    api<{ planos: Plano[] }>("/planos")
-      .then((payload) => {
-        if (payload.planos.length) {
-          setPlanos(payload.planos);
-        }
-      })
-      .catch(() => {
-        setPlanos([
-          { id: "pro", nome: "Pro", preco: "R$ 79,00", intervalo: "mês", ilimitado: false, mensagens: 300 },
-          { id: "premium", nome: "Premium", preco: "R$ 149,00", intervalo: "mês", ilimitado: true, mensagens: null },
-        ]);
-      })
-      .finally(() => setPlanosProntos(true));
-  }, []);
 
   useEffect(() => {
     api<{ email: string; termos?: { aceito: boolean } }>("/me")
@@ -99,20 +78,6 @@ export function App() {
     go("/app");
   }, [go]);
 
-  const assinar = useCallback((plano: string) => {
-    if (estado !== "dentro") {
-      go("/entrar");
-      return;
-    }
-    setAviso("");
-    setAssinando(plano);
-    abrirCheckout(plano)
-      .catch((error) => {
-        setAviso(error instanceof Error ? error.message : "Não foi possível abrir o pagamento.");
-      })
-      .finally(() => setAssinando(""));
-  }, [estado, go]);
-
   if (compartilhada) {
     return <Compartilhada token={compartilhada} onHome={() => go("/")} />;
   }
@@ -136,13 +101,8 @@ export function App() {
       <Landing
         dentro={estado === "dentro"}
         carregandoConta={estado === "carregando"}
-        aviso={aviso}
-        planos={planos}
-        planosProntos={planosProntos}
-        assinando={assinando}
         onEntrar={() => go(estado === "dentro" ? "/app" : "/entrar")}
         onAbrir={go}
-        onAssinar={assinar}
       />
     );
   }
