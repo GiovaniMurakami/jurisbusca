@@ -1868,6 +1868,7 @@ button.tema:hover { background: rgba(0, 0, 0, 0.1); }
   }
 
   .barra {
+    min-width: 0;
     min-height: 56px;
     gap: 8px;
     padding: env(safe-area-inset-top) 12px 8px;
@@ -1876,13 +1877,36 @@ button.tema:hover { background: rgba(0, 0, 0, 0.1); }
   .barra-acoes {
     grid-column: 1 / -1;
     justify-content: flex-end;
+    min-width: 0;
+    max-width: 100%;
   }
 
-  .tribunal select { max-width: min(16rem, 62vw); }
+  .seletor-corte,
+  .tribunal {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .tribunal { flex: 1; }
+
+  .tribunal select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
 
   .barra h1 { font-size: 16px; }
 
-  .fio { padding: 16px 16px 12px; }
+  .fio {
+    overflow-x: hidden;
+    padding: 16px 16px 12px;
+    scrollbar-width: none;
+  }
+
+  .fio::-webkit-scrollbar { display: none; }
+
+  .eu, .resposta, .espera { overflow-wrap: anywhere; }
 
   .vazio { margin-top: 4vh; }
 
