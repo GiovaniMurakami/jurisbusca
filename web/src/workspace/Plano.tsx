@@ -5,6 +5,7 @@ import { gravarCache } from "../cache";
 import { useArrastar, useEstreito, useFechar, usePresenca } from "../gestos";
 import { ListaDePlanos, useAssinar, usePlanos } from "../Planos";
 import { Esqueleto, EsqueletoPainel } from "../Skeleton";
+import { Consumo } from "./Consumo";
 import { PainelDoEscritorio } from "./Escritorio";
 
 type Renovando = "" | "manter" | "cancelar";
@@ -166,13 +167,14 @@ function CartaoDoPlano({
         ) : assinatura ? (
           <>
             {assinatura.gerenciavel === false ? (
-              <p>{assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`} O plano segue até {ate}.</p>
+              <p>O plano segue até {ate}.</p>
             ) : (
               <>
-                <p>{assinatura.preco} por mês. {assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`}</p>
+                <p>{assinatura.preco} por mês.</p>
                 <p>{assinatura.renova ? `A renovação é em ${ate}.` : `A renovação está cancelada. O plano segue até ${ate}.`}</p>
               </>
             )}
+            <Consumo assinatura={assinatura} />
             {andamento ? (
               <p className="painel-status" role="status">
                 <span className="sr">{andamento}</span>

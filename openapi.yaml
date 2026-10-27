@@ -255,6 +255,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TermosPublicos"
+  /conta/consumo:
+    get:
+      tags: [conta]
+      summary: Consumo do período
+      description: |
+        A franquia de quem paga, as mensagens por dia e por origem e o ritmo até a renovação.
+        No Escritório, o titular vê a contagem de cada membro atual; o membro vê a própria.
+        Sem plano vigente, `consumo` é nulo.
+      operationId: lerConsumo
+      responses:
+        "200":
+          description: O consumo, ou nulo sem plano.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  consumo:
+                    $ref: "#/components/schemas/Consumo"
+        "401":
+          $ref: "#/components/responses/SemSessao"
   /conta/termos:
     post:
       tags: [conta]
@@ -1103,6 +1124,76 @@ components:
           maxLength: 40
           description: Identificador deste envio, para ler as etapas em `/andamento`.
       description: É preciso haver pergunta ou documento.
+    Consumo:
+      type: [object, "null"]
+      properties:
+        inicio:
+          type: string
+          format: date
+        mensal:
+          type: boolean
+          description: Falso quando o período passa de um mês; os dias são os últimos 30.
+        fim:
+          type: string
+        usadas:
+          type: integer
+        mensagens:
+          type: [integer, "null"]
+        ilimitado:
+          type: boolean
+        detalhadas:
+          type: integer
+          description: Mensagens com dia gravado. As anteriores ao detalhe ficam só em `usadas`.
+        dias:
+          type: array
+          items:
+            type: object
+            properties:
+              dia:
+                type: string
+                format: date
+              total:
+                type: integer
+        origens:
+          type: object
+          properties:
+            pagina:
+              type: integer
+            ia:
+              type: integer
+        ritmo:
+          type: [object, "null"]
+          description: A partir do terceiro dia do período.
+          properties:
+            porDia:
+              type: number
+            previstas:
+              type: integer
+            acabaEm:
+              type: string
+              format: date
+        escritorio:
+          type: object
+          properties:
+            papel:
+              type: string
+              enum: [titular, membro]
+            pessoas:
+              type: array
+              items:
+                type: object
+                properties:
+                  email:
+                    type: string
+                  total:
+                    type: integer
+                  titular:
+                    type: boolean
+            fora:
+              type: integer
+              description: Mensagens de quem saiu do escritório, sem o e-mail.
+            voce:
+              type: integer
     Escritorio:
       type: [object, "null"]
       properties:

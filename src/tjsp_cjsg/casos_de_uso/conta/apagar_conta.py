@@ -28,6 +28,8 @@ class ApagarConta:
         apagar = ApagarConversa.criar(self.repositorio)
         for conversa in self.repositorio.query_pk(f"USER#{email}", "CONV#"):
             apagar.executar(email, str(conversa["id"]))
+        for consumo in self.repositorio.query_pk(f"USER#{email}", "CONSUMO#"):
+            self.repositorio.delete(f"USER#{email}", str(consumo["sk"]))
         encerrar_sessoes(self.repositorio, email)
         encerrar_conexao(self.repositorio, email)
         if token:

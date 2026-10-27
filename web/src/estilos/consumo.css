@@ -1,0 +1,167 @@
+/* O consumo no painel do plano: a franquia, o gráfico por dia, as origens e as pessoas do escritório. */
+.consumo {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0 4px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.consumo-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.consumo h3 { margin: 0; font-size: 17px; }
+
+.consumo-topo small,
+.consumo-nota,
+.consumo-ritmo,
+.consumo-grafico figcaption { color: #6e6e73; }
+
+.consumo-topo small { font-size: 13px; }
+
+.consumo-nota,
+.consumo-ritmo { font-size: 13px; }
+
+.consumo-barra {
+  block-size: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.consumo-barra span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: #007aff;
+  transition: inline-size 0.4s ease;
+}
+
+.consumo-barra[data-nivel="medio"] span { background: #ff9f0a; }
+
+.consumo-barra[data-nivel="alto"] span { background: #ff3b30; }
+
+.consumo-numeros { font-variant-numeric: tabular-nums; }
+
+.consumo-aviso { font-size: 13px; font-weight: 590; color: #c4281c; }
+
+.consumo-carregando { padding: 2px 0; }
+
+.consumo-grafico {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 0;
+}
+
+.consumo-dias {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  block-size: 56px;
+}
+
+.consumo-dias span {
+  flex: 1;
+  min-inline-size: 2px;
+  border-radius: 3px 3px 1px 1px;
+  background: #007aff;
+}
+
+.consumo-dias span[data-vazio] {
+  block-size: 2px;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.consumo-grafico figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.consumo-origens {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+
+.consumo-origens div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.consumo-origens dt { font-size: 12px; color: #6e6e73; }
+
+.consumo-origens dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.consumo-pessoas {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.consumo-pessoas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  font-size: 14px;
+}
+
+.consumo-pessoas span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.consumo-pessoas strong { font-variant-numeric: tabular-nums; }
+
+.consumo-pessoas i {
+  grid-column: 1 / -1;
+  block-size: 4px;
+  min-inline-size: 4px;
+  border-radius: 999px;
+  background: #007aff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .consumo-barra span { transition: none; }
+}
+
+:root[data-tema="escuro"] {
+  .consumo { border-top-color: rgba(255, 255, 255, 0.1); }
+
+  .consumo-topo small,
+  .consumo-nota,
+  .consumo-ritmo,
+  .consumo-grafico figcaption,
+  .consumo-origens dt { color: #98989d; }
+
+  .consumo-barra,
+  .consumo-dias span[data-vazio] { background: rgba(255, 255, 255, 0.12); }
+
+  .consumo-barra span,
+  .consumo-dias span,
+  .consumo-pessoas i { background: #0a84ff; }
+
+  .consumo-barra[data-nivel="medio"] span { background: #ff9f0a; }
+
+  .consumo-barra[data-nivel="alto"] span { background: #ff453a; }
+
+  .consumo-aviso { color: #ff6961; }
+
+  .consumo-origens div { background: rgba(255, 255, 255, 0.06); }
+}

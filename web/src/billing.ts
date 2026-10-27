@@ -40,6 +40,22 @@ export type Escritorio = {
   convites?: { email: string; enviado: string }[];
 };
 
+export type Consumo = {
+  inicio: string;
+  mensal: boolean;
+  fim: string;
+  usadas: number;
+  mensagens: number | null;
+  ilimitado: boolean;
+  detalhadas: number;
+  dias: { dia: string; total: number }[];
+  origens: { pagina: number; ia: number };
+  ritmo: { porDia: number; previstas: number; acabaEm?: string } | null;
+  escritorio?:
+    | { papel: "titular"; pessoas: { email: string; total: number; titular: boolean }[]; fora: number }
+    | { papel: "membro"; voce: number };
+};
+
 /** O catálogo quando a API não responde: a página de planos não fica vazia. */
 export const PLANOS_PADRAO: Plano[] = [
   { id: "entrada", nome: "Entrada", preco: "R$ 39,00", centavos: 3900, intervalo: "mês", ilimitado: false, mensagens: 100, mcp: false, peticao: false },
@@ -75,6 +91,10 @@ export async function alterarRenovacao(manter: boolean) {
     body: JSON.stringify({ manter }),
   });
   return payload.assinatura;
+}
+
+export async function lerConsumo() {
+  return (await api<{ consumo: Consumo | null }>("/conta/consumo")).consumo;
 }
 
 export async function lerEscritorio() {
