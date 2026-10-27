@@ -1,7 +1,25 @@
-import retrato from "./jurisbusca.jpg";
+import { useState } from "react";
+import { fundoBorrado } from "./blurhash";
+import retrato from "./jurisbusca-144.jpg";
+
+/** BlurHash de jurisbusca.jpg, 4×4 componentes. */
+const RETRATO_HASH = "UNN,;~t7?a?b~qofD%ayM_ofozM{Rjj[-qj[";
 
 export function Retrato({ grande = false, nome = false }: { grande?: boolean; nome?: boolean }) {
-  return <img className={grande ? "perfil grande" : "perfil"} src={retrato} alt={nome ? "JurisBusca" : ""} />;
+  const [pronto, setPronto] = useState(false);
+  const lado = grande ? 72 : 36;
+  return (
+    <img
+      className={`${grande ? "perfil grande" : "perfil"}${pronto ? " pronto" : ""}`}
+      src={retrato}
+      width={lado}
+      height={lado}
+      decoding="async"
+      alt={nome ? "JurisBusca" : ""}
+      style={pronto ? undefined : { backgroundImage: `url(${fundoBorrado(RETRATO_HASH)})` }}
+      onLoad={() => setPronto(true)}
+    />
+  );
 }
 
 export function Mark() {

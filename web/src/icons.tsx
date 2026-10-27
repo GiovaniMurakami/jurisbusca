@@ -120,6 +120,9 @@ const TRACOS: Record<string, ReactNode> = {
     </>
   ),
   check: <path d="M5 12.5 9.5 17 19 7" />,
+  fechar: <path d="M6 6l12 12M18 6 6 18" />,
+  direita: <path d="M9 6l6 6-6 6" />,
+  esquerda: <path d="M15 6l-6 6 6 6" />,
   sol: (
     <>
       <circle cx="12" cy="12" r="4" />

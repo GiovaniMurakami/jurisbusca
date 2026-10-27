@@ -44,7 +44,7 @@ A palavra depois de NÃO não precisa aparecer na ementa para a decisão permane
 
 Trinta e sete julgados ocupam as páginas 1 e 2. O modelo avançou sozinho até a página 3, o total continuou 37 e a lista veio vazia. A sessão do harness ainda lembra o número da página. A função, depois da ferramenta, refaz a busca na página 1, salvo quando a pessoa pede a próxima. Uma página pedida, vazia, com total maior que zero, também usa a primeira.
 
-Enquanto uma busca está no ar, Nova conversa precisa abrir o fio vazio. O texto que ainda não foi enviado permanece no compositor. O pedido que já saiu continua: a conversa entra na lista na hora, com esse texto, e a resposta completa o item. Se o envio falha depois que a pessoa já saiu do fio, o texto volta para o compositor. Arquivar, restaurar e abrir conversa nova mostram o andamento no próprio botão. No plano, os botões do rodapé ocupam a largura do painel. Sair abre a página pública. Uma sessão que expira abre `/entrar`.
+Enquanto uma busca está no ar, Nova conversa precisa abrir o fio vazio. O texto que ainda não foi enviado permanece no compositor. O pedido que já saiu continua: a conversa entra na lista na hora, com esse texto, e a resposta completa o item. Se o envio falha depois que a pessoa já saiu do fio, o texto volta para o compositor. Arquivar, restaurar e apagar tiram o item da lista na hora e mostram um aviso com Desfazer, também em ⌘Z ou Ctrl+Z fora de um campo. O apagar espera o aviso fechar para mandar o `DELETE`; se a página fecha antes, o pedido sai com `keepalive`, e Sair espera esses pedidos antes do logout. Segurar para apagar saiu: o desfazer cobre o toque por engano. No plano, os botões do rodapé ocupam a largura do painel. Sair abre a página pública. Uma sessão que expira abre `/entrar`.
 
 A suíte importa o `botocore`. Instalar só o extra `dev` interrompe o deploy antes da stack. O workflow instala `dev` e `aws`.
 
@@ -100,7 +100,13 @@ A preferência de som pode ficar no `localStorage`. A corte escolhida no composi
 
 O HTML inicial leva título, descrição, canonical e Open Graph da apresentação. A página troca esses campos em `/termos`, `/privacidade` e `/mcp`. `/entrar`, `/app`, `/c/{token}`, a confirmação e a redefinição ficam com `noindex`. Homologação também. `robots.txt` recusa esses caminhos e aponta o sitemap das quatro páginas públicas. O preview usa `og.png`. O Google AdSense entra no documento, com a conta em `ads.txt` e na política de privacidade.
 
-No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do JurisBusca é o assistente robô.
+No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do JurisBusca é o assistente robô. A página usa a versão de 144 px, com o BlurHash do retrato no fundo até a imagem chegar.
+
+⌘K, ou Ctrl+K, abre os comandos: nova conversa, a pergunta, anexar, ditar, a conversa aberta, tribunal, abrir conversa, aparência, plano e sair. Tribunal, abrir conversa e aparência abrem um submenu ao lado. Enquanto o ponteiro atravessa outras linhas a caminho do submenu, dentro do triângulo entre o ponteiro e a borda do submenu, o submenu espera 320 ms antes de trocar. No celular o submenu substitui a lista. ⌘⇧O abre uma conversa nova e a barra `/` vai para a pergunta. As dicas de tecla só aparecem com ponteiro fino.
+
+A troca de página, de conversa e de lista passa por uma view transition. Os links de documento com `data-prerender`, como Como conectar no plano, ficam pré-renderizados pelas Speculation Rules quando o ponteiro chega neles. O item da lista busca a conversa quando o ponteiro chega, antes do clique.
+
+No celular a lista é uma gaveta que fecha arrastando para a esquerda; o plano e os comandos sobem de baixo e fecham arrastando a alça. O aviso sai arrastando para o lado. Esc e o voltar do Android fecham a camada de cima. Gaveta, painéis e avisos mudam por transição, e um toque no meio da animação volta do ponto em que ela estava. Os botões pequenos têm área de toque maior que o desenho, as bordas respeitam o entalhe e a barra de gestos, e os cantos usam superelipse onde o navegador desenha `corner-shape`.
 
 ## Código
 

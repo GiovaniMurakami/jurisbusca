@@ -1,16 +1,22 @@
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Answer } from "./Answer";
 import { ApiError, Conversa, ConversaAberta, Mensagem, api } from "./api";
+import { Atalho, ariaAtalho, emCampo, useAtalhos } from "./atalhos";
+import { PilhaDeAvisos, useAvisos } from "./Avisos";
 import { alterarRenovacao, type Assinatura } from "./billing";
+import { apagarCache, gravarCache, lerCache, revalidar } from "./cache";
+import { MenuDeComandos, type Comando } from "./Comandos";
 import { PainelApagar } from "./Documentos";
 import { Retrato, Wordmark } from "./brand";
 import { extractFile } from "./extract";
 import { type RecortePedido } from "./formatAnswer";
+import { useArrastar, useEstreito, useFechar, usePresenca } from "./gestos";
 import { Icon } from "./icons";
 import { tocar } from "./sounds";
 import { useDitado } from "./speech";
 import { Esqueleto, EsqueletoFio, EsqueletoLista, EsqueletoPainel } from "./Skeleton";
-import { BotaoTema } from "./modo";
+import { BotaoTema, aplicarTema, seguirSistema, temaAtual, temaGuardado } from "./modo";
+import { comTransicao } from "./transicao";
 import {
   definirTribunal,
   nomeTribunal,
@@ -22,13 +28,16 @@ import {
   type Ramo,
 } from "./tribunais";
 
-const SEGURAR_EXCLUSAO = 900;
-
 const EXEMPLOS = [
   { rotulo: "Danos morais em 2024", pergunta: "danos morais em 2024" },
   { rotulo: "Erro médico em janeiro de 2024", pergunta: "erro médico em janeiro de 2024" },
   { rotulo: "Um número de processo", pergunta: "1015366-43.2020.8.26.0008" },
 ];
+
+/** A lista volta ao servidor quando a aba retorna depois deste tempo. */
+const REVALIDAR_LISTA = 30_000;
+
+type Retirada = { item: Conversa; indice: number; arquivada: boolean; aberta: ConversaAberta | null };
 
 export function Workspace({
   email,
@@ -41,8 +50,6 @@ export function Workspace({
 }) {
   const [conversas, setConversas] = useState<Conversa[]>([]);
   const [arquivadas, setArquivadas] = useState(false);
-  const [arquivoEstado, setArquivoEstado] = useState<Record<string, "andamento" | "feito">>({});
-  const [avisoLista, setAvisoLista] = useState("");
   const [avisoCopia, setAvisoCopia] = useState("");
   const [novaPronta, setNovaPronta] = useState(false);
   const [copiado, setCopiado] = useState("");
@@ -54,13 +61,15 @@ export function Workspace({
   const [enviando, setEnviando] = useState(false);
   const [extraindo, setExtraindo] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [comandos, setComandos] = useState(false);
   const [carregando, setCarregando] = useState(true);
+  const [versaoLista, setVersaoLista] = useState(0);
   const [abrindo, setAbrindo] = useState(false);
-  const [segurando, setSegurando] = useState("");
-  const [progresso, setProgresso] = useState(0);
   const [pendente, setPendente] = useState<Mensagem | null>(null);
   const [destaque, setDestaque] = useState("");
-  const [assinatura, setAssinatura] = useState<Assinatura | null | undefined>(undefined);
+  const [assinatura, setAssinatura] = useState<Assinatura | null | undefined>(
+    () => lerCache<Assinatura | null>(`${email}:me`),
+  );
   const [painel, setPainel] = useState(false);
   const [apagandoConta, setApagandoConta] = useState(false);
   const [confirmarRenovacao, setConfirmarRenovacao] = useState(false);
@@ -69,24 +78,36 @@ export function Workspace({
   const [erroRenovacao, setErroRenovacao] = useState("");
   const [tribunal, setTribunal] = useState<CodigoTribunal>(tribunalSalvo);
   const arquivoRef = useRef<HTMLInputElement>(null);
-  const avisoListaTimer = useRef(0);
   const copiaTimer = useRef(0);
   const novaTimer = useRef(0);
   const perguntaRef = useRef<HTMLTextAreaElement>(null);
+  const ladoRef = useRef<HTMLElement>(null);
   const listaArquivo = useRef(false);
   const fimRef = useRef<HTMLDivElement>(null);
   const renovandoRef = useRef(false);
   const envioRef = useRef(0);
   const ocupadoRef = useRef(false);
-  const exclusaoRef = useRef<number | null>(null);
-  const exclusaoConcluida = useRef(false);
+  const apagando = useRef(new Set<string>());
+  const exclusoes = useRef(new Set<Promise<void>>());
+  const ultimaLista = useRef(0);
+  const estreito = useEstreito();
+  const avisos = useAvisos();
   const { ouvindo, comecar, parar } = useDitado(setPergunta, setErro);
 
+  const chaveLista = useCallback(
+    (arquivada: boolean) => `${email}:lista:${arquivada ? "arquivadas" : "conversas"}`,
+    [email],
+  );
+  const chaveConversa = useCallback((id: string) => `${email}:conversa:${id}`, [email]);
+
+  useFechar(menu && estreito, () => setMenu(false));
+  useArrastar(ladoRef, { eixo: "x", sentido: -1, aoDispensar: () => setMenu(false), ativo: estreito && menu });
+
   useEffect(() => {
-    api<{ assinatura: Assinatura | null }>("/me")
-      .then((me) => setAssinatura(me.assinatura))
-      .catch(() => setAssinatura(null));
-  }, []);
+    revalidar(`${email}:me`, () => api<{ assinatura: Assinatura | null }>("/me").then((me) => me.assinatura))
+      .then(setAssinatura)
+      .catch(() => setAssinatura((atual) => (atual === undefined ? null : atual)));
+  }, [email]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -106,6 +127,7 @@ export function Workspace({
           if (me.assinatura || tentativas >= 5) {
             window.clearInterval(timer);
             setAssinatura(me.assinatura);
+            gravarCache(`${email}:me`, me.assinatura);
             window.history.replaceState({}, "", "/app");
           }
         })
@@ -116,29 +138,34 @@ export function Workspace({
         });
     }, 1500);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [email]);
 
   useEffect(() => () => {
-    if (exclusaoRef.current !== null) {
-      window.cancelAnimationFrame(exclusaoRef.current);
-    }
-    window.clearTimeout(avisoListaTimer.current);
     window.clearTimeout(copiaTimer.current);
     window.clearTimeout(novaTimer.current);
   }, []);
 
+  // A lista guardada aparece na hora. A resposta do servidor substitui a cópia quando chega.
   useEffect(() => {
     let ativo = true;
-    setCarregando(true);
+    const chave = chaveLista(arquivadas);
+    const guardada = lerCache<Conversa[]>(chave);
+    if (guardada) {
+      setConversas(guardada.filter((item) => !apagando.current.has(item.id)));
+      setCarregando(false);
+    } else {
+      setCarregando(true);
+    }
     const caminho = arquivadas ? "/conversations/arquivadas" : "/conversations";
-    api<{ conversas: Conversa[] }>(caminho)
-      .then((payload) => {
+    ultimaLista.current = Date.now();
+    revalidar(chave, () => api<{ conversas: Conversa[] }>(caminho).then((payload) => payload.conversas))
+      .then((lista) => {
         if (ativo) {
-          setConversas(payload.conversas);
+          setConversas(lista.filter((item) => !apagando.current.has(item.id)));
         }
       })
       .catch((error) => {
-        if (ativo) {
+        if (ativo && !guardada) {
           fail(error, onUnauthorized, setErro);
         }
       })
@@ -150,12 +177,52 @@ export function Workspace({
     return () => {
       ativo = false;
     };
-  }, [arquivadas, onUnauthorized]);
+  }, [arquivadas, onUnauthorized, chaveLista, versaoLista]);
+
+  useEffect(() => {
+    const voltar = () => {
+      if (document.visibilityState === "visible" && Date.now() - ultimaLista.current > REVALIDAR_LISTA) {
+        setVersaoLista((versao) => versao + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", voltar);
+    window.addEventListener("focus", voltar);
+    return () => {
+      document.removeEventListener("visibilitychange", voltar);
+      window.removeEventListener("focus", voltar);
+    };
+  }, []);
+
+  // Um apagar ainda no prazo de desfazer vai ao servidor quando a página fecha.
+  const { encerrarTodos } = avisos;
+  useEffect(() => {
+    window.addEventListener("pagehide", encerrarTodos);
+    return () => {
+      window.removeEventListener("pagehide", encerrarTodos);
+      encerrarTodos();
+    };
+  }, [encerrarTodos]);
 
   useEffect(() => {
     const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     fimRef.current?.scrollIntoView({ block: "end", behavior: reduzido ? "auto" : "smooth" });
   }, [aberta, pendente, enviando]);
+
+  /** Muda a lista na tela e a cópia guardada dessa mesma lista. */
+  function mexerNaLista(mudar: (atual: Conversa[]) => Conversa[], arquivada = listaArquivo.current) {
+    if (listaArquivo.current === arquivada) {
+      setConversas((atual) => {
+        const seguinte = mudar(atual);
+        gravarCache(chaveLista(arquivada), seguinte);
+        return seguinte;
+      });
+      return;
+    }
+    const guardada = lerCache<Conversa[]>(chaveLista(arquivada));
+    if (guardada) {
+      gravarCache(chaveLista(arquivada), mudar(guardada));
+    }
+  }
 
   function deixarEnvio() {
     envioRef.current += 1;
@@ -165,18 +232,49 @@ export function Workspace({
     setDestaque("");
   }
 
+  function precarregar(id: string) {
+    if (lerCache(chaveConversa(id)) !== undefined) {
+      return;
+    }
+    revalidar(chaveConversa(id), () => api<ConversaAberta>(`/conversations/${id}`)).catch(() => undefined);
+  }
+
   async function abrir(id: string) {
     deixarEnvio();
+    const envio = envioRef.current;
     setErro("");
-    soltarExclusao();
     setMenu(false);
-    setAbrindo(true);
+    const chave = chaveConversa(id);
+    const guardada = lerCache<ConversaAberta>(chave);
+    if (guardada) {
+      comTransicao(() => {
+        setAbrindo(false);
+        setAberta(guardada);
+      }, "conversa");
+    } else {
+      setAbrindo(true);
+    }
     try {
-      setAberta(await api<ConversaAberta>(`/conversations/${id}`));
+      const fresca = await revalidar(chave, () => api<ConversaAberta>(`/conversations/${id}`));
+      if (envioRef.current !== envio) {
+        return;
+      }
+      if (!guardada) {
+        comTransicao(() => {
+          setAbrindo(false);
+          setAberta(fresca);
+        }, "conversa");
+      } else if (JSON.stringify(fresca) !== JSON.stringify(guardada)) {
+        setAberta(fresca);
+      }
     } catch (error) {
-      fail(error, onUnauthorized, setErro);
+      if (envioRef.current === envio && !guardada) {
+        fail(error, onUnauthorized, setErro);
+      }
     } finally {
-      setAbrindo(false);
+      if (envioRef.current === envio) {
+        setAbrindo(false);
+      }
     }
   }
 
@@ -185,15 +283,16 @@ export function Workspace({
     parar();
     setAberta(null);
     setErro("");
-    soltarExclusao();
     setMenu(false);
   }
 
   function abrirNova() {
     const seguia = enviando;
-    nova();
+    comTransicao(nova, "conversa");
     setNovaPronta(true);
-    mostrarAvisoLista(seguia ? "A mensagem segue na lista." : "Nova conversa.");
+    if (seguia) {
+      avisos.mostrar({ texto: "A mensagem segue na lista." });
+    }
     window.clearTimeout(novaTimer.current);
     novaTimer.current = window.setTimeout(() => setNovaPronta(false), 1400);
     window.requestAnimationFrame(() => perguntaRef.current?.focus());
@@ -201,7 +300,7 @@ export function Workspace({
 
   function lembrarEnvio(id: string, texto: string) {
     const previa = texto || "Arquivo anexado";
-    setConversas((current) => {
+    mexerNaLista((current) => {
       const anterior = current.find((item) => item.id === id);
       const item: Conversa = {
         id,
@@ -293,7 +392,8 @@ export function Workspace({
           ...(pedido ? { recorte: pedido } : {}),
         }),
       });
-      setConversas((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+      gravarCache(chaveConversa(saved.id), saved);
+      mexerNaLista((current) => [resumoDe(saved), ...current.filter((item) => item.id !== saved.id)]);
       if (envioRef.current !== envio) {
         return;
       }
@@ -311,7 +411,7 @@ export function Workspace({
     } catch (error) {
       if (novaId) {
         await api(`/conversations/${novaId}`, { method: "DELETE" }).catch(() => undefined);
-        setConversas((current) => current.filter((item) => item.id !== novaId));
+        mexerNaLista((current) => current.filter((item) => item.id !== novaId));
       }
       if (envioRef.current !== envio) {
         setPergunta((atual) => (atual.trim() ? atual : texto));
@@ -332,95 +432,117 @@ export function Workspace({
     }
   }
 
-  function soltarExclusao() {
-    if (exclusaoConcluida.current) {
-      return;
-    }
-    if (exclusaoRef.current !== null) {
-      window.cancelAnimationFrame(exclusaoRef.current);
-      exclusaoRef.current = null;
-    }
-    setSegurando("");
-    setProgresso(0);
-  }
-
-  function segurarExclusao(id: string) {
-    if (exclusaoRef.current !== null || exclusaoConcluida.current) {
-      return;
-    }
-    const inicio = performance.now();
-    setSegurando(id);
-    setProgresso(0);
-    const quadro = (agora: number) => {
-      const fracao = Math.min(1, (agora - inicio) / SEGURAR_EXCLUSAO);
-      setProgresso(fracao);
-      if (fracao < 1) {
-        exclusaoRef.current = window.requestAnimationFrame(quadro);
-        return;
-      }
-      exclusaoRef.current = null;
-      exclusaoConcluida.current = true;
-      void apagar(id);
+  /** Tira a conversa da lista e guarda o lugar dela para o desfazer. */
+  function retirar(id: string): Retirada {
+    const indice = conversas.findIndex((item) => item.id === id);
+    const item = conversas[indice] ?? (aberta?.id === id ? resumoDe(aberta) : { id, titulo: "Conversa", previa: "", atualizado: "" });
+    const retirada = {
+      item,
+      indice: Math.max(0, indice),
+      arquivada: arquivadas,
+      aberta: aberta?.id === id ? aberta : null,
     };
-    exclusaoRef.current = window.requestAnimationFrame(quadro);
-  }
-
-  async function apagar(id: string) {
-    try {
-      await api(`/conversations/${id}`, { method: "DELETE" });
-      setConversas((current) => current.filter((item) => item.id !== id));
-      if (aberta?.id === id) {
+    comTransicao(() => {
+      mexerNaLista((atual) => atual.filter((conversa) => conversa.id !== id));
+      if (retirada.aberta) {
         nova();
       }
-    } catch (error) {
-      fail(error, onUnauthorized, setErro);
-    } finally {
-      exclusaoConcluida.current = false;
-      setSegurando("");
-      setProgresso(0);
+    }, "lista");
+    return retirada;
+  }
+
+  function devolver({ item, indice, arquivada, aberta: eraAberta }: Retirada) {
+    comTransicao(() => {
+      mexerNaLista((atual) => {
+        const sem = atual.filter((conversa) => conversa.id !== item.id);
+        return [...sem.slice(0, indice), item, ...sem.slice(indice)];
+      }, arquivada);
+    }, "lista");
+    if (eraAberta) {
+      gravarCache(chaveConversa(eraAberta.id), eraAberta);
+      void abrir(eraAberta.id);
     }
   }
 
-  function mostrarAvisoLista(texto: string, duracao = 4000) {
-    setAvisoLista(texto);
-    window.clearTimeout(avisoListaTimer.current);
-    avisoListaTimer.current = window.setTimeout(() => setAvisoLista(""), duracao);
+  function apagar(id: string) {
+    if (apagando.current.has(id)) {
+      return;
+    }
+    apagando.current.add(id);
+    const retirada = retirar(id);
+    avisos.mostrar({
+      texto: "Conversa apagada.",
+      acao: {
+        rotulo: "Desfazer",
+        fazer: () => {
+          apagando.current.delete(id);
+          devolver(retirada);
+        },
+      },
+      aoFechar: () => {
+        const pedido = efetivarApagar(id, retirada);
+        exclusoes.current.add(pedido);
+        void pedido.finally(() => exclusoes.current.delete(pedido));
+      },
+    });
+  }
+
+  async function efetivarApagar(id: string, retirada: Retirada) {
+    try {
+      await api(`/conversations/${id}`, { method: "DELETE", keepalive: true });
+      apagarCache(chaveConversa(id));
+      mexerNaLista((atual) => atual.filter((item) => item.id !== id), retirada.arquivada);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      devolver({ ...retirada, aberta: null });
+      avisos.mostrar({ texto: "A conversa não foi apagada. Ela voltou para a lista.", tom: "erro" });
+    } finally {
+      apagando.current.delete(id);
+    }
   }
 
   async function mudarArquivo(id: string) {
-    if (arquivoEstado[id]) {
-      return;
-    }
     const arquivar = !arquivadas;
-    const listaNaHora = arquivadas;
-    setArquivoEstado((atual) => ({ ...atual, [id]: "andamento" }));
+    const retirada = retirar(id);
+    const pedido = api(`/conversations/${id}/arquivo`, {
+      method: "POST",
+      body: JSON.stringify({ arquivada: arquivar }),
+    });
+    apagarCache(chaveLista(arquivar));
+    avisos.mostrar({
+      texto: arquivar ? "Conversa arquivada." : "Conversa restaurada.",
+      acao: {
+        rotulo: "Desfazer",
+        fazer: () => {
+          devolver(retirada);
+          void pedido
+            .catch(() => undefined)
+            .then(() =>
+              api(`/conversations/${id}/arquivo`, {
+                method: "POST",
+                body: JSON.stringify({ arquivada: !arquivar }),
+              }),
+            )
+            .then(() => apagarCache(chaveLista(arquivar)))
+            .catch((error) => fail(error, onUnauthorized, setErro));
+        },
+      },
+    });
     try {
-      await api(`/conversations/${id}/arquivo`, {
-        method: "POST",
-        body: JSON.stringify({ arquivada: arquivar }),
-      });
-      setArquivoEstado((atual) => ({ ...atual, [id]: "feito" }));
-      mostrarAvisoLista(arquivar ? "Conversa arquivada." : "Conversa restaurada.");
-      if (arquivar && aberta?.id === id) {
-        nova();
-      }
-      window.setTimeout(() => {
-        if (listaArquivo.current === listaNaHora) {
-          setConversas((current) => current.filter((item) => item.id !== id));
-        }
-        setArquivoEstado((atual) => {
-          const seguinte = { ...atual };
-          delete seguinte[id];
-          return seguinte;
-        });
-      }, 1100);
+      await pedido;
     } catch (error) {
-      setArquivoEstado((atual) => {
-        const seguinte = { ...atual };
-        delete seguinte[id];
-        return seguinte;
+      devolver(retirada);
+      if (error instanceof ApiError && error.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      avisos.mostrar({
+        texto: arquivar ? "A conversa não foi arquivada." : "A conversa não foi restaurada.",
+        tom: "erro",
       });
-      fail(error, onUnauthorized, setErro);
     }
   }
 
@@ -432,11 +554,12 @@ export function Workspace({
       window.clearTimeout(copiaTimer.current);
       if (copiou) {
         setCopiado(id);
+        avisos.mostrar({ texto: "Link de compartilhamento copiado." });
         copiaTimer.current = window.setTimeout(() => setCopiado(""), 5000);
         return;
       }
       setAvisoCopia(`Não foi possível copiar. Selecione o link: ${url}`);
-      mostrarAvisoLista(`Não foi possível copiar. O link é ${url}`, 12000);
+      avisos.mostrar({ texto: `Não foi possível copiar. O link é ${url}`, duracao: 12000 });
       copiaTimer.current = window.setTimeout(() => setAvisoCopia(""), 12000);
     } catch (error) {
       fail(error, onUnauthorized, setErro);
@@ -444,7 +567,9 @@ export function Workspace({
   }
 
   async function sair() {
-    await api("/logout", { method: "POST" }).catch(() => undefined);
+    avisos.encerrarTodos();
+    await Promise.allSettled([...exclusoes.current]);
+    await api("/logout", { method: "POST", keepalive: true }).catch(() => undefined);
     onLeave();
   }
 
@@ -452,46 +577,193 @@ export function Workspace({
     if (ramoTribunal(tribunal) === proximo) {
       return;
     }
-    const codigo = ultimoDoRamo(proximo);
+    escolherTribunal(ultimoDoRamo(proximo));
+  }
+
+  function escolherTribunal(codigo: CodigoTribunal) {
+    const item = TRIBUNAIS.find((entrada) => entrada.codigo === codigo);
+    if (!item?.pronto) {
+      return;
+    }
     setTribunal(codigo);
     definirTribunal(codigo);
   }
+
+  function abrirPainel() {
+    setAvisoRenovacao("");
+    setErroRenovacao("");
+    setPainel(true);
+  }
+
+  function mostrarLista(arquivada: boolean) {
+    comTransicao(() => setArquivadas(arquivada), "lista");
+  }
+
+  useAtalhos(
+    {
+      "mod+k": () => setComandos((atual) => !atual),
+      "mod+shift+o": () => {
+        setComandos(false);
+        abrirNova();
+      },
+      "/": () => perguntaRef.current?.focus(),
+      "mod+z": (event) => (emCampo(event.target) ? false : avisos.desfazerUltimo()),
+    },
+    !painel && !apagandoConta,
+  );
 
   listaArquivo.current = arquivadas;
   const ocupado = enviando || extraindo;
   const podeEnviar = pergunta.trim().length > 0 || documento.length > 0;
   const mensagens = pendente ? [...(aberta?.mensagens ?? []), pendente] : (aberta?.mensagens ?? []);
+  const temaEscolhido = temaGuardado();
+
+  const listaDeComandos: Comando[] = [
+    { id: "nova", grupo: "Conversa", rotulo: "Nova conversa", icone: "mais", atalho: "mod+shift+o", fazer: abrirNova },
+    {
+      id: "pergunta",
+      grupo: "Conversa",
+      rotulo: "Escrever a pergunta",
+      icone: "mensagem",
+      atalho: "/",
+      fazer: () => perguntaRef.current?.focus(),
+    },
+    {
+      id: "anexar",
+      grupo: "Conversa",
+      rotulo: "Anexar petição",
+      icone: "clipe",
+      palavras: "arquivo pdf txt",
+      fazer: () => arquivoRef.current?.click(),
+    },
+    {
+      id: "ditar",
+      grupo: "Conversa",
+      rotulo: ouvindo ? "Parar o ditado" : "Ditar a pergunta",
+      icone: "microfone",
+      palavras: "voz microfone",
+      fazer: () => (ouvindo ? parar() : comecar(pergunta)),
+    },
+    ...(aberta
+      ? [
+          {
+            id: "compartilhar",
+            grupo: "Esta conversa",
+            rotulo: "Copiar link de compartilhamento",
+            icone: "compartilhar" as const,
+            fazer: () => void compartilhar(aberta.id),
+          },
+          {
+            id: "arquivar",
+            grupo: "Esta conversa",
+            rotulo: arquivadas ? "Restaurar esta conversa" : "Arquivar esta conversa",
+            icone: arquivadas ? ("restaurar" as const) : ("arquivo" as const),
+            fazer: () => void mudarArquivo(aberta.id),
+          },
+          {
+            id: "apagar",
+            grupo: "Esta conversa",
+            rotulo: "Apagar esta conversa",
+            icone: "lixeira" as const,
+            palavras: "excluir remover",
+            fazer: () => apagar(aberta.id),
+          },
+        ]
+      : []),
+    {
+      id: "tribunal",
+      grupo: "Pesquisa",
+      rotulo: `Tribunal · ${nomeTribunal(tribunal)}`,
+      icone: "busca",
+      palavras: "corte tj trt",
+      sub: TRIBUNAIS.filter((item) => item.pronto).map((item) => ({
+        id: `tribunal-${item.codigo}`,
+        grupo: "Tribunal",
+        rotulo: item.nome,
+        palavras: item.codigo,
+        marcado: item.codigo === tribunal,
+        fazer: () => escolherTribunal(item.codigo),
+      })),
+    },
+    {
+      id: "abrir",
+      grupo: "Pesquisa",
+      rotulo: "Abrir conversa",
+      icone: "mensagem",
+      palavras: "historico",
+      sub: conversas.map((conversa) => ({
+        id: `conversa-${conversa.id}`,
+        grupo: arquivadas ? "Arquivadas" : "Conversas",
+        rotulo: conversa.titulo,
+        palavras: conversa.previa,
+        marcado: aberta?.id === conversa.id,
+        fazer: () => void abrir(conversa.id),
+      })),
+    },
+    {
+      id: "lista",
+      grupo: "Pesquisa",
+      rotulo: arquivadas ? "Ver as conversas" : "Ver as arquivadas",
+      icone: arquivadas ? "mensagem" : "arquivo",
+      fazer: () => mostrarLista(!arquivadas),
+    },
+    {
+      id: "aparencia",
+      grupo: "Preferências",
+      rotulo: "Aparência",
+      icone: temaAtual() === "escuro" ? "lua" : "sol",
+      palavras: "tema modo claro escuro",
+      sub: [
+        { id: "tema-claro", grupo: "Aparência", rotulo: "Claro", marcado: temaEscolhido === "claro", fazer: () => aplicarTema("claro", true) },
+        { id: "tema-escuro", grupo: "Aparência", rotulo: "Escuro", marcado: temaEscolhido === "escuro", fazer: () => aplicarTema("escuro", true) },
+        { id: "tema-sistema", grupo: "Aparência", rotulo: "Igual ao sistema", marcado: temaEscolhido === null, fazer: seguirSistema },
+      ],
+    },
+    { id: "plano", grupo: "Conta", rotulo: "Gerenciar plano", icone: "pessoa", fazer: abrirPainel },
+    {
+      id: "conectar",
+      grupo: "Conta",
+      rotulo: "Conectar uma IA",
+      icone: "externo",
+      palavras: "mcp claude cursor",
+      fazer: () => window.location.assign("/mcp"),
+    },
+    { id: "sair", grupo: "Conta", rotulo: "Sair", icone: "sair", fazer: () => void sair() },
+  ];
 
   return (
     <div className="aplicacao">
-      {menu ? (
-        <button type="button" className="cortina" aria-label="Fechar conversas" onClick={() => setMenu(false)} />
-      ) : null}
-      <aside className={menu ? "aberta" : ""}>
+      <button
+        type="button"
+        className="cortina"
+        data-estado={menu ? "aberto" : "fechado"}
+        aria-label="Fechar conversas"
+        aria-hidden={!menu}
+        tabIndex={menu ? 0 : -1}
+        onClick={() => setMenu(false)}
+      />
+      <aside ref={ladoRef} className={menu ? "aberta" : ""} inert={estreito && !menu ? true : undefined}>
         <div className="lado-topo">
           <Wordmark />
           <button
             type="button"
             className={novaPronta ? "confirmada" : undefined}
             aria-label={novaPronta ? "Nova conversa aberta" : "Nova conversa"}
+            aria-keyshortcuts={ariaAtalho("mod+shift+o")}
             onClick={abrirNova}
           >
             <Icon nome={novaPronta ? "check" : "mais"} />
             {novaPronta ? "Nova conversa aberta" : "Nova conversa"}
+            {novaPronta ? null : <Atalho combo="mod+shift+o" className="no-botao" />}
           </button>
           <div className="pilulas" role="tablist" aria-label="Lista de conversas" data-selecao={arquivadas ? "arquivadas" : "conversas"}>
-            <button type="button" role="tab" aria-selected={!arquivadas} onClick={() => setArquivadas(false)}>
+            <button type="button" role="tab" aria-selected={!arquivadas} onClick={() => mostrarLista(false)}>
               Conversas
             </button>
-            <button type="button" role="tab" aria-selected={arquivadas} onClick={() => setArquivadas(true)}>
+            <button type="button" role="tab" aria-selected={arquivadas} onClick={() => mostrarLista(true)}>
               Arquivadas
             </button>
           </div>
-          {avisoLista ? (
-            <p className={avisoLista.startsWith("Não foi possível") ? "lista-status link" : "lista-status"} role="status">
-              {avisoLista}
-            </p>
-          ) : null}
         </div>
         <ul className="lista">
           {carregando ? (
@@ -499,106 +771,65 @@ export function Workspace({
           ) : conversas.length === 0 ? (
             <li className="lista-espera">{arquivadas ? "Nenhuma conversa arquivada." : "Nenhuma conversa ainda."}</li>
           ) : (
-            conversas.map((conversa) => {
-              const estadoArquivo = arquivoEstado[conversa.id];
-              const rotuloArquivo = estadoArquivo === "feito"
-                ? (arquivadas ? "Restaurada" : "Arquivada")
-                : estadoArquivo === "andamento"
-                  ? (arquivadas ? "Restaurando…" : "Arquivando…")
-                  : (conversa.previa || "Sem mensagens");
-              const nomeArquivo = estadoArquivo === "feito"
-                ? (arquivadas ? `Restaurada ${conversa.titulo}` : `Arquivada ${conversa.titulo}`)
-                : estadoArquivo === "andamento"
-                  ? (arquivadas ? `Restaurando ${conversa.titulo}` : `Arquivando ${conversa.titulo}`)
-                  : (arquivadas ? `Restaurar ${conversa.titulo}` : `Arquivar ${conversa.titulo}`);
-              return (
-              <li key={conversa.id} className={aberta?.id === conversa.id ? "item ativo" : "item"}>
-                <button type="button" className="item-abrir" onClick={() => abrir(conversa.id)}>
+            conversas.map((conversa) => (
+              <li
+                key={conversa.id}
+                className={aberta?.id === conversa.id ? "item ativo" : "item"}
+                style={{ viewTransitionName: `conversa-${conversa.id.replace(/[^a-zA-Z0-9_-]/g, "")}` }}
+              >
+                <button
+                  type="button"
+                  className="item-abrir"
+                  onClick={() => void abrir(conversa.id)}
+                  onPointerEnter={(event) => event.pointerType === "mouse" && precarregar(conversa.id)}
+                  onPointerDown={() => precarregar(conversa.id)}
+                  onFocus={() => precarregar(conversa.id)}
+                >
                   <Icon nome="mensagem" />
                   <span className="item-texto">
                     <strong>{conversa.titulo}</strong>
-                    <span className={copiado === conversa.id || estadoArquivo ? "item-aviso" : undefined}>
-                      {copiado === conversa.id ? "Link copiado." : rotuloArquivo}
+                    <span className={copiado === conversa.id ? "item-aviso" : undefined}>
+                      {copiado === conversa.id ? "Link copiado." : (conversa.previa || "Sem mensagens")}
                     </span>
                   </span>
                 </button>
                 <div className="item-acoes">
-                <button
-                  type="button"
-                  className={estadoArquivo === "feito" ? "feito" : undefined}
-                  aria-busy={estadoArquivo === "andamento"}
-                  aria-label={nomeArquivo}
-                  disabled={Boolean(estadoArquivo)}
-                  onClick={() => mudarArquivo(conversa.id)}
-                >
-                  <Icon nome={estadoArquivo === "feito" ? "check" : arquivadas ? "restaurar" : "arquivo"} />
-                </button>
-                <button
-                  type="button"
-                  className={copiado === conversa.id ? "copiado" : undefined}
-                  aria-label={copiado === conversa.id ? `Link copiado de ${conversa.titulo}` : `Compartilhar ${conversa.titulo}`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void compartilhar(conversa.id);
-                  }}
-                >
-                  <Icon nome={copiado === conversa.id ? "check" : "compartilhar"} />
-                </button>
-                <button
-                  type="button"
-                  className={segurando === conversa.id ? "apagar segurando" : "apagar"}
-                  aria-label={`Segure para apagar ${conversa.titulo}`}
-                  onPointerDown={(event) => {
-                    if (event.button !== 0) {
-                      return;
-                    }
-                    segurarExclusao(conversa.id);
-                    try {
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                    } catch {
-                      // O segurar segue pelo pointerup quando o navegador não entrega o ponteiro.
-                    }
-                  }}
-                  onPointerUp={soltarExclusao}
-                  onPointerCancel={soltarExclusao}
-                  onKeyDown={(event) => {
-                    if (event.repeat || (event.key !== "Enter" && event.key !== " ")) {
-                      return;
-                    }
-                    event.preventDefault();
-                    segurarExclusao(conversa.id);
-                  }}
-                  onKeyUp={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      soltarExclusao();
-                    }
-                  }}
-                  onBlur={soltarExclusao}
-                  onContextMenu={(event) => event.preventDefault()}
-                >
-                  <span
-                    className="enchimento"
-                    style={{ transform: `scaleY(${segurando === conversa.id ? progresso : 0})` }}
-                  />
-                  <Icon nome="lixeira" />
-                </button>
+                  <button
+                    type="button"
+                    aria-label={arquivadas ? `Restaurar ${conversa.titulo}` : `Arquivar ${conversa.titulo}`}
+                    title={arquivadas ? "Restaurar" : "Arquivar"}
+                    onClick={() => void mudarArquivo(conversa.id)}
+                  >
+                    <Icon nome={arquivadas ? "restaurar" : "arquivo"} />
+                  </button>
+                  <button
+                    type="button"
+                    className={copiado === conversa.id ? "copiado" : undefined}
+                    aria-label={copiado === conversa.id ? `Link copiado de ${conversa.titulo}` : `Compartilhar ${conversa.titulo}`}
+                    title="Compartilhar"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void compartilhar(conversa.id);
+                    }}
+                  >
+                    <Icon nome={copiado === conversa.id ? "check" : "compartilhar"} />
+                  </button>
+                  <button
+                    type="button"
+                    className="apagar"
+                    aria-label={`Apagar ${conversa.titulo}`}
+                    title="Apagar"
+                    onClick={() => apagar(conversa.id)}
+                  >
+                    <Icon nome="lixeira" />
+                  </button>
                 </div>
               </li>
-              );
-            })
+            ))
           )}
         </ul>
         <footer className="conta">
-          <button
-            type="button"
-            className="quem"
-            aria-label="Gerenciar plano"
-            onClick={() => {
-              setAvisoRenovacao("");
-              setErroRenovacao("");
-              setPainel(true);
-            }}
-          >
+          <button type="button" className="quem" aria-label="Gerenciar plano" onClick={abrirPainel}>
             <Icon nome="pessoa" />
             <span>
               <strong>{email}</strong>
@@ -613,59 +844,60 @@ export function Workspace({
               </small>
             </span>
           </button>
-          <button type="button" className="texto" onClick={sair}>
+          <button type="button" className="texto" onClick={() => void sair()}>
             <Icon nome="sair" />
             Sair
           </button>
         </footer>
       </aside>
-      {painel ? (
-        <PainelPlano
-          assinatura={assinatura}
-          confirmar={confirmarRenovacao}
-          renovando={renovando}
-          aviso={avisoRenovacao}
-          falha={erroRenovacao}
-          onFechar={() => {
-            setPainel(false);
+      <PainelPlano
+        aberto={painel}
+        assinatura={assinatura}
+        confirmar={confirmarRenovacao}
+        renovando={renovando}
+        aviso={avisoRenovacao}
+        falha={erroRenovacao}
+        onFechar={() => {
+          setPainel(false);
+          setConfirmarRenovacao(false);
+          setAvisoRenovacao("");
+          setErroRenovacao("");
+        }}
+        onApagar={() => {
+          setPainel(false);
+          setApagandoConta(true);
+        }}
+        onRenovar={async (manter) => {
+          if (renovandoRef.current) {
+            return;
+          }
+          setErroRenovacao("");
+          if (!manter && !confirmarRenovacao) {
+            setConfirmarRenovacao(true);
+            setAvisoRenovacao("Toque de novo para cancelar a renovação.");
+            return;
+          }
+          renovandoRef.current = true;
+          setAvisoRenovacao("");
+          setRenovando(manter ? "manter" : "cancelar");
+          try {
+            const seguinte = await alterarRenovacao(manter);
+            setAssinatura(seguinte);
+            gravarCache(`${email}:me`, seguinte);
             setConfirmarRenovacao(false);
-            setAvisoRenovacao("");
-            setErroRenovacao("");
-          }}
-          onApagar={() => {
-            setPainel(false);
-            setApagandoConta(true);
-          }}
-          onRenovar={async (manter) => {
-            if (renovandoRef.current) {
+            setAvisoRenovacao(manter ? "A renovação foi mantida." : "A renovação foi cancelada.");
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+              onUnauthorized();
               return;
             }
-            setErroRenovacao("");
-            if (!manter && !confirmarRenovacao) {
-              setConfirmarRenovacao(true);
-              setAvisoRenovacao("Toque de novo para cancelar a renovação.");
-              return;
-            }
-            renovandoRef.current = true;
-            setAvisoRenovacao("");
-            setRenovando(manter ? "manter" : "cancelar");
-            try {
-              setAssinatura(await alterarRenovacao(manter));
-              setConfirmarRenovacao(false);
-              setAvisoRenovacao(manter ? "A renovação foi mantida." : "A renovação foi cancelada.");
-            } catch (error) {
-              if (error instanceof ApiError && error.status === 401) {
-                onUnauthorized();
-                return;
-              }
-              setErroRenovacao(error instanceof Error ? error.message : "Não foi possível alterar a renovação.");
-            } finally {
-              renovandoRef.current = false;
-              setRenovando("");
-            }
-          }}
-        />
-      ) : null}
+            setErroRenovacao(error instanceof Error ? error.message : "Não foi possível alterar a renovação.");
+          } finally {
+            renovandoRef.current = false;
+            setRenovando("");
+          }
+        }}
+      />
       {apagandoConta ? (
         <PainelApagar
           onFechar={() => setApagandoConta(false)}
@@ -675,9 +907,17 @@ export function Workspace({
           }}
         />
       ) : null}
+      <MenuDeComandos aberto={comandos} comandos={listaDeComandos} onFechar={() => setComandos(false)} />
+      <PilhaDeAvisos avisos={avisos.avisos} onRemover={avisos.remover} />
       <section className="conversa">
         <header className="barra">
-          <button type="button" className="texto menu" aria-label="Conversas" onClick={() => setMenu((value) => !value)}>
+          <button
+            type="button"
+            className="texto menu"
+            aria-label="Conversas"
+            aria-expanded={menu}
+            onClick={() => setMenu((value) => !value)}
+          >
             <Icon nome="menu" />
             <span>Conversas</span>
           </button>
@@ -692,6 +932,18 @@ export function Workspace({
             )}
           </h1>
           <div className="barra-acoes">
+            <button
+              type="button"
+              className="abrir-comandos"
+              aria-label="Comandos"
+              aria-keyshortcuts={ariaAtalho("mod+k")}
+              aria-haspopup="dialog"
+              onClick={() => setComandos(true)}
+            >
+              <Icon nome="busca" />
+              <span>Comandos</span>
+              <Atalho combo="mod+k" />
+            </button>
             <BotaoTema />
             <div className="seletor-corte">
               <div
@@ -726,15 +978,7 @@ export function Workspace({
                   title={nomeTribunal(tribunal)}
                   value={tribunal}
                   disabled={enviando}
-                  onChange={(event) => {
-                    const codigo = event.target.value as CodigoTribunal;
-                    const item = TRIBUNAIS.find((entrada) => entrada.codigo === codigo);
-                    if (!item?.pronto) {
-                      return;
-                    }
-                    setTribunal(codigo);
-                    definirTribunal(codigo);
-                  }}
+                  onChange={(event) => escolherTribunal(event.target.value as CodigoTribunal)}
                 >
                   <optgroup label="Disponíveis">
                     {TRIBUNAIS.filter((item) => item.pronto && ramoTribunal(item.codigo) === ramoTribunal(tribunal)).map(
@@ -809,6 +1053,9 @@ export function Workspace({
                   </button>
                 ))}
               </div>
+              <p className="dica-comandos" aria-hidden="true">
+                <Atalho combo="mod+k" /> abre os comandos. <Atalho combo="/" /> vai para a pergunta.
+              </p>
             </div>
           )}
           {enviando ? (
@@ -860,6 +1107,7 @@ export function Workspace({
             placeholder="Tema e período, como danos morais em 2024"
             aria-invalid={erro ? true : undefined}
             aria-errormessage={erro ? "erro-envio" : undefined}
+            aria-keyshortcuts="/"
             rows={2}
             maxLength={2000}
           />
@@ -902,11 +1150,12 @@ export function Workspace({
                 onChange={onFile}
               />
             </div>
-            <button type="submit" disabled={ocupado || !podeEnviar} aria-busy={enviando}>
+            <button type="submit" disabled={ocupado || !podeEnviar} aria-busy={enviando} aria-keyshortcuts="Enter">
               {enviando ? "Enviando" : (
                 <>
                   <Icon nome="enviar" />
                   Enviar
+                  <Atalho combo="enter" className="no-botao" />
                 </>
               )}
             </button>
@@ -915,6 +1164,16 @@ export function Workspace({
       </section>
     </div>
   );
+}
+
+function resumoDe(conversa: ConversaAberta): Conversa {
+  return {
+    id: conversa.id,
+    titulo: conversa.titulo,
+    previa: conversa.previa,
+    atualizado: conversa.atualizado,
+    arquivada: conversa.arquivada,
+  };
 }
 
 async function copiarTexto(texto: string): Promise<boolean> {
@@ -972,16 +1231,7 @@ function podeRepetir(texto: string): boolean {
   return /mensagem foi mantida/i.test(texto);
 }
 
-function PainelPlano({
-  assinatura,
-  confirmar,
-  renovando,
-  aviso,
-  falha,
-  onFechar,
-  onApagar,
-  onRenovar,
-}: {
+type PropsDoPlano = {
   assinatura: Assinatura | null | undefined;
   confirmar: boolean;
   renovando: "" | "manter" | "cancelar";
@@ -990,7 +1240,31 @@ function PainelPlano({
   onFechar: () => void;
   onApagar: () => void;
   onRenovar: (manter: boolean) => void;
-}) {
+};
+
+function PainelPlano({ aberto, ...props }: PropsDoPlano & { aberto: boolean }) {
+  const { montado, estado } = usePresenca(aberto, 260);
+  useFechar(aberto && props.renovando === "", props.onFechar);
+  if (!montado) {
+    return null;
+  }
+  return <CartaoDoPlano {...props} estado={estado} />;
+}
+
+function CartaoDoPlano({
+  assinatura,
+  confirmar,
+  renovando,
+  aviso,
+  falha,
+  onFechar,
+  onApagar,
+  onRenovar,
+  estado,
+}: PropsDoPlano & { estado: "aberto" | "fechado" }) {
+  const cartaoRef = useRef<HTMLDivElement>(null);
+  const estreito = useEstreito();
+  useArrastar(cartaoRef, { eixo: "y", sentido: 1, aoDispensar: onFechar, alca: ".painel-alca", ativo: estreito && renovando === "" });
   const [conexao, setConexao] = useState<{ url: string; token: string } | null>(null);
   const [gerando, setGerando] = useState(false);
   const [erroConexao, setErroConexao] = useState("");
@@ -1012,14 +1286,18 @@ function PainelPlano({
     }
   }
   return (
-    <div className="painel" role="presentation" onClick={renovando ? undefined : onFechar}>
+    <div className="painel" data-estado={estado} role="presentation" onClick={renovando ? undefined : onFechar}>
       <div
+        ref={cartaoRef}
         className="painel-cartao"
         role="dialog"
+        aria-modal="true"
         aria-labelledby="plano-titulo"
         aria-busy={renovando !== ""}
+        data-estado={estado}
         onClick={(event) => event.stopPropagation()}
       >
+        <div className="painel-alca" aria-hidden="true" />
         <p className="olho">Seu plano</p>
         <h2 id="plano-titulo">
           {assinatura === undefined ? (
@@ -1076,7 +1354,7 @@ function PainelPlano({
         )}
         {assinatura !== undefined ? (
           <div className="conexao">
-            <p>Para consultar numa IA, sem instalar nada. A busca usa esta conta. O passo a passo está em <a href="/mcp">Como conectar</a>.</p>
+            <p>Para consultar numa IA, sem instalar nada. A busca usa esta conta. O passo a passo está em <a href="/mcp" data-prerender="">Como conectar</a>.</p>
             <button type="button" className="secundario" disabled={gerando || renovando !== ""} aria-busy={gerando} onClick={() => void gerarConexao()}>
               {gerando ? <Esqueleto className="esqueleto-no-botao" /> : "Gerar conexão"}
             </button>

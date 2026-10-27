@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { limparCache } from "./cache";
 import { Compartilhada } from "./Compartilhada";
 import { Aceite, Conexao, Privacidade, Termos } from "./Documentos";
 import { Confirmar, Redefinir } from "./Email";
@@ -7,13 +8,17 @@ import { Landing } from "./Landing";
 import { Login } from "./Login";
 import { aplicarSeo } from "./seo";
 import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
+import { comTransicao } from "./transicao";
 import { Workspace } from "./Workspace";
 
 function usePath() {
   const [path, setPath] = useState(() => normalize(window.location.pathname));
 
   useEffect(() => {
-    const onPop = () => setPath(normalize(window.location.pathname));
+    const onPop = () => {
+      const seguinte = normalize(window.location.pathname);
+      comTransicao(() => setPath(seguinte), "volta");
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -23,7 +28,7 @@ function usePath() {
     if (normalize(window.location.pathname) !== path) {
       window.history.pushState({}, "", path);
     }
-    setPath(path);
+    comTransicao(() => setPath(path), "avanca");
   }, []);
 
   return { path, go };
@@ -59,6 +64,7 @@ export function App() {
   }, []);
 
   const sair = useCallback(() => {
+    limparCache();
     setEmail("");
     setTermosAceitos(true);
     setEstado("fora");
@@ -66,6 +72,7 @@ export function App() {
   }, [go]);
 
   const exigirEntrada = useCallback(() => {
+    limparCache();
     setEmail("");
     setEstado("fora");
     go("/entrar");
