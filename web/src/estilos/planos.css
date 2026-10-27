@@ -170,3 +170,27 @@
   .escritorio-usuarios label,
   .escritorio-convite label { color: #98989d; }
 }
+
+/* O grátis na página pública: uma faixa acima dos planos pagos. */
+.plano-gratis {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 18px 22px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 20px;
+}
+
+.plano-gratis p { margin: 0; }
+
+.plano-gratis .olho { margin-bottom: 4px; }
+
+.plano-gratis .acao { flex: none; }
+
+@media (max-width: 800px) {
+  .plano-gratis { flex-direction: column; align-items: flex-start; }
+}
+
+:root[data-tema="escuro"] .plano-gratis { border-color: rgba(255, 255, 255, 0.12); }

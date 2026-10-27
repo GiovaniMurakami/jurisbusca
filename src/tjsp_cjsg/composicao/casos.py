@@ -10,6 +10,7 @@ from tjsp_cjsg.composicao.assinatura import (
     receber_evento_stripe,
     registrar_mensagem,
     resumir_assinatura,
+    sincronizar_assinatura,
 )
 from tjsp_cjsg.composicao.conta import (
     aceitar_termos,
@@ -89,5 +90,6 @@ __all__ = [
     "resumir_assinatura",
     "sair",
     "sessao_do_agente",
+    "sincronizar_assinatura",
     "trocar_sessao_do_agente",
 ]

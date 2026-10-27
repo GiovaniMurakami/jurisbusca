@@ -152,7 +152,9 @@ export function useEnvio({
       setDestaque("");
       setPergunta(texto);
       if (error instanceof ApiError && error.status === 402) {
-        setAssinatura(null);
+        api<{ assinatura: Assinatura | null }>("/me")
+          .then((me) => setAssinatura(me.assinatura))
+          .catch(() => setAssinatura(null));
       }
       falhar(error, onUnauthorized, setErro);
     } finally {

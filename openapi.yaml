@@ -523,6 +523,27 @@ paths:
           $ref: "#/components/responses/PedidoInvalido"
         "401":
           $ref: "#/components/responses/SemSessao"
+  /assinatura/sincronizar:
+    post:
+      tags: [conta]
+      summary: Busca no Stripe a assinatura da conta e grava o plano pago
+      description: |
+        A volta do checkout chama esta rota. Com o plano Grátis vigente, a função não
+        consulta o Stripe sozinha; sem webhook, o plano pago só entra por aqui.
+      operationId: sincronizarAssinatura
+      responses:
+        "200":
+          description: A assinatura depois da consulta ao Stripe.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assinatura]
+                properties:
+                  assinatura:
+                    $ref: "#/components/schemas/Assinatura"
+        "401":
+          $ref: "#/components/responses/SemSessao"
   /assinatura/renovacao:
     post:
       tags: [conta]
@@ -1028,6 +1049,9 @@ components:
           type: [integer, "null"]
         ilimitado:
           type: boolean
+        gratuito:
+          type: boolean
+          description: O plano Grátis não abre checkout; a conta sem plano pago já está nele.
     Assinatura:
       type: object
       required: [id, nome, preco, ilimitado, usadas, ate, renova]
@@ -1046,6 +1070,9 @@ components:
         gerenciavel:
           type: boolean
           description: Falso no plano gravado direto no perfil. A página não oferece renovação.
+        gratuito:
+          type: boolean
+          description: Verdadeiro no plano Grátis, que renova sozinho todo mês, sem o Stripe.
         mensagens:
           type: [integer, "null"]
         usadas:

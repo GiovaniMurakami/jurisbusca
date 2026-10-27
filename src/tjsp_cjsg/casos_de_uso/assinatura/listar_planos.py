@@ -24,9 +24,10 @@ class ListarPlanos:
                 "minimo_usuarios": plano.minimo_usuarios,
                 "mcp": plano.mcp,
                 "peticao": plano.peticao,
+                "gratuito": plano.gratuito,
             }
             for plano in PLANOS.values()
-            if plano.publicado and plano.venda
+            if (plano.publicado and plano.venda) or plano.gratuito
         ]
 
 

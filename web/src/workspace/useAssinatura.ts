@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { Assinatura } from "../billing";
+import { sincronizarAssinatura, type Assinatura } from "../billing";
 import { gravarCache, lerCache, revalidar } from "../cache";
 
-/** O plano da conta. Volta do checkout com ?assinatura=ok e espera o webhook gravar o plano. */
+/** O plano da conta. Volta do checkout com ?assinatura=ok e pede o plano pago ao Stripe até ele chegar. */
 export function useAssinatura(email: string, setErro: (texto: string) => void) {
   const [assinatura, setAssinatura] = useState<Assinatura | null | undefined>(
     () => lerCache<Assinatura | null>(`${email}:me`),
@@ -28,12 +28,12 @@ export function useAssinatura(email: string, setErro: (texto: string) => void) {
     let tentativas = 0;
     const timer = window.setInterval(() => {
       tentativas += 1;
-      api<{ assinatura: Assinatura | null }>("/me")
-        .then((me) => {
-          if (me.assinatura || tentativas >= 5) {
+      sincronizarAssinatura()
+        .then((seguinte) => {
+          if ((seguinte && !seguinte.gratuito) || tentativas >= 5) {
             window.clearInterval(timer);
-            setAssinatura(me.assinatura);
-            gravarCache(`${email}:me`, me.assinatura);
+            setAssinatura(seguinte);
+            gravarCache(`${email}:me`, seguinte);
             window.history.replaceState({}, "", "/app");
           }
         })

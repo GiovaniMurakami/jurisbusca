@@ -9,6 +9,7 @@ from tjsp_cjsg.casos_de_uso.assinatura.listar_planos import ListarPlanos
 from tjsp_cjsg.casos_de_uso.assinatura.receber_evento import ReceberEventoStripe
 from tjsp_cjsg.casos_de_uso.assinatura.registrar_mensagem import RegistrarMensagem
 from tjsp_cjsg.casos_de_uso.assinatura.resumir_assinatura import ResumirAssinatura
+from tjsp_cjsg.casos_de_uso.assinatura.sincronizar_assinatura import SincronizarAssinatura
 from tjsp_cjsg.composicao.repositorios import obter
 
 
@@ -30,6 +31,10 @@ def registrar_mensagem() -> RegistrarMensagem:
 
 def ler_consumo() -> LerConsumo:
     return LerConsumo.criar(obter())
+
+
+def sincronizar_assinatura() -> SincronizarAssinatura:
+    return SincronizarAssinatura.criar(obter())
 
 
 def abrir_checkout() -> AbrirCheckout:

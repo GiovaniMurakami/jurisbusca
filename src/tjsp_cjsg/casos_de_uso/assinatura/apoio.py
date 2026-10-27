@@ -24,9 +24,9 @@ def publicado(plano_id: str) -> bool:
 
 
 def concedido(profile_item: dict) -> bool:
-    """Plano gravado direto no perfil. O Stripe não substitui nem apaga."""
+    """Plano gravado direto no perfil. O Stripe não substitui nem apaga. O grátis cede ao plano pago."""
     plano = PLANOS.get(str(profile_item.get("plano") or ""))
-    return plano is not None and not plano.publicado
+    return plano is not None and not plano.publicado and not plano.gratuito
 
 
 def vigente(profile_item: dict) -> bool:

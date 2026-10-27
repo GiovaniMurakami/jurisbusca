@@ -58,14 +58,16 @@ def setup_function():
     set_pagamento(_Stripe())
 
 
-def test_the_plans_on_sale_are_entrada_profissional_and_escritorio():
+def test_the_catalog_is_gratis_entrada_profissional_and_escritorio():
     planos = listar_planos()
 
-    assert [item["id"] for item in planos] == ["entrada", "profissional", "escritorio"]
-    assert [item["preco"] for item in planos] == ["R$ 39,00", "R$ 99,00", "R$ 89,00"]
-    assert [item["mensagens"] for item in planos] == [100, 400, 350]
+    assert [item["id"] for item in planos] == ["gratis", "entrada", "profissional", "escritorio"]
+    assert [item["preco"] for item in planos] == ["R$ 0,00", "R$ 39,00", "R$ 99,00", "R$ 89,00"]
+    assert [item["mensagens"] for item in planos] == [10, 100, 400, 350]
+    assert [item["gratuito"] for item in planos] == [True, False, False, False]
     assert planos[0]["mcp"] is False and planos[0]["peticao"] is False
-    assert planos[2]["por_usuario"] is True and planos[2]["minimo_usuarios"] == 3
+    assert planos[1]["mcp"] is False and planos[1]["peticao"] is False
+    assert planos[3]["por_usuario"] is True and planos[3]["minimo_usuarios"] == 3
     assert PLANOS["pro"].venda is False and PLANOS["pro"].publicado is True
     assert PLANOS["premium"].venda is False and PLANOS["premium"].mensagens is None
     assert PLANOS["teste"].venda is False
@@ -110,7 +112,7 @@ def test_bypass_cannot_be_bought_and_stripe_cannot_grant_it():
     assert refused["statusCode"] == 400
     assert "não existe" in json.loads(refused["body"])["erro"]
     assert granted["statusCode"] == 200
-    assert json.loads(_request("GET", "/me", cookie=token)["body"])["assinatura"] is None
+    assert json.loads(_request("GET", "/me", cookie=token)["body"])["assinatura"]["id"] == "gratis"
 
 
 def test_a_bypass_written_on_the_profile_sends_messages_and_survives_stripe():
@@ -161,15 +163,20 @@ def _gravar_bypass(email: str) -> None:
     table.put(profile)
 
 
-def test_a_message_without_a_plan_asks_for_the_subscription():
+def test_an_account_without_a_paid_plan_gets_the_free_month():
     token = _conta()
 
+    assinatura = json.loads(_request("GET", "/me", cookie=token)["body"])["assinatura"]
     created = _request("POST", "/conversations", cookie=token)
-    listed = _request("GET", "/conversations", cookie=token)
 
-    assert created["statusCode"] == 402
-    assert "Assine um plano" in json.loads(created["body"])["erro"]
-    assert json.loads(listed["body"])["conversas"] == []
+    assert assinatura["id"] == "gratis"
+    assert assinatura["nome"] == "Grátis"
+    assert assinatura["mensagens"] == 10
+    assert assinatura["gratuito"] is True
+    assert assinatura["renova"] is True
+    assert assinatura["gerenciavel"] is False
+    assert assinatura["mcp"] is False and assinatura["peticao"] is False
+    assert created["statusCode"] == 201
 
 
 def test_checkout_uses_the_account_and_known_origin():
