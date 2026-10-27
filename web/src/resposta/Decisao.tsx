@@ -1,23 +1,56 @@
 import { useEffect, useState } from "react";
-import { citacao, conferir, copiarTexto, lerDecisao, type Conferencia, type Decisao } from "../citacao";
+import { citacao, conferir, copiarTexto, lerDecisao, semCampos, type Conferencia, type Decisao } from "../citacao";
 import { Icon } from "../icons";
 import { Dica } from "./Dica";
-import { openDecision } from "./inline";
+import { DecisionLink, openDecision } from "./inline";
 import { Trecho } from "./Trecho";
 
-export function BlocoDaDecisao({ texto, termos, tribunal, id }: { texto: string; termos: string[]; tribunal: string; id?: string }) {
+/** A decisão: o número com o selo, os dados numa linha, a ementa inteira e o acórdão. Resumida, a linha da amostra já mostra o número. */
+export function BlocoDaDecisao({
+  texto,
+  termos,
+  tribunal,
+  id,
+  resumida = false,
+}: {
+  texto: string;
+  termos: string[];
+  tribunal: string;
+  id?: string;
+  resumida?: boolean;
+}) {
   const decisao = lerDecisao(texto);
+  if (!decisao.processo) {
+    return (
+      <section className="decisao" id={id} tabIndex={id ? -1 : undefined}>
+        <Trecho text={texto} termos={termos} />
+      </section>
+    );
+  }
+  const conferencia = conferir(decisao, tribunal);
+  const dados = [decisao.classe, decisao.orgao, decisao.relator, decisao.data].filter(Boolean).join(" · ");
   return (
     <section className="decisao" id={id} tabIndex={id ? -1 : undefined}>
-      <Trecho text={texto} termos={termos} />
-      {decisao.processo ? <AcoesDaDecisao decisao={decisao} tribunal={tribunal} /> : null}
+      {resumida ? null : (
+        <p className="decisao-topo">
+          <strong>{decisao.processo}</strong>
+          {conferencia ? <Selo conferencia={conferencia} tribunal={tribunal} /> : null}
+        </p>
+      )}
+      {dados || (resumida && conferencia) ? (
+        <p className="decisao-dados">
+          {resumida && conferencia ? <Selo conferencia={conferencia} tribunal={tribunal} /> : null}
+          {dados}
+        </p>
+      ) : null}
+      <Trecho text={semCampos(texto)} termos={termos} />
+      <AcoesDaDecisao decisao={decisao} tribunal={tribunal} />
     </section>
   );
 }
 
 function AcoesDaDecisao({ decisao, tribunal }: { decisao: Decisao; tribunal: string }) {
   const [copia, setCopia] = useState<"" | "ok" | "erro">("");
-  const conferencia = conferir(decisao, tribunal);
 
   useEffect(() => {
     if (!copia) {
@@ -35,14 +68,13 @@ function AcoesDaDecisao({ decisao, tribunal }: { decisao: Decisao; tribunal: str
     );
   }
 
+  const rotulo = copia === "ok" ? "Citação copiada" : copia === "erro" ? "Não foi possível copiar" : "Copiar citação";
   return (
     <div className="decisao-acoes">
-      {conferencia ? <Selo conferencia={conferencia} tribunal={tribunal} /> : null}
-      <button type="button" className="decisao-copiar" onClick={copiar}>
+      {decisao.link ? <DecisionLink href={decisao.link} /> : null}
+      <button type="button" className="decisao-copiar" data-estado={copia || undefined} onClick={copiar} aria-label={rotulo} title={rotulo}>
         <Icon nome={copia === "ok" ? "check" : "copiar"} />
-        <span aria-live="polite">
-          {copia === "ok" ? "Citação copiada" : copia === "erro" ? "Não foi possível copiar" : "Copiar citação"}
-        </span>
+        {copia ? <span aria-live="polite">{copia === "ok" ? "Copiada" : "Não copiou"}</span> : null}
       </button>
     </div>
   );

@@ -71,6 +71,21 @@ export function lerDecisao(bloco: string): Decisao {
   return decisao;
 }
 
+/** O bloco sem as linhas de processo, classe, relator, órgão, data e link; a ementa e o resto ficam. */
+export function semCampos(bloco: string): string {
+  return bloco
+    .split("\n")
+    .filter((bruta) => {
+      const linha = semMarcacao(bruta).trim();
+      const campo = linha.match(CAMPO);
+      if (campo) {
+        return campo[1].toLocaleLowerCase("pt-BR") === "ementa";
+      }
+      return !/^(?:link:\s*)?https:\/\/\S+$/i.test(linha);
+    })
+    .join("\n");
+}
+
 export function tribunalDaResposta(texto: string): string {
   return texto.match(/Consulta n[oa] (T[JR][A-Z]{0,3}\d{0,2})\b/)?.[1] ?? "TJSP";
 }

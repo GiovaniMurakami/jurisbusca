@@ -5,7 +5,11 @@
 
   .andamento-cancelar:hover { background: rgba(255, 255, 255, 0.08); }
 
-  .resposta .decisao-copiar { border-color: rgba(255, 255, 255, 0.16); color: #409cff; }
+  .resposta .decisao-dados { color: #98989d; }
+
+  .resposta .decisao-copiar:hover { background: rgba(255, 255, 255, 0.08); color: #409cff; }
+
+  .resposta .decisao-copiar[data-estado="ok"] { color: #30d158; }
 
   .conferencia-ok { color: #30d158; background: rgba(48, 209, 88, 0.16); }
 
@@ -13,29 +17,16 @@
 
   .amostra-bloco { border-top-color: rgba(255, 255, 255, 0.1); }
 
-  .resposta details.fechadas > summary { color: #409cff; }
+  .resposta .amostra-lista > li + li { border-top-color: rgba(255, 255, 255, 0.08); }
 
-  .resposta .previas li + li { border-top-color: rgba(255, 255, 255, 0.08); }
+  .amostra-item > summary:hover { background: rgba(255, 255, 255, 0.06); }
 
-  .resposta details.fechadas > summary:hover,
-  .previa-linha:hover,
-  .previa-linha:focus-visible,
-  .previas-todas:hover { background: rgba(10, 132, 255, 0.18); }
+  .resposta .amostra-titulo,
+  .amostra-ementa { color: #98989d; }
 
-  .previa-resumo { color: #98989d; }
+  .amostra-alerta { color: #ff9f0a; }
 
-  .previa-alerta { color: #ff9f0a; }
-
-  .previas-todas { color: #409cff; }
-
-  .previa {
-    background: #2c2c2e;
-    color: #f5f5f7;
-    border-color: rgba(255, 255, 255, 0.1);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-  }
-
-  .previa-meta { color: #98989d; }
+  .resposta .amostra-mais { color: #409cff; }
 
   .dica {
     background: #2c2c2e;

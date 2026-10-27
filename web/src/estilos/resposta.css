@@ -150,16 +150,6 @@
   border-radius: 2px;
 }
 
-.resposta details.fechadas {
-  margin: 12px 0 16px;
-}
-
-.resposta details.fechadas > summary {
-  cursor: pointer;
-  color: #007aff;
-  font-weight: 590;
-}
-
 .resposta li + li { margin-top: 10px; }
 
 .resposta blockquote,
