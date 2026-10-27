@@ -4,6 +4,42 @@
   background-position: center;
 }
 
+/* Bico das bolhas: aponta para quem fala. O do JurisBusca fica do lado do retrato. */
+.eu { border-radius: 18px 18px 4px 18px; }
+
+.fala .resposta,
+.fala .espera,
+.fala .ficha {
+  position: relative;
+  border-radius: 4px 18px 18px 18px;
+}
+
+.eu::after,
+.fala .resposta::before,
+.fala .espera::before,
+.fala .ficha::before {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 16px;
+  background: inherit;
+  pointer-events: none;
+}
+
+.eu::after {
+  right: -7px;
+  bottom: 0;
+  clip-path: path("M0 0 C1 8 6 14 14 16 L0 16 Z");
+}
+
+.fala .resposta::before,
+.fala .espera::before,
+.fala .ficha::before {
+  left: -7px;
+  top: 0;
+  clip-path: path("M14 0 L0 0 C8 2 13 8 14 16 Z");
+}
+
 /* Dicas de atalho. Só aparecem com teclado e ponteiro fino. */
 .atalho-dica {
   display: none;
