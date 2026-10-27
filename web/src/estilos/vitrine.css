@@ -29,21 +29,9 @@
 .chamadas { flex-wrap: wrap; gap: 12px; }
 
 .garantias {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 20px 0 0;
-  padding: 0;
-  list-style: none;
+  margin: 16px 0 0;
   color: #6e6e73;
   font-size: 14px;
-}
-
-.garantias li::before {
-  content: "✓";
-  margin-right: 6px;
-  color: #248a3d;
-  font-weight: 700;
 }
 
 .faixa > .olho { margin-bottom: 8px; }
@@ -150,28 +138,16 @@
 
 /* As cortes, numa faixa logo abaixo do topo da página. */
 .cobertura {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
   width: min(1080px, calc(100% - 40px));
   margin: 40px auto 0;
   padding: 20px 0;
   border-block: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-.cobertura p {
-  margin: 0;
-  color: #6e6e73;
-  font-size: 13px;
-  font-weight: 590;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .cobertura ul {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -188,60 +164,43 @@
   font-variant-numeric: tabular-nums;
 }
 
-.passos-numerados,
 .recursos {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.passos-numerados li,
 .recursos li {
-  display: grid;
-  gap: 8px;
-  align-content: start;
-  padding: 24px;
-  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 0 20px;
+  border-radius: 16px;
   background: #fff;
 }
 
-.passos-numerados span {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: rgba(0, 122, 255, 0.1);
-  color: #007aff;
-  font-weight: 700;
-}
+.recursos strong { font-size: 16px; font-weight: 590; }
 
-.passos-numerados strong,
-.recursos strong { font-size: 19px; }
-
-.passos-numerados p,
-.recursos p { margin: 0; color: #6e6e73; }
-
-.recursos .icone-svg { width: 26px; height: 26px; color: #007aff; }
+.recursos .icone-svg { flex: none; width: 22px; height: 22px; color: #007aff; }
 
 .recursos small {
-  justify-self: start;
-  margin-top: 4px;
+  margin-left: auto;
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(0, 122, 255, 0.08);
   color: #0058b9;
   font-size: 12px;
   font-weight: 590;
+  white-space: nowrap;
 }
 
 .faixa > h2 + .planos-lista { margin-top: 0; }
 
-.inicio .plano,
-.inicio .plano-gratis { background: #fff; }
+.inicio .plano { background: #fff; }
 
 .perguntas {
   display: grid;
@@ -311,7 +270,6 @@
 @media (max-width: 800px) {
   .topo-links { display: none; }
 
-  .passos-numerados,
   .recursos { grid-template-columns: 1fr; }
 
   .cobertura { margin-top: 24px; }
@@ -352,20 +310,14 @@
 
   .cobertura li { background: rgba(255, 255, 255, 0.08); color: #d1d1d6; }
 
-  .passos-numerados li,
   .recursos li,
   .inicio .plano { background: #2c2c2e; }
-
-  .inicio .plano-gratis { background: transparent; }
 
   .recursos small { background: rgba(10, 132, 255, 0.16); color: #64b5ff; }
 
   .demo-barra small,
   .demo-consulta,
   .garantias,
-  .cobertura p,
-  .passos-numerados p,
-  .recursos p,
   .perguntas p,
   .fechamento p { color: #98989d; }
 

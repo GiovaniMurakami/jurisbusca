@@ -4,11 +4,17 @@ import { abrirCheckout, MAXIMO_USUARIOS, PLANOS_PADRAO, type Plano } from "./bil
 import { Icon } from "./icons";
 import { Esqueleto, EsqueletoPlano } from "./Skeleton";
 
-const RECURSOS: Record<string, string[]> = {
-  entrada: ["TJSP, os outros tribunais de justiça e os TRTs", "Citação conferida, cópia e exportação"],
-  profissional: ["Tudo do Entrada", "Conexão com Claude, ChatGPT, Cursor e VS Code", "Anexar petição"],
-  escritorio: ["Tudo do Profissional", "Franquia somada da equipe", "Convites por e-mail e painel do titular"],
-};
+const DESTAQUE = "profissional";
+
+/** As mesmas linhas, na mesma ordem, em todos os cartões; o que o plano não inclui aparece apagado. */
+const LINHAS: { rotulo: (plano: Plano) => string; inclui: (plano: Plano) => boolean }[] = [
+  { rotulo: mensagensDoPlano, inclui: () => true },
+  { rotulo: () => "Todos os tribunais", inclui: () => true },
+  { rotulo: () => "Citação e exportação", inclui: () => true },
+  { rotulo: () => "IA conectada", inclui: (plano) => plano.mcp !== false },
+  { rotulo: () => "Petição anexada", inclui: (plano) => plano.peticao !== false },
+  { rotulo: () => "Equipe e convites", inclui: (plano) => Boolean(plano.por_usuario) },
+];
 
 export type AvisoDePlano = { plano: string; texto: string };
 
@@ -56,122 +62,145 @@ export function ListaDePlanos({
   onAssinar: (plano: string, usuarios: number) => void;
   onGratis?: () => void;
 }) {
-  const gratis = compacta ? undefined : planos.find((plano) => plano.gratuito);
+  const visiveis = planos.filter((plano) => !plano.gratuito || (!compacta && onGratis));
   return (
     <div className={compacta ? "planos-lista compacta" : "planos-lista"}>
       {prontos ? null : <EsqueletoPlano />}
-      {gratis && onGratis ? <FaixaGratis plano={gratis} onGratis={onGratis} /> : null}
-      {planos.filter((plano) => !plano.gratuito).map((plano) => (
+      {visiveis.map((plano) => (
         <CartaoDePlano
           key={plano.id}
           plano={plano}
+          destaque={!compacta && plano.id === DESTAQUE}
           assinando={assinando === plano.id}
           aviso={aviso.plano === plano.id ? aviso.texto : ""}
           onAssinar={onAssinar}
+          onGratis={onGratis}
         />
       ))}
     </div>
   );
 }
 
-/** O grátis não tem cartão nem checkout: uma faixa leva ao cadastro. */
-function FaixaGratis({ plano, onGratis }: { plano: Plano; onGratis: () => void }) {
-  return (
-    <article className="plano-gratis">
-      <div>
-        <p className="olho">{plano.nome}</p>
-        <p>
-          <strong>{plano.mensagens} mensagens por mês</strong>, sem cartão. {RECURSOS.entrada[0]}, com a citação conferida.
-        </p>
-      </div>
-      <button type="button" className="acao" onClick={onGratis}>
-        Começar grátis
-        <Icon nome="seta" />
-      </button>
-    </article>
-  );
+function mensagensDoPlano(plano: Plano) {
+  if (plano.ilimitado) {
+    return "Mensagens ilimitadas";
+  }
+  return plano.por_usuario ? `${plano.mensagens} mensagens por usuário` : `${plano.mensagens} mensagens por mês`;
 }
 
+function reais(centavos: number) {
+  return (centavos / 100).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: centavos % 100 ? 2 : 0,
+  });
+}
+
+function notaDoPreco(plano: Plano, minimo: number) {
+  if (plano.gratuito) {
+    return "sem cartão";
+  }
+  return plano.por_usuario ? `por usuário/mês · mín. ${minimo}` : "por mês";
+}
+
+/** Quatro faixas em todo cartão: o nome, o preço, os recursos e a ação. Na página, elas se alinham entre os cartões. */
 function CartaoDePlano({
   plano,
+  destaque,
   assinando,
   aviso,
   onAssinar,
+  onGratis,
 }: {
   plano: Plano;
+  destaque: boolean;
   assinando: boolean;
   aviso: string;
   onAssinar: (plano: string, usuarios: number) => void;
+  onGratis?: () => void;
 }) {
   const minimo = plano.minimo_usuarios ?? 1;
   const [usuarios, setUsuarios] = useState(minimo);
-  const total = (plano.centavos * usuarios) / 100;
-  const mensagens = plano.ilimitado
-    ? "Mensagens ilimitadas"
-    : plano.por_usuario
-      ? `${plano.mensagens} mensagens por usuário, por mês`
-      : `${plano.mensagens} mensagens por mês`;
+  const classe = destaque ? "acao" : "acao suave";
 
   function mudar(valor: number) {
     setUsuarios(Math.min(MAXIMO_USUARIOS, Math.max(minimo, Number.isFinite(valor) ? Math.round(valor) : minimo)));
   }
 
   return (
-    <article className="plano">
-      <p className="olho">{plano.nome}</p>
-      <p className="preco">
-        {plano.preco}
-        <span>{plano.por_usuario ? "/usuário" : `/${plano.intervalo}`}</span>
-      </p>
-      {plano.por_usuario ? <p className="plano-nota">por mês, a partir de {minimo} usuários</p> : null}
+    <article className="plano" data-destaque={destaque || undefined} aria-label={`Plano ${plano.nome}`}>
+      <div className="plano-topo">
+        <p className="olho">
+          {plano.nome}
+          {destaque ? <span className="plano-selo">Recomendado</span> : null}
+        </p>
+      </div>
+      <div className="plano-preco">
+        <p className="preco">{reais(plano.centavos)}</p>
+        <p className="plano-nota">{notaDoPreco(plano, minimo)}</p>
+      </div>
       <ul className="plano-recursos">
-        <li>{mensagens}</li>
-        {(RECURSOS[plano.id] ?? []).map((item) => (
-          <li key={item}>{item}</li>
-        ))}
+        {LINHAS.map((linha, indice) => {
+          const inclui = linha.inclui(plano);
+          return (
+            <li key={indice} data-inclui={inclui ? undefined : "nao"}>
+              {inclui ? null : <span className="sr">Não inclui: </span>}
+              {linha.rotulo(plano)}
+            </li>
+          );
+        })}
       </ul>
-      {plano.por_usuario ? (
-        <div className="plano-usuarios">
-          <label htmlFor={`usuarios-${plano.id}`}>Usuários</label>
-          <div className="contador">
-            <button type="button" aria-label="Menos um usuário" disabled={usuarios <= minimo} onClick={() => mudar(usuarios - 1)}>
-              −
-            </button>
-            <input
-              id={`usuarios-${plano.id}`}
-              type="number"
-              inputMode="numeric"
-              min={minimo}
-              max={MAXIMO_USUARIOS}
-              value={usuarios}
-              onChange={(event) => mudar(Number(event.target.value))}
-            />
-            <button type="button" aria-label="Mais um usuário" disabled={usuarios >= MAXIMO_USUARIOS} onClick={() => mudar(usuarios + 1)}>
-              +
-            </button>
+      <div className="plano-rodape">
+        {plano.por_usuario ? (
+          <div className="plano-usuarios">
+            <label htmlFor={`usuarios-${plano.id}`}>Usuários</label>
+            <div className="contador">
+              <button type="button" aria-label="Menos um usuário" disabled={usuarios <= minimo} onClick={() => mudar(usuarios - 1)}>
+                −
+              </button>
+              <input
+                id={`usuarios-${plano.id}`}
+                type="number"
+                inputMode="numeric"
+                min={minimo}
+                max={MAXIMO_USUARIOS}
+                value={usuarios}
+                onChange={(event) => mudar(Number(event.target.value))}
+              />
+              <button type="button" aria-label="Mais um usuário" disabled={usuarios >= MAXIMO_USUARIOS} onClick={() => mudar(usuarios + 1)}>
+                +
+              </button>
+            </div>
+            <p className="plano-total">
+              {reais(plano.centavos * usuarios)}/mês · {((plano.mensagens ?? 0) * usuarios).toLocaleString("pt-BR")} mensagens
+            </p>
           </div>
-          <p className="plano-total">
-            {total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por mês · {(plano.mensagens ?? 0) * usuarios} mensagens
-          </p>
-        </div>
-      ) : null}
-      {aviso ? <p className="erro" role="alert">{aviso}</p> : null}
-      <button
-        type="button"
-        className="acao"
-        disabled={assinando}
-        aria-busy={assinando}
-        onClick={() => onAssinar(plano.id, plano.por_usuario ? usuarios : 1)}
-      >
-        {assinando ? (
-          <Esqueleto className="esqueleto-no-botao" />
-        ) : (
-          <>
-            Assinar
+        ) : null}
+        {aviso ? <p className="erro" role="alert">{aviso}</p> : null}
+        {plano.gratuito ? (
+          <button type="button" className={classe} onClick={onGratis}>
+            Começar grátis
             <Icon nome="seta" />
-          </>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={classe}
+            disabled={assinando}
+            aria-busy={assinando}
+            onClick={() => onAssinar(plano.id, plano.por_usuario ? usuarios : 1)}
+          >
+            {assinando ? (
+              <Esqueleto className="esqueleto-no-botao" />
+            ) : (
+              <>
+                Assinar
+                <Icon nome="seta" />
+              </>
+            )}
+          </button>
         )}
-      </button>
+      </div>
     </article>
   );
 }
