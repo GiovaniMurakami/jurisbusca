@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, type ConversaAberta } from "./api";
 import { emCampo, useAtalhos } from "./atalhos";
 import { PilhaDeAvisos, useAvisos } from "./Avisos";
@@ -8,6 +8,7 @@ import { MenuDeComandos } from "./Comandos";
 import { PainelApagar } from "./Documentos";
 import { useArrastar, useEstreito, useFechar } from "./gestos";
 import { useDitado } from "./speech";
+import { useEstavel } from "./estavel";
 import { comTransicao } from "./transicao";
 import {
   definirTribunal,
@@ -201,7 +202,13 @@ export function Workspace({
     !painel && !apagandoConta,
   );
 
-  const mensagens = envio.pendente ? [...(aberta?.mensagens ?? []), envio.pendente] : (aberta?.mensagens ?? []);
+  const mensagens = useMemo(
+    () => (envio.pendente ? [...(aberta?.mensagens ?? []), envio.pendente] : (aberta?.mensagens ?? [])),
+    [aberta, envio.pendente],
+  );
+  const pedirRecorte = useEstavel(envio.pedirRecorte);
+  const enviarExemplo = useEstavel((texto: string) => void envio.enviarTexto(texto, false));
+  const cancelarEnvio = useEstavel(envio.cancelarEnvio);
   const listaDeComandos = comandosDoWorkspace({
     aberta,
     conversas: lista.conversas,
@@ -288,12 +295,12 @@ export function Workspace({
           abrindo={abrindo}
           mensagens={mensagens}
           destaque={envio.destaque}
-          onRecorte={envio.pedirRecorte}
-          onExemplo={(texto) => void envio.enviarTexto(texto, false)}
+          onRecorte={pedirRecorte}
+          onExemplo={enviarExemplo}
           enviando={envio.enviando}
           emEnvio={envio.emEnvio}
           tribunal={tribunal}
-          onCancelar={envio.cancelarEnvio}
+          onCancelar={cancelarEnvio}
           fimRef={fimRef}
         />
         <Compositor

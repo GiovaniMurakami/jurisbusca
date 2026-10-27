@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { tribunalDaResposta } from "./citacao";
 import {
   acoesDaResposta,
@@ -13,16 +14,17 @@ import { BlocoDaDecisao } from "./resposta/Decisao";
 import { comQuebras, semEmentaRepetida } from "./resposta/limpeza";
 import { Trecho } from "./resposta/Trecho";
 
-export function Answer({
+/** Memorizada: a conversa não é redesenhada a cada tecla digitada na pergunta. */
+export const Answer = memo(function Answer({
   text,
   onRecorte,
 }: {
   text: string;
   onRecorte?: (texto: string, recorte?: RecortePedido) => void;
 }) {
-  const preparado = comQuebras(semEmentaRepetida(prepararResposta(text)));
-  const partes = partirResposta(preparado);
-  const termos = termosDaConsulta(preparado);
+  const preparado = useMemo(() => comQuebras(semEmentaRepetida(prepararResposta(text))), [text]);
+  const partes = useMemo(() => partirResposta(preparado), [preparado]);
+  const termos = useMemo(() => termosDaConsulta(preparado), [preparado]);
   const acoes = onRecorte ? acoesDaResposta(preparado) : [];
   const ampla = /a busca é ampla/i.test(preparado);
   const tribunal = tribunalDaResposta(preparado);
@@ -66,4 +68,4 @@ export function Answer({
       ) : null}
     </article>
   );
-}
+});

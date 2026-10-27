@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { memo, type RefObject } from "react";
 import { Andamento } from "../Andamento";
 import { Answer } from "../Answer";
 import type { Mensagem } from "../api";
@@ -15,8 +15,8 @@ const EXEMPLOS = [
   { rotulo: "Um número de processo", pergunta: "1015366-43.2020.8.26.0008" },
 ];
 
-/** As mensagens da conversa, a tela vazia com exemplos e a espera da resposta. */
-export function Fio({
+/** As mensagens da conversa, a tela vazia com exemplos e a espera da resposta. Memorizado: digitar não redesenha o fio. */
+export const Fio = memo(function Fio({
   avisoCopia,
   abrindo,
   mensagens,
@@ -111,4 +111,4 @@ export function Fio({
       <div ref={fimRef} />
     </div>
   );
-}
+});
