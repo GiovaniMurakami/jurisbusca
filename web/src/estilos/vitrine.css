@@ -240,8 +240,7 @@
 
 .faixa > h2 + .planos-lista { margin-top: 0; }
 
-.inicio .plano,
-.inicio .plano-gratis { background: #fff; }
+.inicio .plano { background: #fff; }
 
 .perguntas {
   display: grid;
@@ -355,8 +354,6 @@
   .passos-numerados li,
   .recursos li,
   .inicio .plano { background: #2c2c2e; }
-
-  .inicio .plano-gratis { background: transparent; }
 
   .recursos small { background: rgba(10, 132, 255, 0.16); color: #64b5ff; }
 
