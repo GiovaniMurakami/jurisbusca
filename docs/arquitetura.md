@@ -21,13 +21,15 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 
 | Item | pk | sk | Conteúdo |
 | --- | --- | --- | --- |
-| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao`, `termosAceitosEm` e `emailVerificado`. Conta nova fica com `emailVerificado` falso até o link. Conta antiga, sem o campo, continua entrando. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. O Pro publicado inclui 300 mensagens no período. O Premium não tem limite. O Teste não entra na página nem no checkout |
+| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao`, `termosAceitosEm` e `emailVerificado`. Conta nova fica com `emailVerificado` falso até o link. Conta antiga, sem o campo, continua entrando. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. No Escritório, `usuarios` e a franquia somada ficam no perfil do titular, e o membro guarda `escritorio` com o e-mail do titular |
 | Link de e-mail | `LINK#sha256` | `confirmacao` ou `senha` | e-mail e `ttl`. A confirmação vale 24 horas. A senha nova vale 1 hora. O uso apaga o item |
 | Evento Stripe | `STRIPE#id` | `EVENT` | marca do webhook já aplicado, com `ttl` |
 | Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |
 | Ponteiro da sessão | `USER#email` | `SESSION#sha256` | permite apagar as sessões junto com a conta |
 | Conversa | `USER#email` | `CONV#uuid` | título, prévia, `harnessSessionId`, `archivedAt` e `shareToken` |
 | Mensagem | `CONV#uuid` | `MSG#` + nanossegundos | papel, texto e a marca de anexo |
+| Membro do escritório | `USER#titular` | `MEMBRO#email` | e-mail e a data de entrada. A mensagem do membro conta na franquia do titular |
+| Convite do escritório | `CONVITE#sha256` e `USER#titular` | `CONVITE` e `CONVITE#email` | titular, e-mail convidado e `ttl` de 7 dias. O aceite apaga os dois |
 | Compartilhamento | `SHARE#token` | `SHARE` | e-mail e id da conversa. Some quando a conversa é apagada |
 | Andamento | `CONV#uuid` | `ANDAMENTO` | o id do envio, até doze etapas com texto e hora, e `ttl` de 10 minutos. A página lê enquanto espera a resposta |
 | Pausa do tribunal | `PAUSA#sigla`, ou `PAUSA#TRT` para todos os TRTs | `PAUSA` | a corte que falhou, o tipo de falha e `ttl` de 10 minutos. A função de busca só lê e grava este item |
