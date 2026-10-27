@@ -298,3 +298,49 @@ def test_a_class_outside_tjsp_keeps_the_theme_and_goes_as_a_term(monkeypatch):
     assert [item.ementa for item in buscas] == ["teste", "teste Apelação Cível", "teste Agravo de Petição"]
     assert all(item.classe == "" for item in buscas)
     assert "o modelo não deveria entrar" not in agravo
+
+
+def test_a_tjsp_class_with_the_word_classe_filters_and_keeps_the_theme(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    buscas = []
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {
+            "total": 30,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa, "classe_nome": params.classe, "tribunal": "TJSP"},
+            "decisoes": [
+                {
+                    "processo": "1005003-53.2023.8.26.0020",
+                    "classe": params.classe or "Apelação Cível",
+                    "relator": "Ana",
+                    "ementa": "BANIMENTO DE CONTA.",
+                    "data_julgamento": "26/01/2025",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0&casChecked=true",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda *_args, **_kwargs: "o modelo não deveria entrar")
+    token = criar_conta("classe.com.rotulo@example.com")
+    conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
+
+    def enviar(frase: str) -> str:
+        sent = pedir(
+            "POST",
+            f"/conversations/{conversation_id}/messages",
+            {"pergunta": frase, "tribunal": "TJSP"},
+            cookie=token,
+        )
+        assert sent["statusCode"] == 200, frase
+        return json.loads(sent["body"])["mensagens"][-1]["texto"]
+
+    enviar("banimento")
+    enviar("pesquisar")
+    filtrada = enviar("classe embargos de declaracao civel")
+
+    assert buscas[-1].ementa == "banimento"
+    assert buscas[-1].classe == "Embargos de Declaração Cível"
+    assert "o modelo não deveria entrar" not in filtrada

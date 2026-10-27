@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 # código, nome oficial, ramo em que o nome aparece
@@ -339,6 +340,9 @@ def classe_da_corte(texto: str, tribunal: str = "TJSP") -> str:
         trabalhista = _classe_do_trabalho(texto)
         if trabalhista:
             return trabalhista
+    do_catalogo = _classe_do_catalogo(texto)
+    if do_catalogo:
+        return do_catalogo
     try:
         _codigo, nome = resolve_classe(texto)
     except SearchError:
@@ -359,8 +363,31 @@ def _sem_ligacao(texto: str) -> str:
     return " ".join(palavra for palavra in _fold(texto).split() if palavra not in _LIGACAO)
 
 
+_ROTULO = re.compile(r"^(?:(?:so|apenas|somente|na|a|da)\s+)*classes?\s+")
+
+
+def _dito(texto: str) -> str:
+    """A frase sem palavras de ligação e sem o rótulo: classe embargos de declaração chega como embargos declaracao."""
+    return _ROTULO.sub("", _sem_ligacao(texto.strip().strip(".,;:")))
+
+
+def _classe_do_catalogo(texto: str) -> str:
+    """O nome no catálogo do e-SAJ, quando um único código corresponde à frase."""
+    dito = _dito(texto)
+    if not dito:
+        return ""
+    iguais = [item for item in CLASSES if _sem_ligacao(item[1]) == dito]
+    if len(iguais) == 1:
+        return iguais[0][1]
+    if iguais:
+        return ""
+    contidas = [item for item in CLASSES if len(item[1]) >= 8 and _has_phrase(dito, _sem_ligacao(item[1]))]
+    contidas = _longest(contidas)
+    return contidas[0][1] if len(contidas) == 1 else ""
+
+
 def _classe_do_trabalho(texto: str) -> str:
-    dito = _sem_ligacao(texto.strip().strip(".,;:"))
+    dito = _dito(texto)
     if not dito:
         return ""
     for nome in CLASSES_DO_TRABALHO:
