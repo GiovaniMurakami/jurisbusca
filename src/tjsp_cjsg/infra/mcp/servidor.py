@@ -9,6 +9,8 @@ import urllib.error
 import urllib.request
 import uuid
 
+from tjsp_cjsg.infra.mcp import visao
+
 DEFAULT_API_URL = "https://djnwfm337syssjcqdmbmylwani0dkrte.lambda-url.us-east-1.on.aws/"
 _TIMEOUT_SECONDS = 150
 
@@ -56,6 +58,11 @@ TOOL = {
         },
         "required": ["pergunta"],
     },
+    "_meta": {
+        "ui": {"resourceUri": visao.URI},
+        "ui/resourceUri": visao.URI,
+        "openai/outputTemplate": visao.URI,
+    },
 }
 
 
@@ -63,6 +70,7 @@ class Session:
     def __init__(self) -> None:
         self.identifier = str(uuid.uuid4())
         self.token = ""
+        self.estruturado: dict | None = None
 
     def reset_if_stuck(self, message: str) -> None:
         if "longa demais" in message.lower():
@@ -107,6 +115,8 @@ def consult(
         status = exc.code
         payload = json.loads(exc.read().decode() or "{}")
     text, failed = _outcome(status, payload)
+    estruturado = payload.get("estruturado")
+    session.estruturado = estruturado if isinstance(estruturado, dict) and not failed else None
     if failed:
         session.reset_if_stuck(text)
     return text, failed
@@ -183,7 +193,7 @@ def handle(message: dict, session: Session, opener=None, executor=None) -> dict 
             request_id,
             {
                 "protocolVersion": version,
-                "capabilities": {"tools": {}},
+                "capabilities": {"tools": {}, "resources": {}},
                 "serverInfo": {"name": "tjsp-jurisprudencia", "version": "0.1.0"},
                 "instructions": _INSTRUCAO,
             },
@@ -192,6 +202,21 @@ def handle(message: dict, session: Session, opener=None, executor=None) -> dict 
         return _result(request_id, {})
     if method == "tools/list":
         return _result(request_id, {"tools": [TOOL]})
+    if method == "resources/list":
+        return _result(request_id, {"resources": [visao.RECURSO]})
+    if method == "resources/templates/list":
+        return _result(request_id, {"resourceTemplates": []})
+    if method == "resources/read":
+        uri = str((message.get("params") or {}).get("uri") or "")
+        if uri != visao.URI:
+            return _error(request_id, f"Recurso desconhecido: {uri}", code=-32002)
+        conteudo = {
+            "uri": visao.URI,
+            "mimeType": visao.MIME,
+            "text": visao.HTML,
+            "_meta": {"ui": {"prefersBorder": False}},
+        }
+        return _result(request_id, {"contents": [conteudo]})
     if method == "tools/call":
         params = message.get("params") or {}
         if params.get("name") != TOOL["name"]:
@@ -202,14 +227,17 @@ def handle(message: dict, session: Session, opener=None, executor=None) -> dict 
         tribunal = str(arguments.get("tribunal") or "")
         if not pergunta.strip() and not documento.strip():
             return _tool_result(request_id, "Escreva a pergunta ou envie o texto do arquivo.", failed=True)
+        session.estruturado = None
         try:
             if executor is not None:
-                text, failed = executor(pergunta, documento, tribunal, session)
+                saida = executor(pergunta, documento, tribunal, session)
             else:
-                text, failed = consult(pergunta, documento, session, opener=opener, tribunal=tribunal)
+                saida = consult(pergunta, documento, session, opener=opener, tribunal=tribunal)
         except Exception as exc:
             return _tool_result(request_id, f"A consulta não foi concluída. {exc}", failed=True)
-        return _tool_result(request_id, text, failed=failed)
+        text, failed = saida[0], saida[1]
+        estruturado = saida[2] if len(saida) > 2 else session.estruturado
+        return _tool_result(request_id, text, failed=failed, estruturado=estruturado)
     if request_id is None:
         return None
     return _error(request_id, f"Método não suportado: {method}")
@@ -261,15 +289,15 @@ def _result(request_id, result: dict) -> dict:
     return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
 
-def _error(request_id, message: str) -> dict:
-    return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": message}}
+def _error(request_id, message: str, *, code: int = -32601) -> dict:
+    return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
 
 
-def _tool_result(request_id, text: str, *, failed: bool) -> dict:
-    return _result(
-        request_id,
-        {"content": [{"type": "text", "text": text}], "isError": failed},
-    )
+def _tool_result(request_id, text: str, *, failed: bool, estruturado: dict | None = None) -> dict:
+    resultado: dict = {"content": [{"type": "text", "text": text}], "isError": failed}
+    if estruturado and not failed:
+        resultado["structuredContent"] = estruturado
+    return _result(request_id, resultado)
 
 
 def main() -> None:

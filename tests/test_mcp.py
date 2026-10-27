@@ -161,6 +161,68 @@ def test_tool_call_logs_in_once(monkeypatch):
     assert seen == ["https://api.example/login", "https://api.example/", "https://api.example/"]
 
 
+def test_the_tool_points_to_the_decision_cards():
+    ready = handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, Session())
+    listed = handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, Session())
+    recursos = handle({"jsonrpc": "2.0", "id": 3, "method": "resources/list"}, Session())
+
+    meta = listed["result"]["tools"][0]["_meta"]
+    assert "resources" in ready["result"]["capabilities"]
+    assert meta["ui"]["resourceUri"] == "ui://jurisbusca/decisoes.html"
+    assert meta["openai/outputTemplate"] == "ui://jurisbusca/decisoes.html"
+    assert recursos["result"]["resources"][0]["mimeType"] == "text/html;profile=mcp-app"
+
+
+def test_the_cards_resource_is_self_contained_html():
+    lido = handle(
+        {"jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": {"uri": "ui://jurisbusca/decisoes.html"}},
+        Session(),
+    )
+    desconhecido = handle(
+        {"jsonrpc": "2.0", "id": 5, "method": "resources/read", "params": {"uri": "ui://outro"}},
+        Session(),
+    )
+
+    conteudo = lido["result"]["contents"][0]
+    assert conteudo["mimeType"] == "text/html;profile=mcp-app"
+    assert '"ui/initialize"' in conteudo["text"]
+    assert "2026-01-26" in conteudo["text"]
+    assert "ui/notifications/tool-result" in conteudo["text"]
+    assert "innerHTML" not in conteudo["text"]
+    assert "<script src" not in conteudo["text"]
+    assert desconhecido["error"]["code"] == -32002
+
+
+def test_the_decisions_go_as_structured_content(monkeypatch):
+    monkeypatch.setenv("TJSP_SESSAO", "token-da-conta")
+    dados = {"tribunal": "TJSP", "total": 1, "decisoes": [{"processo": "1015366-43.2020.8.26.0008"}]}
+
+    def opener(_request, timeout):
+        del timeout
+        return _Response(200, {"resposta": "Processo: 1015366-43.2020.8.26.0008", "estruturado": dados})
+
+    reply = _call(Session(), opener)
+
+    assert reply["result"]["structuredContent"] == dados
+    assert "1015366-43.2020.8.26.0008" in reply["result"]["content"][0]["text"]
+
+
+def test_a_failed_call_has_no_structured_content():
+    reply = handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 12,
+            "method": "tools/call",
+            "params": {"name": "consultar_jurisprudencia", "arguments": {"pergunta": "erro médico"}},
+        },
+        Session(),
+        executor=lambda *_args: ("A consulta não foi concluída.", True, {"decisoes": []}),
+    )
+
+    assert reply["result"]["isError"] is True
+    assert "structuredContent" not in reply["result"]
+
+
 def _call(session, opener):
     return handle(
         {

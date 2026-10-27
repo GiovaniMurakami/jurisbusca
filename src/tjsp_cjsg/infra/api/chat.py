@@ -30,11 +30,13 @@ from tjsp_cjsg.casos_de_uso.conta.cookie import clear_cookie, cookie_header, rea
 from tjsp_cjsg.casos_de_uso.consulta.contexto import (
     _JUNTADA,
     _SO_DIA,
+    _andamento,
     _anterior_ementa,
     _avisos,
     _consulta,
     _continuidade,
     _corte,
+    _estruturado,
 )
 from tjsp_cjsg.casos_de_uso.consulta.recorte import aplicar_recorte, recorte_informado
 from tjsp_cjsg.casos_de_uso.consulta.resposta import (
@@ -43,6 +45,7 @@ from tjsp_cjsg.casos_de_uso.consulta.resposta import (
     _limite_de_geracao,
     _milhar,
     _texto_da_consulta,
+    estrutura_da_consulta,
     incluir_ementas,
 )
 from tjsp_cjsg.dominio.erros import AuthError, SearchError
@@ -142,6 +145,7 @@ def _legacy(event) -> dict:
         casos.exigir_termos().executar(email)
         casos.exigir_mensagem().executar(email)
         pergunta, documento, sessao, tribunal = parse_body(event)
+        _estruturado.set(None)
         resposta = _perguntar(com_tribunal(pergunta, tribunal), sessao, documento)
         casos.registrar_mensagem().executar(email)
     except AuthError as exc:
@@ -150,7 +154,10 @@ def _legacy(event) -> dict:
         return _http(400, {"erro": str(exc)})
     except Exception as exc:
         return _http(502, {"erro": erro_publico(exc)})
-    return _http(200, {"resposta": resposta, "sessao": sessao})
+    corpo = {"resposta": resposta, "sessao": sessao}
+    if _estruturado.get():
+        corpo["estruturado"] = _estruturado.get()
+    return _http(200, corpo)
 
 
 def _mcp(event: dict, method: str) -> dict:
@@ -178,20 +185,21 @@ def _email_do_acesso(token: str) -> str | None:
     return casos.identificar_sessao().executar(token) or casos.identificar_conexao().executar(token)
 
 
-def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao: str) -> tuple[str, bool]:
+def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao: str) -> tuple[str, bool, dict | None]:
     try:
         corte = tribunal_informado(tribunal) if str(tribunal).strip() else ""
         casos.exigir_termos().executar(email)
         casos.exigir_mensagem().executar(email)
+        _estruturado.set(None)
         resposta = _perguntar(com_tribunal(pergunta, corte), sessao, documento)
         casos.registrar_mensagem().executar(email)
     except AuthError as exc:
-        return str(exc), True
+        return str(exc), True, None
     except ValueError as exc:
-        return str(exc), True
+        return str(exc), True, None
     except Exception as exc:
-        return erro_publico(exc), True
-    return resposta, False
+        return erro_publico(exc), True, None
+    return resposta, False, _estruturado.get()
 
 
 def _route(event: dict, method: str, path: str, body: dict) -> dict:
@@ -273,6 +281,9 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         return _http(200, {"token": casos.compartilhar_conversa().executar(email, conversation_id)})
     if conversation_id and action == "" and method == "GET":
         return _http(200, casos.buscar_conversa().executar(email, conversation_id))
+    if conversation_id and action == "andamento" and method == "GET":
+        envio = str((event.get("queryStringParameters") or {}).get("envio") or "")
+        return _http(200, casos.ler_andamento().executar(email, conversation_id, envio))
     if conversation_id and action == "" and method == "DELETE":
         casos.apagar_conversa().executar(email, conversation_id)
         return _http(204, "")
@@ -327,6 +338,8 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
     ):
         modo = "filtro"
     _consulta.set({})
+    token_andamento = _andamento.set(conversation_id)
+    _etapa("Pedido recebido", reiniciar=True, envio=str(body.get("andamento") or "")[:40])
     try:
         return _enviar_mensagem(
             email,
@@ -347,6 +360,18 @@ def _send(email: str, conversation_id: str, body: dict) -> dict:
         _anterior_ementa.reset(token_anterior)
         _avisos.reset(token_avisos)
         _corte.reset(token_corte)
+        _andamento.reset(token_andamento)
+
+
+def _etapa(texto: str, *, reiniciar: bool = False, envio: str = "") -> None:
+    """Grava uma etapa para a página. Uma falha aqui não interrompe a consulta."""
+    conversa = _andamento.get()
+    if not conversa:
+        return
+    try:
+        casos.registrar_andamento().executar(conversa, texto, reiniciar=reiniciar, envio=envio)
+    except Exception:
+        return
 
 
 def _enviar_mensagem(
@@ -720,12 +745,28 @@ def _buscar_leitura(leitura: dict[str, str], tribunal: str) -> str:
         pagina=int(pagina) if str(pagina).isdigit() else 1,
         tribunal=tribunal,
     )
+    _etapa(_consultando(tribunal, pedido.pagina))
     try:
         consulta = _buscar_sem_classe(pedido, excluir) if excluir else search(pedido)
     except SearchError as exc:
+        _etapa("O tribunal não respondeu à consulta")
         return str(exc)
+    _etapa(_respondeu(consulta))
     anotar_filtros(consulta.get("filtros") or {})
     return _resposta_lida(consulta, leitura)
+
+
+def _consultando(tribunal: str, pagina: int) -> str:
+    texto = f"Consultando o {tribunal or 'TJSP'}"
+    return f"{texto}, página {pagina}" if pagina > 1 else texto
+
+
+def _respondeu(consulta: dict) -> str:
+    total = consulta.get("total")
+    decisoes = len(consulta.get("decisoes") or [])
+    if not isinstance(total, int) or total <= 0:
+        return "O tribunal respondeu sem julgados"
+    return f"O tribunal respondeu: {_milhar(total)} julgados, {decisoes} nesta página"
 
 
 def _buscar_sem_classe(pedido: SearchParams, excluir: str) -> dict:
@@ -733,6 +774,8 @@ def _buscar_sem_classe(pedido: SearchParams, excluir: str) -> dict:
     consulta: dict = {}
     escolhidas: list[dict] = []
     for pagina in (1, 2, 3):
+        if pagina > 1:
+            _etapa(f"Lendo a página {pagina} para deixar de fora {excluir}")
         consulta = search(
             SearchParams(
                 ementa=pedido.ementa,
@@ -964,6 +1007,7 @@ def _primeira_pagina(pergunta: str, consulta: dict) -> dict:
         return consulta
     if not isinstance(total, int) or total <= 0:
         return consulta
+    _etapa("Voltando à primeira página com decisões")
     try:
         nova = search(_params_da_primeira(filtros))
     except SearchError:
@@ -1032,8 +1076,10 @@ def _perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> 
 
 def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> str:
     _consulta.set({})
+    _estruturado.set(None)
     harness_arn = os.environ["HARNESS_ARN"]
     agent = client or _client()
+    _etapa("O agente está montando a busca")
     response = agent.invoke_harness(
         harnessArn=harness_arn,
         runtimeSessionId=sessao,
@@ -1053,6 +1099,8 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
             for piece in delta.get("toolResult") or []:
                 if not isinstance(piece, dict):
                     continue
+                if not tool_blocks and not tool_json:
+                    _etapa("O tribunal respondeu; montando a resposta")
                 if piece.get("text"):
                     tool_blocks.setdefault(index, []).append(str(piece["text"]))
                 if piece.get("json") is not None:
@@ -1082,6 +1130,7 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
     # Com decisões, a resposta sai da ferramenta. O texto do modelo não entra.
     if consulta["decisoes"]:
         resposta = _texto_da_consulta(consulta)
+        _estruturado.set(estrutura_da_consulta(consulta))
     else:
         resposta = "".join(parts).strip()
     return incluir_ementas(
