@@ -46,6 +46,7 @@ export function ListaDePlanos({
   aviso,
   compacta = false,
   onAssinar,
+  onGratis,
 }: {
   planos: Plano[];
   prontos: boolean;
@@ -53,11 +54,14 @@ export function ListaDePlanos({
   aviso: AvisoDePlano;
   compacta?: boolean;
   onAssinar: (plano: string, usuarios: number) => void;
+  onGratis?: () => void;
 }) {
+  const gratis = compacta ? undefined : planos.find((plano) => plano.gratuito);
   return (
     <div className={compacta ? "planos-lista compacta" : "planos-lista"}>
       {prontos ? null : <EsqueletoPlano />}
-      {planos.map((plano) => (
+      {gratis && onGratis ? <FaixaGratis plano={gratis} onGratis={onGratis} /> : null}
+      {planos.filter((plano) => !plano.gratuito).map((plano) => (
         <CartaoDePlano
           key={plano.id}
           plano={plano}
@@ -67,6 +71,24 @@ export function ListaDePlanos({
         />
       ))}
     </div>
+  );
+}
+
+/** O grátis não tem cartão nem checkout: uma faixa leva ao cadastro. */
+function FaixaGratis({ plano, onGratis }: { plano: Plano; onGratis: () => void }) {
+  return (
+    <article className="plano-gratis">
+      <div>
+        <p className="olho">{plano.nome}</p>
+        <p>
+          <strong>{plano.mensagens} mensagens por mês</strong>, sem cartão. {RECURSOS.entrada[0]}, com a citação conferida.
+        </p>
+      </div>
+      <button type="button" className="acao" onClick={onGratis}>
+        Começar grátis
+        <Icon nome="seta" />
+      </button>
+    </article>
   );
 }
 

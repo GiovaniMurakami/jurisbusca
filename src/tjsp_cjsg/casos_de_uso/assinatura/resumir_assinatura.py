@@ -22,6 +22,7 @@ class ResumirAssinatura:
         limite = item.get("franquia")
         ilimitado = limite == "ilimitado"
         visivel = plano is not None and plano.publicado
+        gratuito = plano is not None and plano.gratuito
         membro = dono != email
         usuarios = int(item.get("usuarios") or 1)
         resumo_atual = {
@@ -32,10 +33,11 @@ class ResumirAssinatura:
             "mensagens": None if ilimitado else int(limite),
             "usadas": int(item.get("usadas") or 0),
             "ate": str(item.get("periodoFim") or ""),
-            "renova": item.get("renova", True) is not False if visivel else False,
+            "renova": gratuito or (item.get("renova", True) is not False if visivel else False),
             "gerenciavel": visivel and not membro,
             "mcp": plano.mcp if plano else True,
             "peticao": plano.peticao if plano else True,
+            "gratuito": gratuito,
         }
         if plano is not None and plano.por_usuario:
             resumo_atual["escritorio"] = {

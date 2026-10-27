@@ -196,7 +196,7 @@ def test_an_invite_only_opens_with_the_invited_email():
     assert invalido["statusCode"] == 400
 
 
-def test_a_removed_member_goes_back_to_needing_a_plan():
+def test_a_removed_member_goes_back_to_the_free_plan():
     titular = _escritorio()
     membro = _membro(titular, "membro@example.com")
 
@@ -205,7 +205,8 @@ def test_a_removed_member_goes_back_to_needing_a_plan():
 
     assert removido["statusCode"] == 200
     assert json.loads(removido["body"])["escritorio"]["membros"] == []
-    assert depois["statusCode"] == 402
+    assert depois["statusCode"] == 201
+    assert _assinatura(membro)["id"] == "gratis"
 
 
 def test_a_member_can_leave_the_office():
@@ -215,7 +216,7 @@ def test_a_member_can_leave_the_office():
     saiu = pedir("POST", "/escritorio/sair", cookie=membro)
 
     assert saiu["statusCode"] == 204
-    assert _assinatura(membro) is None
+    assert _assinatura(membro)["id"] == "gratis"
 
 
 def test_the_holder_changes_the_users_and_the_franchise_follows():
@@ -240,7 +241,7 @@ def test_deleting_the_holder_account_releases_the_members():
 
     assert apagada["statusCode"] == 204
     assert get_store().get("USER#membro@example.com", "PROFILE").get("escritorio") is None
-    assert pedir("POST", "/conversations", cookie=membro)["statusCode"] == 402
+    assert _assinatura(membro)["id"] == "gratis"
 
 
 def test_the_entry_plan_has_no_ai_connection_and_no_petition(monkeypatch):

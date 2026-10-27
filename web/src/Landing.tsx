@@ -1,6 +1,8 @@
-import { Retrato, Wordmark } from "./brand";
+import { Wordmark } from "./brand";
 import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
+import { Demonstracao } from "./landing/Demonstracao";
+import { Cobertura, Passos, Perguntas, Recursos } from "./landing/Secoes";
 import { ListaDePlanos, useAssinar, usePlanos } from "./Planos";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
@@ -9,37 +11,56 @@ export function Landing({
   dentro,
   carregandoConta,
   onEntrar,
+  onCriar,
   onAbrir,
 }: {
   dentro: boolean;
   carregandoConta: boolean;
   onEntrar: () => void;
+  onCriar: () => void;
   onAbrir: (path: string) => void;
 }) {
-  const entrar = dentro ? "Abrir conversas" : "Começar";
   const { planos, prontos } = usePlanos();
   const { assinando, aviso, assinar } = useAssinar();
 
   function escolher(plano: string, usuarios: number) {
     if (!dentro) {
-      onEntrar();
+      onCriar();
       return;
     }
     assinar(plano, usuarios);
   }
+
+  const principal = carregandoConta ? (
+    <Esqueleto className="esqueleto-botao" />
+  ) : (
+    <button type="button" className="acao" onClick={dentro ? onEntrar : onCriar}>
+      {dentro ? "Abrir conversas" : "Começar grátis"}
+      <Icon nome="seta" />
+    </button>
+  );
 
   return (
     <div className="inicio">
       <header className="topo">
         <div className="topo-miolo">
           <Wordmark />
-          <nav>
-            <a href="#planos">Planos</a>
+          <nav aria-label="Página inicial">
+            <div className="topo-links">
+              <a href="#como">Como funciona</a>
+              <a href="#recursos">Recursos</a>
+              <a href="#planos">Planos</a>
+            </div>
+            {!carregandoConta && !dentro ? (
+              <button type="button" className="texto topo-entrar" onClick={onEntrar}>
+                Entrar
+              </button>
+            ) : null}
             {carregandoConta ? (
               <Esqueleto className="esqueleto-botao" />
             ) : (
-              <button type="button" className="acao" onClick={onEntrar}>
-                {dentro ? "Abrir conversas" : "Entrar"}
+              <button type="button" className="acao topo-cta" onClick={dentro ? onEntrar : onCriar}>
+                {dentro ? "Abrir conversas" : <>Começar<span className="longo"> grátis</span></>}
                 <Icon nome="seta" />
               </button>
             )}
@@ -54,98 +75,60 @@ export function Landing({
             <p className="olho">Jurisprudência de segundo grau</p>
             <h1>Peça o tema. A resposta cita a decisão.</h1>
             <p className="lead">
-              Processo, data, ementa e o link do acórdão. A mensagem seguinte continua a busca.
+              O JurisBusca consulta o TJSP, outros tribunais de justiça e os 24 TRTs e devolve o processo, o relator, a ementa oficial
+              inteira e o link do acórdão. A conversa continua no recorte que você pedir.
             </p>
             <div className="chamadas">
-              {carregandoConta ? (
-                <Esqueleto className="esqueleto-botao" />
-              ) : (
-                <button type="button" className="acao" onClick={onEntrar}>
-                  {entrar}
-                  <Icon nome="seta" />
-                </button>
-              )}
-              <a href="#como">Como funciona</a>
+              {principal}
+              <a className="secundario" href="#planos">
+                Ver planos
+              </a>
             </div>
+            <ul className="garantias">
+              <li>10 mensagens por mês sem custo</li>
+              <li>Sem cartão para começar</li>
+              <li>Ementa oficial, sem resumo do modelo</li>
+            </ul>
           </div>
-          <Example />
+          <Demonstracao />
         </section>
 
-        <section id="como" className="faixa">
-          <h2>Como funciona</h2>
-          <ol className="passos">
-            <li>
-              <Icon nome="documento" />
-              <strong>O caso</strong>
-              <span>Escreva, dite ou anexe a petição.</span>
-            </li>
-            <li>
-              <Icon nome="busca" />
-              <strong>A busca</strong>
-              <span>A resposta traz o julgado e o link.</span>
-            </li>
-            <li>
-              <Icon nome="mensagem" />
-              <strong>O recorte</strong>
-              <span>Peça um período, uma classe ou outro processo.</span>
-            </li>
-          </ol>
-        </section>
+        <Cobertura />
+        <Passos />
+        <Recursos />
 
         <section id="planos" className="faixa">
-          <h2>Planos</h2>
-          <ListaDePlanos planos={planos} prontos={prontos} assinando={assinando} aviso={aviso} onAssinar={escolher} />
+          <p className="olho">Planos</p>
+          <h2>Comece grátis. Assine quando precisar de mais.</h2>
+          <ListaDePlanos
+            planos={planos}
+            prontos={prontos}
+            assinando={assinando}
+            aviso={aviso}
+            onAssinar={escolher}
+            onGratis={dentro ? onEntrar : onCriar}
+          />
         </section>
 
-        <section className="faixa limite">
-          <p>
-            A leitura é do que o tribunal publicou. Não é parecer. Sem tribunal na frase, a busca é o TJSP. Outras cortes de segundo grau e os TRTs também entram.
-          </p>
-          {carregandoConta ? (
-            <Esqueleto className="esqueleto-botao" />
-          ) : (
-            <button type="button" className="acao" onClick={onEntrar}>
-              {entrar}
-              <Icon nome="seta" />
-            </button>
-          )}
+        <Perguntas />
+
+        <section className="faixa">
+          <div className="fechamento">
+            <h2>Comece pela próxima pesquisa.</h2>
+            <p>10 mensagens por mês sem custo e sem cartão. A leitura é do que o tribunal publicou; não é parecer.</p>
+            <div className="chamadas">
+              {principal}
+              {!carregandoConta && !dentro ? (
+                <button type="button" className="secundario" onClick={onEntrar}>
+                  Já tenho conta
+                </button>
+              ) : null}
+            </div>
+          </div>
         </section>
       </main>
 
       <Rodape onAbrir={onAbrir} />
     </div>
-  );
-}
-
-function Example() {
-  return (
-    <article className="amostra" aria-label="Exemplo de conversa">
-      <p className="olho">Exemplo</p>
-      <p className="eu">Erro médico oftalmológico em apelação cível.</p>
-      <div className="fala">
-        <Retrato nome />
-        <div className="ficha">
-          <p><strong>1015366-43.2020.8.26.0008</strong></p>
-          <p>Apelação Cível · 2ª Câmara de Direito Privado · São Paulo</p>
-          <p>Julgamento 23/01/2024 · Hertha Helena de Oliveira</p>
-          <p>APELAÇÃO. ERRO MÉDICO.</p>
-          <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17751757&cdForo=0&casChecked=true">
-            Abrir no e-SAJ
-            <Icon nome="externo" />
-          </a>
-        </div>
-      </div>
-      <p className="eu">E os embargos desse processo?</p>
-      <div className="fala">
-        <Retrato nome />
-        <div className="ficha">
-          <p>Embargos de declaração no mesmo processo, julgamento 09/05/2024.</p>
-          <a href="https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=17878323&cdForo=0&casChecked=true">
-            Abrir no e-SAJ
-            <Icon nome="externo" />
-          </a>
-        </div>
-      </div>
-    </article>
   );
 }

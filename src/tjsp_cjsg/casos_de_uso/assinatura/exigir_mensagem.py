@@ -2,6 +2,7 @@
 
 from tjsp_cjsg.casos_de_uso.assinatura.apoio import repositorio, vigente
 from tjsp_cjsg.casos_de_uso.assinatura.titular import titular
+from tjsp_cjsg.dominio.entidade.plano import PLANOS
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.dominio.gateway.repositorio import Store
 
@@ -22,6 +23,9 @@ class ExigirMensagem:
         if limite == "ilimitado":
             return
         if int(item.get("usadas") or 0) >= int(limite):
+            plano = PLANOS.get(str(item.get("plano") or ""))
+            if plano is not None and plano.gratuito:
+                raise AuthError(f"As {limite} mensagens grátis deste mês acabaram. Assine um plano para continuar.", 402)
             raise AuthError("As mensagens deste período acabaram.", 402)
 
 

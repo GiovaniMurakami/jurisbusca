@@ -5,6 +5,7 @@ import { gravarCache } from "../cache";
 import { useArrastar, useEstreito, useFechar, usePresenca } from "../gestos";
 import { ListaDePlanos, useAssinar, usePlanos } from "../Planos";
 import { Esqueleto, EsqueletoPainel } from "../Skeleton";
+import { Consumo } from "./Consumo";
 import { PainelDoEscritorio } from "./Escritorio";
 
 type Renovando = "" | "manter" | "cancelar";
@@ -165,14 +166,17 @@ function CartaoDoPlano({
           <EsqueletoPainel />
         ) : assinatura ? (
           <>
-            {assinatura.gerenciavel === false ? (
-              <p>{assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`} O plano segue até {ate}.</p>
+            {assinatura.gratuito ? (
+              <p>Sem custo. A franquia volta em {ate}.</p>
+            ) : assinatura.gerenciavel === false ? (
+              <p>O plano segue até {ate}.</p>
             ) : (
               <>
-                <p>{assinatura.preco} por mês. {assinatura.ilimitado ? "Mensagens ilimitadas." : `${assinatura.usadas} de ${assinatura.mensagens} mensagens neste período.`}</p>
+                <p>{assinatura.preco} por mês.</p>
                 <p>{assinatura.renova ? `A renovação é em ${ate}.` : `A renovação está cancelada. O plano segue até ${ate}.`}</p>
               </>
             )}
+            <Consumo assinatura={assinatura} />
             {andamento ? (
               <p className="painel-status" role="status">
                 <span className="sr">{andamento}</span>
@@ -181,6 +185,12 @@ function CartaoDoPlano({
             ) : null}
             {falha ? <p className="erro" role="alert">{falha}</p> : null}
             {!andamento && !falha && aviso ? <p className="painel-status" role="status">{aviso}</p> : null}
+            {assinatura.gratuito ? (
+              <>
+                <p>Para mais mensagens, a conexão com uma IA ou a petição anexada, assine um plano.</p>
+                <PlanosParaAssinar />
+              </>
+            ) : null}
             <div className="painel-acoes">
               {assinatura.gerenciavel === false ? null : assinatura.renova ? (
                 <button type="button" className={confirmar ? "perigo confirma" : "perigo"} disabled={renovando !== ""} aria-busy={renovando === "cancelar"} onClick={() => onRenovar(false)}>

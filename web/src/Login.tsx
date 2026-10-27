@@ -7,14 +7,16 @@ import { BotaoTema } from "./modo";
 
 export function Login({
   onEnter,
+  criar: criarNoInicio = false,
   onHome,
   onAbrir,
 }: {
+  criar?: boolean;
   onEnter: (email: string, termosAceitos?: boolean) => void;
   onHome: () => void;
   onAbrir: (path: string) => void;
 }) {
-  const [criar, setCriar] = useState(false);
+  const [criar, setCriar] = useState(criarNoInicio);
   const [esqueci, setEsqueci] = useState(false);
   const [aviso, setAviso] = useState("");
   const [aceite, setAceite] = useState(false);

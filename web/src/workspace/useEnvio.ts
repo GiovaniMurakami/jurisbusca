@@ -16,7 +16,7 @@ type Opcoes = {
   anexo: Anexo;
   tribunal: string;
   assinatura: Assinatura | null | undefined;
-  setAssinatura: (assinatura: Assinatura | null) => void;
+  setAssinatura: Dispatch<SetStateAction<Assinatura | null | undefined>>;
   setPergunta: Dispatch<SetStateAction<string>>;
   setErro: (texto: string) => void;
   pararDitado: () => void;
@@ -111,6 +111,7 @@ export function useEnvio({
       });
       gravarCache(chaveConversa(saved.id), saved);
       mexerNaLista((current) => [resumoDe(saved), ...current.filter((item) => item.id !== saved.id)]);
+      setAssinatura((atual) => (atual ? { ...atual, usadas: atual.usadas + 1 } : atual));
       if (envioRef.current !== envio) {
         return;
       }
@@ -151,7 +152,9 @@ export function useEnvio({
       setDestaque("");
       setPergunta(texto);
       if (error instanceof ApiError && error.status === 402) {
-        setAssinatura(null);
+        api<{ assinatura: Assinatura | null }>("/me")
+          .then((me) => setAssinatura(me.assinatura))
+          .catch(() => setAssinatura(null));
       }
       falhar(error, onUnauthorized, setErro);
     } finally {

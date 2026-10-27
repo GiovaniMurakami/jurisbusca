@@ -5,10 +5,12 @@ from tjsp_cjsg.composicao.assinatura import (
     alterar_renovacao,
     exigir_mensagem,
     exigir_recurso,
+    ler_consumo,
     listar_planos,
     receber_evento_stripe,
     registrar_mensagem,
     resumir_assinatura,
+    sincronizar_assinatura,
 )
 from tjsp_cjsg.composicao.conta import (
     aceitar_termos,
@@ -74,6 +76,7 @@ __all__ = [
     "identificar_sessao",
     "ler_andamento",
     "ler_compartilhamento",
+    "ler_consumo",
     "ler_termos",
     "listar_conversas",
     "listar_planos",
@@ -87,5 +90,6 @@ __all__ = [
     "resumir_assinatura",
     "sair",
     "sessao_do_agente",
+    "sincronizar_assinatura",
     "trocar_sessao_do_agente",
 ]

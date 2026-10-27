@@ -110,7 +110,7 @@ def _legacy(event) -> dict:
         pergunta, documento, sessao, tribunal = parse_body(event)
         _estruturado.set(None)
         resposta = perguntar_ao_agente(com_tribunal(pergunta, tribunal), sessao, documento)
-        casos.registrar_mensagem().executar(email)
+        casos.registrar_mensagem().executar(email, "ia")
     except AuthError as exc:
         return responder(exc.status, {"erro": str(exc)})
     except ValueError as exc:
@@ -156,7 +156,7 @@ def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao
         casos.exigir_recurso().executar(email, "mcp")
         _estruturado.set(None)
         resposta = perguntar_ao_agente(com_tribunal(pergunta, corte), sessao, documento)
-        casos.registrar_mensagem().executar(email)
+        casos.registrar_mensagem().executar(email, "ia")
     except AuthError as exc:
         return str(exc), True, None
     except ValueError as exc:
@@ -212,6 +212,8 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
                 "termos": casos.ler_termos().executar(email),
             },
         )
+    if path == "/conta/consumo" and method == "GET":
+        return responder(200, {"consumo": casos.ler_consumo().executar(email)})
     if path == "/conta/termos" and method == "POST":
         if body.get("aceite") is not True:
             raise AuthError("Aceite os termos e a política de privacidade para continuar.")
@@ -227,6 +229,8 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         return responder(200, {"url": url})
     if path == "/escritorio" or path.startswith("/escritorio/"):
         return rotas_do_escritorio(email, method, path, body)
+    if path == "/assinatura/sincronizar" and method == "POST":
+        return responder(200, {"assinatura": casos.sincronizar_assinatura().executar(email)})
     if path == "/assinatura/renovacao" and method == "POST":
         if not isinstance(body.get("manter"), bool):
             raise ValueError("Diga se a renovação continua.")

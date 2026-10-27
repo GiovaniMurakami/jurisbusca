@@ -18,9 +18,23 @@ class Plano:
     # A conexão com uma IA (MCP) e o texto de petição anexado.
     mcp: bool = True
     peticao: bool = True
+    # O plano grátis não passa pelo Stripe: vale para a conta sem plano pago e renova todo mês.
+    gratuito: bool = False
 
 
 PLANOS = {
+    "gratis": Plano(
+        id="gratis",
+        nome="Grátis",
+        centavos=0,
+        mensagens=10,
+        lookup_key="",
+        publicado=False,
+        venda=False,
+        mcp=False,
+        peticao=False,
+        gratuito=True,
+    ),
     "entrada": Plano(
         id="entrada",
         nome="Entrada",

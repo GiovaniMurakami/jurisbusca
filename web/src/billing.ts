@@ -14,6 +14,7 @@ export type Assinatura = {
   gerenciavel?: boolean;
   mcp?: boolean;
   peticao?: boolean;
+  gratuito?: boolean;
   escritorio?: DoEscritorio;
 };
 
@@ -29,6 +30,7 @@ export type Plano = {
   minimo_usuarios?: number;
   mcp?: boolean;
   peticao?: boolean;
+  gratuito?: boolean;
 };
 
 export type Escritorio = {
@@ -40,8 +42,25 @@ export type Escritorio = {
   convites?: { email: string; enviado: string }[];
 };
 
+export type Consumo = {
+  inicio: string;
+  mensal: boolean;
+  fim: string;
+  usadas: number;
+  mensagens: number | null;
+  ilimitado: boolean;
+  detalhadas: number;
+  dias: { dia: string; total: number }[];
+  origens: { pagina: number; ia: number };
+  ritmo: { porDia: number; previstas: number; acabaEm?: string } | null;
+  escritorio?:
+    | { papel: "titular"; pessoas: { email: string; total: number; titular: boolean }[]; fora: number }
+    | { papel: "membro"; voce: number };
+};
+
 /** O catálogo quando a API não responde: a página de planos não fica vazia. */
 export const PLANOS_PADRAO: Plano[] = [
+  { id: "gratis", nome: "Grátis", preco: "R$ 0,00", centavos: 0, intervalo: "mês", ilimitado: false, mensagens: 10, mcp: false, peticao: false, gratuito: true },
   { id: "entrada", nome: "Entrada", preco: "R$ 39,00", centavos: 3900, intervalo: "mês", ilimitado: false, mensagens: 100, mcp: false, peticao: false },
   { id: "profissional", nome: "Profissional", preco: "R$ 99,00", centavos: 9900, intervalo: "mês", ilimitado: false, mensagens: 400, mcp: true, peticao: true },
   {
@@ -75,6 +94,15 @@ export async function alterarRenovacao(manter: boolean) {
     body: JSON.stringify({ manter }),
   });
   return payload.assinatura;
+}
+
+/** Na volta do checkout: o plano grátis vigente não faz a API consultar o Stripe sozinha. */
+export async function sincronizarAssinatura() {
+  return (await api<{ assinatura: Assinatura | null }>("/assinatura/sincronizar", { method: "POST" })).assinatura;
+}
+
+export async function lerConsumo() {
+  return (await api<{ consumo: Consumo | null }>("/conta/consumo")).consumo;
 }
 
 export async function lerEscritorio() {

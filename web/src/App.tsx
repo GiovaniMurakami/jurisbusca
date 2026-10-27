@@ -47,6 +47,7 @@ export function App() {
   const [email, setEmail] = useState("");
   const [termosAceitos, setTermosAceitos] = useState(true);
   const [estado, setEstado] = useState<"carregando" | "fora" | "dentro">("carregando");
+  const [criarConta, setCriarConta] = useState(false);
   const aplicativo = path === "/entrar" || path === "/app";
   const compartilhada = path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : "";
 
@@ -112,7 +113,14 @@ export function App() {
       <Landing
         dentro={estado === "dentro"}
         carregandoConta={estado === "carregando"}
-        onEntrar={() => go(estado === "dentro" ? "/app" : "/entrar")}
+        onEntrar={() => {
+          setCriarConta(false);
+          go(estado === "dentro" ? "/app" : "/entrar");
+        }}
+        onCriar={() => {
+          setCriarConta(true);
+          go(estado === "dentro" ? "/app" : "/entrar");
+        }}
         onAbrir={go}
       />
     );
@@ -121,7 +129,7 @@ export function App() {
     return path === "/app" ? <EsqueletoAplicacao /> : <EsqueletoEntrada />;
   }
   if (estado === "fora") {
-    return <Login onEnter={entrar} onHome={() => go("/")} onAbrir={go} />;
+    return <Login criar={criarConta} onEnter={entrar} onHome={() => go("/")} onAbrir={go} />;
   }
   if (!termosAceitos) {
     return <Aceite onAceito={() => setTermosAceitos(true)} onLeave={sair} onAbrir={go} />;
