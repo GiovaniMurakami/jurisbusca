@@ -1,4 +1,6 @@
 import { FormEvent, useState } from "react";
+import { AnimatedCheckbox } from "@/components/animated-checkbox";
+import { LabelInput } from "@/components/label-input";
 import { api } from "./api";
 import { Wordmark } from "./brand";
 import { Icon } from "./icons";
@@ -27,6 +29,10 @@ export function Login({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (criar && !esqueci && !aceite) {
+      setErro("Aceite os termos de uso e a política de privacidade para criar a conta.");
+      return;
+    }
     setEnviando(true);
     setErro("");
     setAviso("");
@@ -77,20 +83,20 @@ export function Login({
             ? "Enviamos um link se este e-mail tiver conta."
             : "JurisBusca. A conversa fica na sua conta."}
         </p>
-        <label htmlFor="email">E-mail</label>
-        <input
-          id="email"
-          type="email"
-          autoComplete="username"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          required
-        />
-        {esqueci ? null : (
-          <>
-            <label htmlFor="senha">Senha</label>
-            <input
+        <div className="campos-de-entrada">
+          <LabelInput
+            id="email"
+            label="E-mail"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+          {esqueci ? null : (
+            <LabelInput
               id="senha"
+              label="Senha"
               type="password"
               autoComplete={criar ? "new-password" : "current-password"}
               value={password}
@@ -98,24 +104,15 @@ export function Login({
               minLength={8}
               required
             />
-          </>
-        )}
+          )}
+        </div>
         {criar && !esqueci ? (
-          <label className="aceite" htmlFor="aceite">
-            <input
-              id="aceite"
-              type="checkbox"
-              checked={aceite}
-              onChange={(event) => setAceite(event.target.checked)}
-              required
-            />
-            <span>
-              Li e aceito os{" "}
-              <a href="/termos" onClick={(event) => abrir(event, "/termos")}>termos de uso</a>
-              {" "}e a{" "}
-              <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade")}>política de privacidade</a>.
-            </span>
-          </label>
+          <AnimatedCheckbox className="aceite-caixa" checked={aceite} onCheckedChange={setAceite} strike={false}>
+            Li e aceito os{" "}
+            <a href="/termos" onClick={(event) => abrir(event, "/termos")}>termos de uso</a>
+            {" "}e a{" "}
+            <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade")}>política de privacidade</a>.
+          </AnimatedCheckbox>
         ) : null}
         {aviso ? <p className="linha">{aviso}</p> : null}
         {erro ? <p className="erro">{erro}</p> : null}

@@ -3,6 +3,8 @@ frontend:
   phases:
     preBuild:
       commands:
+        - nvm install 22 && nvm use 22
+        - node --version
         - if [ -f web/package.json ]; then cd web; fi
         - npm ci
     build:

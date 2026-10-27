@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ShimmerText } from "@/components/shimmer-text";
+import { Spinner } from "@/components/spinner";
 import { Retrato } from "./brand";
 import { api } from "./api";
 
@@ -72,11 +74,11 @@ export function Andamento({
             ))}
           </ol>
         ) : null}
-        <p className="andamento-atual">
-          <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
-          <span>{atual}</span>
+        <div className="andamento-atual">
+          <Spinner size="sm" className="text-primary" />
+          <ShimmerText duration={1.2} delay={0}>{atual}</ShimmerText>
           <span className="andamento-tempo" aria-label={`${segundos} segundos`}>{segundos}s</span>
-        </p>
+        </div>
         <button type="button" className="andamento-cancelar" onClick={onCancelar}>
           Cancelar
         </button>

@@ -1,5 +1,5 @@
 import { KeyboardEvent, PointerEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Atalho, ariaAtalho } from "./atalhos";
+import { Atalho, Kbd, ariaAtalho } from "./atalhos";
 import { useArrastar, useEstreito, useFechar, usePresenca, useTeclado, useToque } from "./gestos";
 import { Icon } from "./icons";
 
@@ -401,10 +401,10 @@ function Painel({
           </div>
         )}
         <footer className="comandos-rodape" aria-hidden="true">
-          <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
-          <span><kbd>↵</kbd> abrir</span>
-          <span><kbd>→</kbd> opções</span>
-          <span><kbd>Esc</kbd> fechar</span>
+          <span><Kbd keys={["↑", "↓"]} /> navegar</span>
+          <span><Kbd keys={["↵"]} /> abrir</span>
+          <span><Kbd keys={["→"]} /> opções</span>
+          <span><Kbd keys={["Esc"]} /> fechar</span>
         </footer>
       </div>
     </div>

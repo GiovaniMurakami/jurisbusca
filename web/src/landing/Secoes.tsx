@@ -1,3 +1,5 @@
+import { Badge } from "@/components/badge";
+import { Marquee } from "@/components/marquee";
 import { Icon } from "../icons";
 
 const CORTES = ["TJSP", "TJAC", "TJAL", "TJAM", "TJMS", "TJBA", "TJDFT", "TJES", "TJPA", "TJSC", "TRT 1ª a 24ª"];
@@ -6,11 +8,16 @@ const CORTES = ["TJSP", "TJAC", "TJAL", "TJAM", "TJMS", "TJBA", "TJDFT", "TJES",
 export function Cobertura() {
   return (
     <section className="cobertura" aria-label="Tribunais">
-      <ul>
+      <ul className="sr-only">
         {CORTES.map((corte) => (
           <li key={corte}>{corte}</li>
         ))}
       </ul>
+      <Marquee duration={28} pauseOnHover fadeAmount={12} aria-hidden="true">
+        {CORTES.map((corte) => (
+          <span key={corte} className="cobertura-sigla">{corte}</span>
+        ))}
+      </Marquee>
     </section>
   );
 }
@@ -33,7 +40,7 @@ export function Recursos() {
           <li key={recurso.titulo}>
             <Icon nome={recurso.icone} />
             <strong>{recurso.titulo}</strong>
-            {recurso.plano ? <small>Profissional</small> : null}
+            {recurso.plano ? <Badge variant="blue" className="ml-auto">Profissional</Badge> : null}
           </li>
         ))}
       </ul>

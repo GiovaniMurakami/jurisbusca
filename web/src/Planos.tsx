@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { Badge } from "@/components/badge";
+import { RichButton } from "@/components/rich-button";
 import { abrirCheckout, MAXIMO_USUARIOS, PLANOS_PADRAO, type Plano } from "./billing";
 import { Icon } from "./icons";
 import { Esqueleto, EsqueletoPlano } from "./Skeleton";
@@ -121,7 +123,7 @@ function CartaoDePlano({
 }) {
   const minimo = plano.minimo_usuarios ?? 1;
   const [usuarios, setUsuarios] = useState(minimo);
-  const classe = destaque ? "acao" : "acao suave";
+  const cor = destaque ? "blue" : "default";
 
   function mudar(valor: number) {
     setUsuarios(Math.min(MAXIMO_USUARIOS, Math.max(minimo, Number.isFinite(valor) ? Math.round(valor) : minimo)));
@@ -132,7 +134,7 @@ function CartaoDePlano({
       <div className="plano-topo">
         <p className="olho">
           {plano.nome}
-          {destaque ? <span className="plano-selo">Recomendado</span> : null}
+          {destaque ? <Badge variant="blue">Recomendado</Badge> : null}
         </p>
       </div>
       <div className="plano-preco">
@@ -178,14 +180,15 @@ function CartaoDePlano({
         ) : null}
         {aviso ? <p className="erro" role="alert">{aviso}</p> : null}
         {plano.gratuito ? (
-          <button type="button" className={classe} onClick={onGratis}>
+          <RichButton color={cor} size="lg" className="w-full rounded-full" onClick={onGratis}>
             Começar grátis
             <Icon nome="seta" />
-          </button>
+          </RichButton>
         ) : (
-          <button
-            type="button"
-            className={classe}
+          <RichButton
+            color={cor}
+            size="lg"
+            className="w-full rounded-full"
             disabled={assinando}
             aria-busy={assinando}
             onClick={() => onAssinar(plano.id, plano.por_usuario ? usuarios : 1)}
@@ -198,7 +201,7 @@ function CartaoDePlano({
                 <Icon nome="seta" />
               </>
             )}
-          </button>
+          </RichButton>
         )}
       </div>
     </article>
