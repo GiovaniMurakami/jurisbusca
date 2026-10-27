@@ -12,7 +12,7 @@ export function Login({
   onAbrir,
 }: {
   criar?: boolean;
-  onEnter: (email: string, termosAceitos?: boolean) => void;
+  onEnter: (email: string, termosAceitos?: boolean, trocarSenha?: boolean) => void;
   onHome: () => void;
   onAbrir: (path: string) => void;
 }) {
@@ -41,11 +41,11 @@ export function Login({
         setAviso(`Enviamos um link de confirmação para ${email}. Abra esse e-mail para entrar.`);
         return;
       }
-      const account = await api<{ email: string; termos?: { aceito: boolean } }>("/login", {
+      const account = await api<{ email: string; termos?: { aceito: boolean }; trocarSenha?: boolean }>("/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      onEnter(account.email, account.termos ? account.termos.aceito : true);
+      onEnter(account.email, account.termos ? account.termos.aceito : true, account.trocarSenha === true);
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível entrar.");
     } finally {

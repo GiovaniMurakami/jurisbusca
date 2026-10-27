@@ -276,6 +276,34 @@ paths:
                     $ref: "#/components/schemas/Consumo"
         "401":
           $ref: "#/components/responses/SemSessao"
+  /conta/senha:
+    post:
+      tags: [conta]
+      summary: Troca a senha com a senha atual
+      description: |
+        Tira a marca de senha provisória, encerra as outras sessões e abre uma nova.
+        Enquanto a conta tem `trocarSenha`, as outras rotas com sessão respondem 403.
+      operationId: trocarSenha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [atual, nova]
+              properties:
+                atual:
+                  type: string
+                nova:
+                  type: string
+                  minLength: 8
+      responses:
+        "200":
+          description: Senha trocada; o cookie traz a sessão nova.
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "401":
+          description: A senha atual não confere, ou não há sessão.
   /conta/termos:
     post:
       tags: [conta]
