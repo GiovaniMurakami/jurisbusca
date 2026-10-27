@@ -6,15 +6,13 @@ import calendar
 import re
 from datetime import date, timedelta
 
+from tjsp_cjsg.dominio.entidade.pedidos import repete, saudacao
+
 _ACENTOS = str.maketrans(
     "áàâãäéèêëíìîïóòôõöúùûüç",
     "aaaaaeeeeiiiiooooouuuuc",
 )
 _PROCESSO = re.compile(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}")
-_REPETE = re.compile(
-    r"\b(?:quais foram os resultados|mostra os resultados|repete a busca|"
-    r"repetir a busca|repete os resultados)\b"
-)
 _PAGINA = re.compile(
     r"\b(?:proxim[ao] pagin\w*|pagina\s*[123]|outra pagina|mais uma pagina|ver mais)\b"
 )
@@ -168,7 +166,7 @@ def tema_dito(texto: str, hoje: date) -> str:
     if not original or _PROCESSO.fullmatch(original):
         return ""
     dobrado = _dobrar(original)
-    if _REPETE.search(dobrado) or _PAGINA.search(dobrado):
+    if repete(dobrado) or _PAGINA.search(dobrado) or saudacao(dobrado):
         return ""
     if _ABERTA.search(dobrado) and not _SOBRE.search(dobrado):
         return ""
@@ -213,7 +211,7 @@ def intencao(texto: str, filtros: dict[str, str] | None, etapa: str, hoje: date)
         return "pesquisa"
     if etapa != "pesquisa" and _ACEITE.match(dobrado) and anterior.get("ementa"):
         return "pesquisa"
-    if _ABERTA.search(dobrado) and not _SOBRE.search(dobrado) and not _SEM_DATA.search(dobrado):
+    if saudacao(dobrado) or (_ABERTA.search(dobrado) and not _SOBRE.search(dobrado) and not _SEM_DATA.search(dobrado)):
         return "modelo"
     dito = tema_dito(original, hoje)
     tem_periodo = any(item[3] for item in _periodos(dobrado, hoje))
@@ -231,7 +229,7 @@ def intencao(texto: str, filtros: dict[str, str] | None, etapa: str, hoje: date)
 def entender(texto: str, filtros: dict[str, str] | None, hoje: date) -> dict[str, str] | None:
     """Devolve os filtros quando a frase diz o período ou o termo. Senão, None."""
     original = " ".join(texto.split())
-    if not original:
+    if not original or saudacao(_dobrar(original)):
         return None
     if _PROCESSO.fullmatch(original):
         return _pedido(processo=original)
@@ -245,7 +243,7 @@ def entender(texto: str, filtros: dict[str, str] | None, hoje: date) -> dict[str
     exclusao = _exclusao_de_classe(original, dobrado)
     if pediu_sem_data and not any(item[3] for item in periodos):
         return _sem_o_periodo(alinhado, periodos, termo, exclusao, anterior)
-    if _REPETE.search(dobrado) and not periodos and not termo and not exclusao and anterior.get("ementa"):
+    if repete(dobrado) and not periodos and not termo and not exclusao and anterior.get("ementa"):
         return _pedido(
             ementa=anterior.get("ementa", ""),
             inicio=anterior.get("inicio", ""),
@@ -470,7 +468,7 @@ def _sem_instrucao(original: str) -> tuple[str, str]:
 
 def _mantem_a_busca(dobrado: str, hoje: date) -> bool:
     """Narrativa ou referência ao tema já buscado. Uma data sozinha não troca a ementa antiga."""
-    if _PAGINA.search(dobrado) or _REPETE.search(dobrado) or _SEM_DATA.search(dobrado):
+    if _PAGINA.search(dobrado) or repete(dobrado) or _SEM_DATA.search(dobrado):
         return False
     if _ABERTA.search(dobrado) and not _SOBRE.search(dobrado):
         return False
@@ -529,7 +527,7 @@ def _seguinte(alinhado: str, dobrado: str, anterior: dict[str, str]) -> dict[str
     """Um tema nomeado no fio troca a ementa. Também acrescenta o termo. Pergunta aberta fica de fora."""
     if not any(anterior.get(chave) for chave in ("ementa", "livre", "processo")):
         return None
-    if _PAGINA.search(dobrado) or _REPETE.search(dobrado):
+    if _PAGINA.search(dobrado) or repete(dobrado):
         return None
     if _ABERTA.search(dobrado) and not _SOBRE.search(dobrado):
         return None

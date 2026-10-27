@@ -1,18 +1,69 @@
-/* Cartões de plano: recursos, quantidade de usuários do Escritório e a versão compacta do painel. */
-.plano { align-content: start; }
+/* Cartões de plano: a mesma estrutura em todos, com as faixas alinhadas entre eles pelo subgrid. */
+.planos-lista {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
 
-.plano .preco { white-space: nowrap; }
+.plano {
+  position: relative;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 18px;
+  align-content: stretch;
+  justify-items: stretch;
+  padding: 24px;
+  border: 1px solid transparent;
+}
 
-.plano-nota { margin: -6px 0 0; color: #6e6e73; font-size: 14px; }
+.plano[aria-hidden] { grid-row: auto; grid-template-rows: none; }
+
+.plano[data-destaque] {
+  border-color: #007aff;
+  box-shadow: 0 12px 32px rgba(0, 122, 255, 0.12);
+}
+
+.plano-topo { display: grid; gap: 4px; align-content: start; }
+
+.plano-topo .olho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.plano-selo {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #007aff;
+  color: #fff;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.plano-para { margin: 0; color: #6e6e73; font-size: 14px; }
+
+.plano-preco { display: grid; gap: 2px; align-content: start; }
+
+.plano .preco {
+  margin: 0;
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.plano-nota { margin: 0; color: #6e6e73; font-size: 13px; }
 
 .plano-recursos {
   display: grid;
-  gap: 6px;
-  margin: 4px 0 8px;
-  padding: 0;
+  gap: 10px;
+  align-content: start;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
   list-style: none;
   color: #3a3a3c;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .plano-recursos li {
@@ -23,8 +74,52 @@
 .plano-recursos li::before {
   content: "✓";
   flex: none;
+  width: 1em;
   color: #248a3d;
   font-weight: 700;
+}
+
+.plano-recursos li[data-inclui="nao"] { color: #aeaeb2; }
+
+.plano-recursos li[data-inclui="nao"]::before {
+  content: "–";
+  color: #c7c7cc;
+  font-weight: 400;
+}
+
+.plano-rodape {
+  display: grid;
+  gap: 12px;
+  align-content: end;
+}
+
+.plano-rodape .acao { justify-content: center; width: 100%; }
+
+.plano-rodape .plano-usuarios {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+}
+
+.plano-rodape .plano-total { grid-column: 1 / -1; font-size: 13px; }
+
+.plano-rodape .contador button { width: 32px; height: 32px; }
+
+.plano-rodape .contador input { width: 48px; height: 32px; padding: 0; }
+
+.acao.suave { background: rgba(0, 122, 255, 0.1); color: #007aff; }
+
+.acao.suave:hover { background: rgba(0, 122, 255, 0.16); }
+
+@media (max-width: 1040px) {
+  .planos-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 800px) {
+  .planos-lista { grid-template-columns: 1fr; }
+
+  .plano { grid-row: auto; grid-template-rows: none; }
 }
 
 .plano-usuarios {
@@ -78,8 +173,13 @@
 }
 
 .planos-lista.compacta .plano {
+  grid-row: auto;
+  grid-template-rows: none;
+  row-gap: 12px;
   padding: 16px 18px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 16px;
+  background: transparent;
 }
 
 .planos-lista.compacta .preco { font-size: 26px; }
@@ -149,9 +249,26 @@
   .plano-recursos,
   .plano-total { color: #d1d1d6; }
 
-  .plano-nota { color: #98989d; }
+  .plano-nota,
+  .plano-para { color: #98989d; }
+
+  .plano-recursos { border-top-color: rgba(255, 255, 255, 0.1); }
 
   .plano-recursos li::before { color: #30d158; }
+
+  .plano-recursos li[data-inclui="nao"] { color: #636366; }
+
+  .plano-recursos li[data-inclui="nao"]::before { color: #48484a; }
+
+  .plano[data-destaque] { border-color: #0a84ff; box-shadow: none; }
+
+  .planos-lista.compacta .plano { border-color: rgba(255, 255, 255, 0.12); background: transparent; }
+
+  .plano-selo { background: #0a84ff; }
+
+  .acao.suave { background: rgba(10, 132, 255, 0.18); color: #64b5ff; }
+
+  .acao.suave:hover { background: rgba(10, 132, 255, 0.26); }
 
   .contador button {
     border-color: rgba(255, 255, 255, 0.16);
@@ -171,26 +288,3 @@
   .escritorio-convite label { color: #98989d; }
 }
 
-/* O grátis na página pública: uma faixa acima dos planos pagos. */
-.plano-gratis {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  padding: 18px 22px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 20px;
-}
-
-.plano-gratis p { margin: 0; }
-
-.plano-gratis .olho { margin-bottom: 4px; }
-
-.plano-gratis .acao { flex: none; }
-
-@media (max-width: 800px) {
-  .plano-gratis { flex-direction: column; align-items: flex-start; }
-}
-
-:root[data-tema="escuro"] .plano-gratis { border-color: rgba(255, 255, 255, 0.12); }
