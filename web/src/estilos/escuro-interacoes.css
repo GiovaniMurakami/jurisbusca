@@ -1,0 +1,46 @@
+:root[data-tema="escuro"] {
+  .atalho-dica kbd,
+  .comandos-rodape kbd { background: rgba(255, 255, 255, 0.1); color: #aeaeb2; }
+
+  .atalho-dica.no-botao kbd { background: rgba(255, 255, 255, 0.22); color: inherit; }
+
+  button.abrir-comandos { background: rgba(255, 255, 255, 0.08); color: #aeaeb2; }
+
+  button.abrir-comandos:hover { background: rgba(255, 255, 255, 0.14); color: #f5f5f7; }
+
+  .aviso { background: #3a3a3c; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+
+  .aviso.erro { background: #ff453a; }
+
+  .comandos {
+    background: rgba(44, 44, 46, 0.94);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .comandos-sub {
+    background: rgba(58, 58, 60, 0.98);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .comandos-busca,
+  .comandos-rodape { border-color: rgba(255, 255, 255, 0.1); }
+
+  .comando { color: #f5f5f7; }
+
+  .comando .icone-svg,
+  .comandos-busca .icone-svg,
+  .comandos-grupo,
+  .comandos-vazio,
+  .comandos-rodape { color: #98989d; }
+
+  .comando.aberto { background: rgba(10, 132, 255, 0.24); }
+
+  .comando.ativo { background: #0a84ff; }
+
+  .comandos-voltar { background: rgba(255, 255, 255, 0.08); color: #409cff; }
+
+  .painel-alca::before,
+  .comandos-alca::before { background: rgba(255, 255, 255, 0.24); }
+
+  .item .apagar:hover { background: rgba(255, 69, 58, 0.16); }
+}

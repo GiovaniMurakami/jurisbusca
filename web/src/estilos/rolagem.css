@@ -1,0 +1,49 @@
+/* Animações ligadas à rolagem: progresso da leitura do fio, sombra do topo e decisões que entram na vista. */
+@supports (animation-timeline: scroll()) {
+  .conversa { timeline-scope: --fio; }
+
+  .fio { scroll-timeline: --fio block; }
+
+  .barra { position: relative; }
+
+  .barra::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 2px;
+    background: #007aff;
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    pointer-events: none;
+    animation: progresso-do-fio linear both;
+    animation-timeline: --fio;
+  }
+
+  .topo {
+    animation: topo-rolado linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 120px;
+  }
+
+  .resposta .decisao {
+    animation: decisao-na-vista linear both;
+    animation-timeline: view();
+    animation-range: entry 0 entry 160px;
+  }
+}
+
+@keyframes progresso-do-fio { to { transform: scaleX(1); } }
+
+@keyframes topo-rolado { to { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); } }
+
+@keyframes decisao-na-vista { from { opacity: 0.4; transform: translateY(12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .andamento-etapas li,
+  .previa:popover-open,
+  .resposta .decisao,
+  .painel-dialogo .painel-cartao,
+  .painel-dialogo::backdrop { animation: none; }
+
+  .resposta details.amostra > summary::before { transition: none; }
+}

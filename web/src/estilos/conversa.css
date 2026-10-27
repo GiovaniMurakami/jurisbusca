@@ -1,0 +1,178 @@
+.painel {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.painel-cartao {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  border-radius: 20px;
+  background: #fff;
+  color: #1d1d1f;
+}
+
+.painel-cartao h2 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+
+.painel-cartao p { margin: 0; }
+
+.painel-status {
+  font-size: 13px;
+  font-weight: 590;
+}
+
+.conexao {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.conexao .secundario {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.06);
+  color: #1d1d1f;
+  font-weight: 590;
+  text-decoration: none;
+}
+
+.painel-acoes {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.painel-acoes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  font-weight: 590;
+}
+
+.painel-acoes .acao {
+  background: #007aff;
+  color: #fff;
+}
+
+.painel-acoes .secundario {
+  background: rgba(0, 0, 0, 0.06);
+  color: #1d1d1f;
+}
+
+.painel-acoes .perigo {
+  background: rgba(255, 59, 48, 0.1);
+  color: #ff3b30;
+}
+
+.painel-acoes .perigo.confirma {
+  background: #ff3b30;
+  color: #fff;
+}
+
+.conversa {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  min-height: 0;
+  background: #fff;
+}
+
+.barra {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 0 24px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.barra h1 {
+  font-size: 17px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barra-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+button.menu { display: none; }
+
+.fio {
+  overflow: auto;
+  padding: 28px 8vw 16px;
+}
+
+.vazio {
+  max-width: 36rem;
+  margin: 12vh auto 0;
+  text-align: center;
+}
+
+.vazio h2 {
+  margin: 0 0 8px;
+  font-size: 32px;
+  font-weight: 650;
+  letter-spacing: -0.022em;
+}
+
+.vazio p { color: #6e6e73; }
+
+.exemplos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+
+.exemplos button {
+  border: 1px solid #d2d2d7;
+  border-radius: 999px;
+  background: #fff;
+  color: #1d1d1f;
+  min-height: 40px;
+  padding: 0 14px;
+  font-weight: 510;
+}
+
+.exemplos button:hover {
+  border-color: #007aff;
+  color: #007aff;
+}
+
+.exemplos button:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+
+.vazio .icone-svg {
+  display: block;
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 12px;
+  color: #007aff;
+}

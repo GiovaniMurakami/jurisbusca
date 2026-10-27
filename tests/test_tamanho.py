@@ -18,8 +18,6 @@ PASTAS = {
 
 # Arquivos que já passavam do limite. O número é o teto; ao dividir o arquivo, baixe ou tire a linha.
 EXCECOES = {
-    "web/src/styles.css": 1967,
-    "web/src/interacoes.css": 1096,
     "src/tjsp_cjsg/dominio/entidade/linguagem.py": 892,
     "web/src/Answer.tsx": 754,
     "infra/stack.py": 699,

@@ -1,0 +1,41 @@
+:root[data-tema="escuro"] {
+  .andamento-etapas li::before { color: #30d158; }
+
+  .andamento-cancelar { border-color: rgba(255, 255, 255, 0.18); color: #f5f5f7; }
+
+  .andamento-cancelar:hover { background: rgba(255, 255, 255, 0.08); }
+
+  .resposta .decisao-copiar { border-color: rgba(255, 255, 255, 0.16); color: #409cff; }
+
+  .conferencia-ok { color: #30d158; background: rgba(48, 209, 88, 0.16); }
+
+  .conferencia-alerta { color: #ff9f0a; background: rgba(255, 159, 10, 0.18); }
+
+  .previa-chip { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); }
+
+  .previa-chip .icone-svg { color: #30d158; }
+
+  .previa {
+    background: #2c2c2e;
+    color: #f5f5f7;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  }
+
+  .previa-meta { color: #98989d; }
+
+  ::highlight(jb-termos) { background-color: #6b5420; color: #fff8e7; }
+
+  .tribunal select::picker(select) {
+    background: #2c2c2e;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  }
+
+  .tribunal option { color: #f5f5f7; }
+
+  .tribunal option:hover,
+  .tribunal option:focus-visible { background: rgba(10, 132, 255, 0.24); }
+
+  .barra::after { background: #0a84ff; }
+}

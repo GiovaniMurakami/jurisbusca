@@ -1,0 +1,20 @@
+/* A ordem dos imports é a ordem da cascata: um bloco depois sobrepõe o anterior com a mesma especificidade. */
+@import "./base.css";
+@import "./lateral.css";
+@import "./conversa.css";
+@import "./resposta.css";
+@import "./compositor.css";
+@import "./documentos.css";
+@import "./apresentacao.css";
+@import "./escuro.css";
+@import "./celular.css";
+@import "./retrato-e-bolhas.css";
+@import "./atalhos-e-avisos.css";
+@import "./comandos.css";
+@import "./painel-e-toque.css";
+@import "./transicoes.css";
+@import "./escuro-interacoes.css";
+@import "./andamento-e-decisoes.css";
+@import "./recursos-do-navegador.css";
+@import "./rolagem.css";
+@import "./escuro-decisoes.css";

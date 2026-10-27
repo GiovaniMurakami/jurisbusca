@@ -1,0 +1,183 @@
+/* Andamento da consulta: etapas feitas, a etapa atual com o tempo e o Cancelar. */
+.espera.andamento {
+  display: grid;
+  gap: 6px;
+  align-items: start;
+  width: min(26rem, 100%);
+}
+
+.andamento-atual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.andamento-etapas {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.andamento-etapas li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  animation: etapa-entra 220ms ease both;
+}
+
+.andamento-etapas li::before {
+  content: "✓";
+  color: #248a3d;
+  font-weight: 700;
+}
+
+.andamento-tempo {
+  margin-left: auto;
+  padding-left: 12px;
+  color: #8e8e93;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.andamento-cancelar {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 999px;
+  background: transparent;
+  color: #1d1d1f;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.andamento-cancelar:hover { background: rgba(0, 0, 0, 0.05); }
+
+@keyframes etapa-entra { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Cada decisão: selo da conferência e a cópia da citação. */
+.resposta .decisao + .decisao { margin-top: 16px; }
+
+.resposta .decisao:focus { outline: none; }
+
+.resposta .decisao[id] { scroll-margin-top: 24px; }
+
+.decisao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.resposta .decisao-copiar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  background: transparent;
+  color: #007aff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.resposta .decisao-copiar:hover { background: rgba(0, 122, 255, 0.08); }
+
+.decisao-copiar .icone-svg,
+.conferencia .icone-svg,
+.previa-chip .icone-svg { width: 14px; height: 14px; }
+
+.conferencia {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 590;
+}
+
+.conferencia-ok { color: #248a3d; background: rgba(52, 199, 89, 0.14); }
+
+.conferencia-alerta { color: #b25000; background: rgba(255, 149, 0, 0.16); }
+
+/* Decisões fechadas da busca ampla: um chip por processo e a prévia ancorada no chip. */
+.previas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.resposta .previas li { margin: 0; }
+
+.previa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 999px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.previa-chip:hover,
+.previa-chip:focus-visible { border-color: #007aff; color: #007aff; }
+
+.previa-chip .icone-svg { color: #248a3d; }
+
+.previa {
+  position: fixed;
+  inset: auto;
+  width: min(22rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 14px;
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.previa:popover-open {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  animation: previa-entra 140ms ease-out;
+}
+
+.previa-processo { font-variant-numeric: tabular-nums; }
+
+.previa-meta { color: #6e6e73; }
+
+.previa-ementa { margin-top: 4px; }
+
+@supports (position-area: block-end) {
+  .previa {
+    margin: 6px 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+@keyframes previa-entra { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
