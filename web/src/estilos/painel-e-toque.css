@@ -1,0 +1,233 @@
+/* Painel: entra e sai por transição; abrir de novo no meio da saída volta do ponto em que estava. */
+.painel {
+  padding:
+    calc(24px + env(safe-area-inset-top))
+    calc(24px + env(safe-area-inset-right))
+    calc(24px + env(safe-area-inset-bottom))
+    calc(24px + env(safe-area-inset-left));
+}
+
+.painel[data-estado] { transition: opacity 240ms ease; }
+
+.painel[data-estado="fechado"] { opacity: 0; }
+
+.painel-cartao[data-estado] { transition: transform 300ms cubic-bezier(0.2, 0.9, 0.2, 1); }
+
+.painel-cartao[data-estado="fechado"] { transform: translateY(12px) scale(0.97); }
+
+.painel-alca { display: none; }
+
+@media (max-width: 800px) {
+  .painel {
+    place-items: end stretch;
+    padding: env(safe-area-inset-top) 0 0;
+  }
+
+  .painel-cartao {
+    width: 100%;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
+    overflow: auto;
+    padding:
+      20px
+      calc(20px + env(safe-area-inset-right))
+      calc(20px + env(safe-area-inset-bottom))
+      calc(20px + env(safe-area-inset-left));
+    border-radius: 24px 24px 0 0;
+  }
+
+  .painel-cartao[data-estado="fechado"] { transform: translateY(100%); }
+
+  .painel-alca,
+  .comandos-alca {
+    display: block;
+    width: 100%;
+    height: 28px;
+    flex: none;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .painel-alca { margin: -20px 0 -8px; }
+
+  .painel-alca::before,
+  .comandos-alca::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 12px auto 0;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.18);
+  }
+
+  .comandos-fundo {
+    align-items: end;
+    padding:
+      calc(env(safe-area-inset-top) + 12px)
+      max(10px, env(safe-area-inset-right))
+      calc(max(10px, env(safe-area-inset-bottom)) + var(--teclado, 0px))
+      max(10px, env(safe-area-inset-left));
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  /* No celular a folha é opaca e flutua com margem: sobre a página escura, a translúcida se confunde com o fundo. */
+  .comandos {
+    width: 100%;
+    height: calc(86dvh - env(safe-area-inset-top));
+    max-height: calc(100dvh - var(--teclado, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 34px);
+    padding-bottom: 8px;
+    border-radius: 24px;
+    background: #fff;
+    backdrop-filter: none;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+    transform: translateY(calc(100% + 40px));
+    outline: none;
+  }
+
+  .comandos[data-estado="aberto"] { transform: none; }
+
+  .comandos-busca { padding: 0 16px 8px; border-bottom: 0; }
+
+  .comandos-busca input {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: rgba(118, 118, 128, 0.12);
+    font-size: 17px;
+  }
+
+  .comandos-busca > .icone-svg { display: none; }
+
+  .comandos-lista { padding: 4px 8px 12px; }
+
+  .comando { min-height: 52px; padding: 0 12px; font-size: 17px; }
+
+  .comando .icone-svg { width: 20px; height: 20px; }
+
+  .comandos-grupo { padding: 14px 12px 6px; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; }
+
+  .comandos-voltar { margin: 0 8px 4px; min-height: 44px; font-size: 17px; }
+
+  .comando:active { background: rgba(118, 118, 128, 0.16); }
+
+  :root[data-tema="escuro"] .comandos-fundo .comandos {
+    background: #1c1c1e;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  :root[data-tema="escuro"] .comandos-busca input { background: rgba(118, 118, 128, 0.24); }
+
+  .avisos { top: calc(env(safe-area-inset-top) + 64px); }
+}
+
+/* Área de toque: alvos pequenos ganham uma borda invisível até cerca de 44 px. */
+.item-acoes { gap: 4px; }
+
+.item-acoes > button,
+button.tema,
+button.abrir-comandos,
+.barra .pilulas button,
+.lado-topo .pilulas button,
+button.texto,
+.aviso button,
+.compositor .erro button {
+  position: relative;
+}
+
+.item-acoes > button::after,
+button.tema::after,
+button.abrir-comandos::after,
+.barra .pilulas button::after,
+.lado-topo .pilulas button::after,
+button.texto::after,
+.aviso button::after,
+.compositor .erro button::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.item-acoes > button::after { inset: -8px -2px; }
+
+.barra .pilulas button::after,
+.lado-topo .pilulas button::after { inset: -6px -2px; }
+
+.aviso button::after { inset: -4px -2px; }
+
+/* No celular a barra corta o que transborda; a folga deixa a área de toque fora do corte. */
+@media (max-width: 800px) {
+  .barra-acoes,
+  .seletor-corte {
+    padding: 6px;
+    margin: -6px;
+  }
+}
+
+/* Margens de segurança: entalhe, ilha e barra de gestos. */
+.topo { padding-top: env(safe-area-inset-top); }
+
+.topo-miolo {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.entrada,
+.leitura {
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+  padding-bottom: max(48px, env(safe-area-inset-bottom));
+}
+
+.compositor {
+  padding-left: max(8vw, env(safe-area-inset-left));
+  padding-right: max(8vw, env(safe-area-inset-right));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 800px) {
+  .barra {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .fio {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .compositor {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Cantos contínuos onde o navegador desenha a superelipse. Pílulas e círculos ficam como estão. */
+@supports (corner-shape: squircle) {
+  input,
+  textarea,
+  .item,
+  .item-acoes > button,
+  .cartao button,
+  .compositor button,
+  .lado-topo > button,
+  .painel-cartao,
+  .painel-acoes button,
+  .conexao .secundario,
+  .resposta,
+  .espera,
+  .eu,
+  .amostra,
+  .copia-aviso,
+  .esqueleto,
+  .aviso,
+  .aviso button,
+  .comandos,
+  .comandos-sub,
+  .comando,
+  .comandos-voltar,
+  .atalho-dica kbd,
+  .comandos-rodape kbd {
+    corner-shape: superellipse(1.6);
+  }
+}

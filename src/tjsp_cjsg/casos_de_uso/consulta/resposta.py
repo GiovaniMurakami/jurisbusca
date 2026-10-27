@@ -272,6 +272,27 @@ def _texto_da_consulta(consulta: dict) -> str:
     return "\n".join(linhas).strip()
 
 
+_CAMPOS_DA_DECISAO = ("processo", "classe", "relator", "orgao_julgador", "data_julgamento", "ementa", "link")
+
+
+def estrutura_da_consulta(consulta: dict) -> dict:
+    """As decisões como dados, para a interface do MCP. A ementa segue inteira."""
+    filtros = consulta.get("filtros") if isinstance(consulta.get("filtros"), dict) else {}
+    decisoes = [
+        {campo: str(item.get(campo) or "").strip() for campo in _CAMPOS_DA_DECISAO}
+        for item in consulta.get("decisoes") or []
+        if str(item.get("processo") or "").strip()
+    ]
+    return {
+        "tribunal": str(filtros.get("tribunal") or "TJSP"),
+        "total": consulta.get("total") if isinstance(consulta.get("total"), int) else None,
+        "pagina": int(filtros.get("pagina") or 1) if str(filtros.get("pagina") or "1").isdigit() else 1,
+        "ementa": str(filtros.get("ementa") or ""),
+        "busca_ampla": bool(consulta.get("busca_ampla")),
+        "decisoes": decisoes,
+    }
+
+
 def _estouro(valor: object) -> bool:
     return _limite_de_geracao(valor)
 

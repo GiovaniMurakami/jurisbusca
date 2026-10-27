@@ -10,6 +10,10 @@ function aoEsc(event: KeyboardEvent) {
   if (event.key !== "Escape" || event.defaultPrevented) {
     return;
   }
+  // Um <dialog> modal fecha sozinho no Esc; a camada de baixo continua aberta.
+  if (document.querySelector("dialog:modal")) {
+    return;
+  }
   const topo = pilha[pilha.length - 1];
   if (topo) {
     event.preventDefault();

@@ -587,6 +587,49 @@ paths:
           $ref: "#/components/responses/SemSessao"
         "404":
           $ref: "#/components/responses/NaoEncontrada"
+  /conversations/{id}/andamento:
+    parameters:
+      - $ref: "#/components/parameters/ConversaId"
+    get:
+      tags: [consulta]
+      summary: Etapas da consulta em curso
+      operationId: lerAndamento
+      description: |
+        A página lê as etapas enquanto espera a resposta de `messages`. Com
+        `envio`, só devolve as etapas daquele envio. As etapas valem dez
+        minutos. A leitura tem limite próprio, 900 chamadas em 15 minutos.
+      parameters:
+        - name: envio
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 40
+          description: O mesmo valor de `andamento` enviado em `messages`.
+      responses:
+        "200":
+          description: Etapas, da mais antiga à mais recente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [etapas]
+                properties:
+                  etapas:
+                    type: array
+                    items:
+                      type: object
+                      required: [texto, quando]
+                      properties:
+                        texto:
+                          type: string
+                        quando:
+                          type: integer
+                          description: Milissegundos desde 1970.
+        "401":
+          $ref: "#/components/responses/SemSessao"
+        "404":
+          $ref: "#/components/responses/NaoEncontrada"
   /conversations/{id}/messages:
     parameters:
       - $ref: "#/components/parameters/ConversaId"
@@ -666,6 +709,8 @@ paths:
                   sessao:
                     type: string
                     minLength: 33
+                  estruturado:
+                    $ref: "#/components/schemas/DecisoesEstruturadas"
         "400":
           $ref: "#/components/responses/PedidoInvalido"
         "401":
@@ -912,7 +957,46 @@ components:
         tribunal:
           type: string
           description: Sigla da corte, como TJSP ou TJBA. Vazio continua no TJSP.
+        andamento:
+          type: string
+          maxLength: 40
+          description: Identificador deste envio, para ler as etapas em `/andamento`.
       description: É preciso haver pergunta ou documento.
+    DecisoesEstruturadas:
+      type: object
+      description: |
+        As decisões da consulta como dados. Vai em `structuredContent` no MCP,
+        para os cartões do MCP Apps. A ementa segue inteira.
+      properties:
+        tribunal:
+          type: string
+        total:
+          type: [integer, "null"]
+        pagina:
+          type: integer
+        ementa:
+          type: string
+        busca_ampla:
+          type: boolean
+        decisoes:
+          type: array
+          items:
+            type: object
+            properties:
+              processo:
+                type: string
+              classe:
+                type: string
+              relator:
+                type: string
+              orgao_julgador:
+                type: string
+              data_julgamento:
+                type: string
+              ementa:
+                type: string
+              link:
+                type: string
     ConsultaAvulsa:
       type: object
       properties:

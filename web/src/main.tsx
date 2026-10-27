@@ -3,8 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { baseDaApi } from "./api";
 import { acompanharSistema } from "./modo";
-import "./styles.css";
-import "./interacoes.css";
+import "./estilos/index.css";
 
 acompanharSistema();
 

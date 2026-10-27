@@ -1,0 +1,200 @@
+.compositor {
+  padding: 12px 8vw 24px;
+  background: rgba(255, 255, 255, 0.86);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+.compositor textarea { resize: vertical; min-height: 52px; }
+
+.acoes {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.acoes button { margin-top: 0; }
+
+.ferramentas {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.seletor-corte {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.barra .pilulas {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: none;
+  gap: 4px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.barra .pilulas::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 5px);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  transition: transform 280ms cubic-bezier(0.2, 0.9, 0.2, 1);
+  pointer-events: none;
+}
+
+.barra .pilulas[data-selecao="trt"]::before {
+  transform: translateX(calc(100% + 4px));
+}
+
+.barra .pilulas button {
+  position: relative;
+  z-index: 1;
+  width: auto;
+  min-width: 44px;
+  margin: 0;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6e6e73;
+  font-size: 13px;
+  font-weight: 590;
+  line-height: 1.2;
+}
+
+.barra .pilulas button:hover:not([aria-selected="true"]) {
+  color: #1d1d1f;
+}
+
+.barra .pilulas button:active {
+  transform: scale(0.96);
+}
+
+.barra .pilulas button[aria-selected="true"] {
+  color: #1d1d1f;
+}
+
+.barra .pilulas button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.16);
+}
+
+.tribunal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(20rem, 100%);
+  margin: 0;
+  min-width: 0;
+}
+
+.tribunal select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 32px 0 12px;
+  border: 1px solid #d2d2d7;
+  border-radius: 12px;
+  background-color: #f5f5f7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%231d1d1f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px;
+  color: #1d1d1f;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 510;
+  line-height: 36px;
+  text-align: left;
+  text-align-last: left;
+  text-overflow: ellipsis;
+  appearance: none;
+}
+
+.tribunal select:focus {
+  outline: none;
+  border-color: #007aff;
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.16);
+}
+
+.tribunal optgroup {
+  font-weight: 590;
+}
+
+.tribunal option:disabled {
+  color: #6e6e73;
+}
+
+.ouvindo {
+  margin: 8px 0 0;
+  color: #ff3b30;
+  font-size: 13px;
+  font-weight: 590;
+}
+
+.compositor button.microfone {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  background: #f5f5f7;
+  color: #1d1d1f;
+}
+
+.compositor button.microfone.ativo {
+  background: #ff3b30;
+  color: #fff;
+  animation: pulso 1.4s infinite;
+}
+
+.anexo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  color: #007aff;
+  font-size: 15px;
+  font-weight: 510;
+  cursor: pointer;
+}
+
+.acoes input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.compositor button { min-width: 96px; padding: 0 16px; }
+
+.icone-svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
