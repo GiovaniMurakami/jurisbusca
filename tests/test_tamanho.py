@@ -20,7 +20,6 @@ PASTAS = {
 EXCECOES = {
     "web/src/styles.css": 1967,
     "web/src/Workspace.tsx": 1461,
-    "src/tjsp_cjsg/infra/api/chat.py": 1435,
     "web/src/interacoes.css": 1096,
     "src/tjsp_cjsg/dominio/entidade/linguagem.py": 892,
     "web/src/Answer.tsx": 754,

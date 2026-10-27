@@ -241,18 +241,18 @@ def test_not_keeps_the_previous_term_when_the_sentence_only_excludes():
 
 
 def test_a_word_that_is_not_a_class_becomes_not_in_the_ementa():
-    from tjsp_cjsg.infra.api.chat import _leitura
+    from tjsp_cjsg.infra.api.fio import ler_pergunta
 
-    leitura = _leitura("conta banida menos whatsapp", {})
+    leitura = ler_pergunta("conta banida menos whatsapp", {})
 
     assert leitura["ementa"] == "conta banida NÃO whatsapp"
     assert "excluir_classe" not in leitura
 
 
 def test_dissidio_stays_in_the_ementa_outside_tjsp():
-    from tjsp_cjsg.infra.api.chat import _leitura
+    from tjsp_cjsg.infra.api.fio import ler_pergunta
 
-    leitura = _leitura(
+    leitura = ler_pergunta(
         "dissídio",
         {"ementa": "habeas corpus", "inicio": "01/01/2006", "fim": "31/01/2006", "classe": "Apelação Criminal"},
         "TRT22",

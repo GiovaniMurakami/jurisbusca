@@ -26,7 +26,7 @@ def test_a_date_follow_up_keeps_the_previous_class(monkeypatch):
         return {"total": 0, "busca_ampla": False, "filtros": {"classe_nome": params.classe}, "decisoes": []}
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("eva@example.com")
     conceder_plano(
         "eva@example.com",
@@ -80,7 +80,7 @@ def test_dropping_the_date_keeps_the_theme_of_the_thread(monkeypatch):
         }
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("lia@example.com")
     conceder_plano(
         "lia@example.com",
@@ -181,7 +181,7 @@ def test_a_later_day_keeps_the_theme_named_earlier_in_the_conversation(monkeypat
         }
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("nara.fio@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
     pedir(
@@ -251,7 +251,7 @@ def test_a_real_thread_keeps_or_and_not_until_the_next_date(monkeypatch):
         }
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda *_args, **_kwargs: "nao devia chamar o modelo")
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("nara.fio.operadores@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
     frases = [
@@ -320,7 +320,7 @@ def test_a_normal_thread_keeps_the_term_and_leaves_an_open_question_to_the_model
         }
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("nara.fio.normal@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
 
@@ -387,7 +387,7 @@ def test_a_thread_names_a_new_theme_and_shortens_the_later_close(monkeypatch):
         }
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("nara.tema@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
 
@@ -452,7 +452,7 @@ def test_a_date_alone_is_searched_without_a_theme(monkeypatch):
         return {"total": 0, "busca_ampla": False, "filtros": {"inicio": params.inicio, "fim": params.fim}, "decisoes": []}
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("nara.data@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
     sent = pedir(

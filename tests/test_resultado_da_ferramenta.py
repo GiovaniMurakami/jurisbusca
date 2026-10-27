@@ -4,7 +4,8 @@ from tjsp_cjsg.chat import erro_publico, mensagem
 
 
 def test_ultimos_filtros_keep_the_class_from_the_tool():
-    from tjsp_cjsg.chat import _limpar_filtros, _ultimos_filtros
+    from tjsp_cjsg.casos_de_uso.consulta.contexto import limpar_filtros
+    from tjsp_cjsg.casos_de_uso.consulta.resultado import ultimos_filtros
 
     payload = json.dumps(
         {
@@ -13,13 +14,13 @@ def test_ultimos_filtros_keep_the_class_from_the_tool():
         }
     )
 
-    filtros = _limpar_filtros(_ultimos_filtros({0: [payload]}, []))
+    filtros = limpar_filtros(ultimos_filtros({0: [payload]}, []))
 
     assert filtros == {"classe": "Apelação Criminal"}
 
 
 def test_ultimas_decisoes_read_the_tool_result():
-    from tjsp_cjsg.chat import _ultimas_decisoes
+    from tjsp_cjsg.casos_de_uso.consulta.resultado import ultimas_decisoes
 
     payload = json.dumps(
         {
@@ -37,7 +38,7 @@ def test_ultimas_decisoes_read_the_tool_result():
         }
     )
 
-    decisoes = _ultimas_decisoes({0: [payload]}, [])
+    decisoes = ultimas_decisoes({0: [payload]}, [])
 
     assert decisoes[0]["ementa"] == "ROUBO em domicílio."
 
@@ -59,7 +60,7 @@ def test_erro_publico_hides_the_token_limit():
 
 
 def test_a_cut_tool_payload_still_keeps_the_finished_decisions():
-    from tjsp_cjsg.infra.api.chat import _ultima_consulta
+    from tjsp_cjsg.casos_de_uso.consulta.resultado import ultima_consulta
 
     numero = "1532139-23.2023.8.26.0228"
     payload = json.dumps(
@@ -83,7 +84,7 @@ def test_a_cut_tool_payload_still_keeps_the_finished_decisions():
     )
     parcial = payload[: payload.rfind("SEGUNDA") + 3]
 
-    consulta = _ultima_consulta({0: [parcial[:400], parcial[400:]]}, [])
+    consulta = ultima_consulta({0: [parcial[:400], parcial[400:]]}, [])
 
     assert consulta["total"] == 12108
     assert consulta["busca_ampla"] is True

@@ -3,7 +3,8 @@ import json
 from tjsp_cjsg.casos_de_uso.consulta.contexto import _andamento, _estruturado
 from tjsp_cjsg.chat import handler
 from tjsp_cjsg.helpers.seguranca import regra
-from tjsp_cjsg.infra.api.chat import _etapa, perguntar
+from tjsp_cjsg.infra.api.agente import perguntar
+from tjsp_cjsg.infra.api.andamento import registrar_etapa
 from tjsp_cjsg.store import MemoryStore, get_store, set_store
 from tests.apoio import criar_conta, pedir
 
@@ -17,7 +18,7 @@ def test_the_owner_reads_the_steps_of_the_running_query(monkeypatch):
 
     def responder(pergunta, sessao, documento=""):
         del pergunta, sessao, documento
-        _etapa("Consultando o TJSP")
+        registrar_etapa("Consultando o TJSP")
         return "Sem decisões."
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
@@ -64,7 +65,7 @@ def test_reading_the_steps_has_its_own_limit():
 
 
 def test_a_step_without_a_conversation_is_ignored():
-    _etapa("Sem conversa")
+    registrar_etapa("Sem conversa")
     assert get_store().get("CONV#", "ANDAMENTO") is None
 
 

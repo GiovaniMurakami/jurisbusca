@@ -318,11 +318,11 @@ def test_a_matching_trt_ementa_stays_without_a_passage():
 
 def test_a_page_with_a_total_and_no_matching_text_says_the_total():
     from tjsp_cjsg.casos_de_uso.consulta.contexto import _avisos
-    from tjsp_cjsg.infra.api.chat import _resposta_lida
+    from tjsp_cjsg.infra.api.leitura import resposta_lida
 
     token = _avisos.set(("A data é a de juntada.",))
     try:
-        texto = _resposta_lida(
+        texto = resposta_lida(
             {"total": 10000, "decisoes": [], "busca_ampla": True, "filtros": {}},
             {"ementa": "teste"},
         )

@@ -140,7 +140,7 @@ def test_a_period_is_dropped_on_tjdft_and_kept_as_juntada_on_trt15(monkeypatch):
             ],
         }
 
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("nara.corte@example.com")
 
     def enviar(tribunal: str) -> str:
@@ -212,7 +212,7 @@ def test_switching_court_confirms_the_filter_and_keeps_dissidio_as_theme(monkeyp
         sessoes.append(sessao)
         return "o modelo não deveria entrar"
 
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
     token = criar_conta("nara.troca.corte@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]

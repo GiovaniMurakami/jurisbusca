@@ -40,7 +40,7 @@ def test_a_named_year_is_searched_without_asking_the_model(monkeypatch):
         }
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("nara@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
     pedir(
@@ -82,7 +82,7 @@ def test_a_class_in_the_sentence_keeps_the_term_and_uses_the_year(monkeypatch):
         return {"total": 0, "busca_ampla": False, "filtros": {}, "decisoes": []}
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("lia.classe@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
     pedir(
@@ -176,7 +176,7 @@ def test_any_class_except_civil_appeal_is_left_out_of_the_sample(monkeypatch):
         }
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("nara.classe@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
     pedir(
@@ -247,7 +247,7 @@ def test_a_saved_page_button_searches_again_without_the_model(monkeypatch):
         return "segue com o modelo"
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = criar_conta("nara.recorte@example.com")
     conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
     pedir(

@@ -12,7 +12,8 @@ A consulta segue a mesma separação do campeonato: domínio, casos de uso, infr
 - `src/tjsp_cjsg/casos_de_uso/` tem conta, conversa e assinatura. Cada ação é uma classe com `criar` e `executar`, no próprio arquivo.
 - `src/tjsp_cjsg/infra/` tem o DynamoDB, a leitura dos tribunais, as duas Lambdas e o MCP.
 - `src/tjsp_cjsg/composicao/` monta os casos de uso: `conta.py`, `conversa.py` e `assinatura.py`. `casos.py` reúne os três.
-- `src/tjsp_cjsg/handler.py` é a Lambda que o Gateway chama. `chat.py` é a Lambda da página. Os dois só encaminham.
+- `src/tjsp_cjsg/handler.py` é a Lambda que o Gateway chama. `chat.py` é a Lambda da página. Os dois só encaminham. Em `infra/api/`, `chat.py` tem só as rotas; `http.py` lê o evento e monta a resposta; `envio.py` envia a mensagem; `fio.py` e `filtro.py` leem o fio e o filtro; `leitura.py` pesquisa sem o modelo e é o único que chama `search`; `agente.py` fala com o harness; `andamento.py` grava as etapas. `casos_de_uso/consulta/resultado.py` lê o retorno da ferramenta.
+- Arquivo de código passa de 400 linhas, ou teste de 500, só se estiver em `EXCECOES` de `tests/test_tamanho.py`, e o teto ali só desce. Ao crescer, divida por responsabilidade. Os helpers de conta e de chamada à API ficam em `tests/apoio.py`.
 - `agent/system_prompt.txt` é a instrução do harness.
 - A avaliação online fica na stack: avaliador `CitacaoFiel` e configuração `TjspQualidade`, amostra de 10%. `scripts/recommend.py` pede a otimização e não aplica o texto.
 - `scripts/criar_plano_stripe.py` cria o preço na conta.

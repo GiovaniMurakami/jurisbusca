@@ -115,7 +115,7 @@ def test_an_empty_later_page_returns_the_first_page_with_decisions(monkeypatch):
         }
 
     monkeypatch.setenv("HARNESS_ARN", "arn:test")
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     texto = perguntar("whatsapp", "s" * 33, client=Client())
 
     assert "nesta página" not in texto
@@ -125,10 +125,10 @@ def test_an_empty_later_page_returns_the_first_page_with_decisions(monkeypatch):
 
 
 def test_a_requested_next_page_keeps_its_decisions(monkeypatch):
-    from tjsp_cjsg.infra.api.chat import _primeira_pagina
+    from tjsp_cjsg.infra.api.leitura import primeira_pagina
 
     called = []
-    monkeypatch.setattr("tjsp_cjsg.infra.api.chat.search", lambda *args, **kwargs: called.append(args))
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", lambda *args, **kwargs: called.append(args))
     consulta = {
         "decisoes": [{"processo": "2290737-94.2024.8.26.0000"}],
         "total": 85,
@@ -137,7 +137,7 @@ def test_a_requested_next_page_keeps_its_decisions(monkeypatch):
         "busca_ampla": True,
     }
 
-    assert _primeira_pagina("próxima página", consulta) is consulta
+    assert primeira_pagina("próxima página", consulta) is consulta
     assert called == []
 
 

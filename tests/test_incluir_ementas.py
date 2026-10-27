@@ -254,7 +254,7 @@ def test_incluir_ementas_suggests_a_cut_from_the_decisions():
 
 
 def test_incluir_ementas_rebuilds_the_answer_when_generation_hits_the_limit():
-    from tjsp_cjsg.infra.api.chat import _texto_da_consulta
+    from tjsp_cjsg.casos_de_uso.consulta.resposta import _texto_da_consulta
 
     numero = "1532139-23.2023.8.26.0228"
     consulta = {
@@ -296,7 +296,7 @@ def test_incluir_ementas_writes_the_next_steps_when_the_model_stops():
         [{"processo": numero, "ementa": "APELAÇÃO CRIMINAL. Roubo tentado."}],
     )
 
-    from tjsp_cjsg.infra.api.chat import _FECHAMENTO
+    from tjsp_cjsg.casos_de_uso.consulta.resposta import _FECHAMENTO
 
     assert texto.endswith(_FECHAMENTO)
     assert texto.count("Próximos passos") == 1
