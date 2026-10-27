@@ -111,6 +111,78 @@
 
 .conferencia-alerta { color: #b25000; background: rgba(255, 149, 0, 0.16); }
 
+button.conferencia {
+  border: 0;
+  font-family: inherit;
+  cursor: help;
+}
+
+button.conferencia:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+
+/* A dica do selo: o que foi conferido, ancorada acima do selo. */
+.dica {
+  position: fixed;
+  inset: auto;
+  width: min(20rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.dica:popover-open {
+  display: grid;
+  gap: 8px;
+  animation: previa-entra 120ms ease-out;
+}
+
+.dica-titulo { font-weight: 650; }
+
+.resposta .dica-itens {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resposta .dica-itens li,
+.resposta .dica-itens li + li {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+
+.dica-itens li::before {
+  flex: none;
+  width: 1em;
+  font-weight: 700;
+}
+
+.dica-itens li.certo::before { content: "✓"; color: #248a3d; }
+
+.dica-itens li.falha::before { content: "!"; color: #b25000; }
+
+.dica-nota { color: #6e6e73; font-size: 12px; }
+
+@supports (position-area: block-start) {
+  .dica {
+    margin: 6px 0;
+    position-area: block-start span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
 /* Decisões fechadas da busca ampla: o título, uma linha por decisão e a prévia ancorada na linha. */
 .amostra-bloco {
   margin: 16px 0;

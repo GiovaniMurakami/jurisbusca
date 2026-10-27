@@ -2,20 +2,10 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEve
 import { conferir, lerDecisao, type Decisao } from "../citacao";
 import { Icon } from "../icons";
 import { BlocoDaDecisao, Selo } from "./Decisao";
+import { SUPORTA_ANCORA, SUPORTA_HINT, SUPORTA_INTEREST } from "./suporte";
 
 /** Linhas visíveis com a amostra fechada; as outras abrem com Ver todas. */
 const LINHAS = 5;
-
-const SUPORTA_INTEREST = typeof HTMLButtonElement !== "undefined" && "interestForElement" in HTMLButtonElement.prototype;
-const SUPORTA_HINT = (() => {
-  if (typeof document === "undefined") {
-    return false;
-  }
-  const teste = document.createElement("div");
-  teste.setAttribute("popover", "hint");
-  return teste.popover === "hint";
-})();
-const SUPORTA_ANCORA = typeof CSS !== "undefined" && CSS.supports("position-area: block-end");
 
 /** As decisões fechadas da busca ampla: o título, uma linha por decisão e a prévia da ementa. */
 export function Amostra({ ocultas, termos, tribunal }: { ocultas: string[]; termos: string[]; tribunal: string }) {
@@ -204,7 +194,7 @@ function Previa({
         {...({ popover: SUPORTA_HINT ? "hint" : "manual" } as object)}
       >
         <strong className="previa-processo">{decisao.processo}</strong>
-        {conferencia ? <Selo ok={conferencia.ok} motivo={conferencia.motivo} /> : null}
+        {conferencia ? <Selo conferencia={conferencia} tribunal={tribunal} estatico /> : null}
         {meta ? <span className="previa-meta">{meta}</span> : null}
         {decisao.relator ? <span className="previa-meta">Relator: {decisao.relator}</span> : null}
         {ementa ? <span className="previa-ementa">{ementa}</span> : null}

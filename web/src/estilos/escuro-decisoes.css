@@ -37,6 +37,19 @@
 
   .previa-meta { color: #98989d; }
 
+  .dica {
+    background: #2c2c2e;
+    color: #f5f5f7;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+
+  .dica-itens li.certo::before { color: #30d158; }
+
+  .dica-itens li.falha::before { color: #ff9f0a; }
+
+  .dica-nota { color: #98989d; }
+
   ::highlight(jb-termos) { background-color: #6b5420; color: #fff8e7; }
 
   .tribunal select::picker(select) {

@@ -41,6 +41,7 @@
 @media (prefers-reduced-motion: reduce) {
   .andamento-etapas li,
   .previa:popover-open,
+  .dica:popover-open,
   .resposta .decisao,
   .painel-dialogo .painel-cartao,
   .painel-dialogo::backdrop { animation: none; }

@@ -11,7 +11,9 @@ export type Decisao = {
   link: string;
 };
 
-export type Conferencia = { ok: boolean; motivo: string };
+export type Verificacao = { ok: boolean; texto: string };
+
+export type Conferencia = { ok: boolean; motivo: string; itens: Verificacao[] };
 
 const CAMPO =
   /^(?:\d{1,2}\.\s*)?(n[úu]mero do processo|processo|classe|relator(?:\(a\))?|[óo]rg[ãa]o julgador|data d[eo] julgamento|link|ementa)\s*:\s*(.*)$/i;
@@ -109,17 +111,37 @@ export function conferir(decisao: Decisao, tribunal: string): Conferencia | null
     return null;
   }
   const [, sequencia, digito, ano, ramo, regiao, origem] = numero;
-  if (98 - mod97(`${sequencia}${ano}${ramo}${regiao}${origem}00`) !== Number(digito)) {
-    return { ok: false, motivo: "O dígito verificador do número não confere." };
-  }
+  const itens: Verificacao[] = [];
+  const digitoConfere = 98 - mod97(`${sequencia}${ano}${ramo}${regiao}${origem}00`) === Number(digito);
+  itens.push({
+    ok: digitoConfere,
+    texto: digitoConfere
+      ? "O dígito verificador do número CNJ confere."
+      : "O dígito verificador do número CNJ não confere.",
+  });
   const esperado = ramoEsperado(tribunal);
-  if (esperado && (esperado.j !== ramo || esperado.tr !== regiao)) {
-    return { ok: false, motivo: `O número não é do ${tribunal}.` };
+  if (esperado) {
+    const doTribunal = esperado.j === ramo && esperado.tr === regiao;
+    itens.push({
+      ok: doTribunal,
+      texto: doTribunal
+        ? `O número indica o ${tribunal} (${ramo}.${regiao}).`
+        : `O número indica outro tribunal (${ramo}.${regiao}), não o ${tribunal}.`,
+    });
   }
-  if (decisao.link && !hostConfere(decisao.link, tribunal)) {
-    return { ok: false, motivo: `O link não fica no site do ${tribunal}.` };
+  if (decisao.link) {
+    const noSite = hostConfere(decisao.link, tribunal);
+    itens.push({
+      ok: noSite,
+      texto: noSite ? `O link abre no site do ${tribunal}.` : `O link não fica no site do ${tribunal}.`,
+    });
   }
-  return { ok: true, motivo: `Número CNJ válido, do ${tribunal}, com o link no site do tribunal.` };
+  const falha = itens.find((item) => !item.ok);
+  return {
+    ok: !falha,
+    motivo: falha ? falha.texto : `Número CNJ válido, do ${tribunal}, com o link no site do tribunal.`,
+    itens,
+  };
 }
 
 export function citacao(decisao: Decisao, tribunal: string, link = decisao.link): string {
