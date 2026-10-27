@@ -130,6 +130,18 @@ const TRACOS: Record<string, ReactNode> = {
     </>
   ),
   lua: <path d="M16.5 3.5a8.5 8.5 0 1 0 4 14.2A7 7 0 0 1 16.5 3.5z" />,
+  copiar: (
+    <>
+      <rect x="8" y="8" width="11" height="11" rx="2" />
+      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+    </>
+  ),
+  baixar: (
+    <>
+      <path d="M12 4v11M7 10.5l5 5 5-5" />
+      <path d="M5 19.5h14" />
+    </>
+  ),
 };
 
 export function Icon({ nome }: { nome: keyof typeof TRACOS }) {

@@ -1,4 +1,4 @@
-import { FormEvent, ReactNode, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { api, enderecoDoMcp } from "./api";
 import { Wordmark } from "./brand";
 import { Esqueleto } from "./Skeleton";
@@ -386,10 +386,21 @@ export function Aceite({
   );
 }
 
+// Com closedby, o navegador fecha no clique fora e no Esc. Sem ele, o clique no fundo fecha por aqui.
+const FECHA_SOZINHO = typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype;
+
 export function PainelApagar({ onFechar, onApagada }: { onFechar: () => void; onApagada: () => void }) {
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const dialogo = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const atual = dialogo.current;
+    if (atual && !atual.open) {
+      atual.showModal();
+    }
+  }, []);
 
   async function confirmar(event: FormEvent) {
     event.preventDefault();
@@ -405,14 +416,24 @@ export function PainelApagar({ onFechar, onApagada }: { onFechar: () => void; on
   }
 
   return (
-    <div className="painel" role="presentation" onClick={enviando ? undefined : onFechar}>
-      <form
-        className="painel-cartao"
-        role="dialog"
-        aria-labelledby="apagar-titulo"
-        onSubmit={confirmar}
-        onClick={(event) => event.stopPropagation()}
-      >
+    <dialog
+      ref={dialogo}
+      className="painel-dialogo"
+      aria-labelledby="apagar-titulo"
+      onClose={onFechar}
+      onCancel={(event) => {
+        if (enviando) {
+          event.preventDefault();
+        }
+      }}
+      onClick={(event) => {
+        if (!FECHA_SOZINHO && !enviando && event.target === event.currentTarget) {
+          event.currentTarget.close();
+        }
+      }}
+      {...({ closedby: enviando ? "none" : "any" } as object)}
+    >
+      <form className="painel-cartao" onSubmit={confirmar}>
         <p className="olho">Conta</p>
         <h2 id="apagar-titulo">Apagar conta</h2>
         <p>As conversas, os links compartilhados e a assinatura no Stripe saem juntos. A sessão nos outros aparelhos deixa de valer.</p>
@@ -430,10 +451,12 @@ export function PainelApagar({ onFechar, onApagada }: { onFechar: () => void; on
           <button type="submit" className="perigo" disabled={enviando} aria-busy={enviando}>
             {enviando ? <Esqueleto className="esqueleto-no-botao" /> : "Apagar conta"}
           </button>
-          <button type="button" className="secundario" disabled={enviando} onClick={onFechar}>Cancelar</button>
+          <button type="button" className="secundario" disabled={enviando} onClick={() => dialogo.current?.close()}>
+            Cancelar
+          </button>
         </div>
       </form>
-    </div>
+    </dialog>
   );
 }
 

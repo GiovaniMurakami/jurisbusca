@@ -698,3 +698,399 @@ html:active-view-transition-type(avanca)::view-transition-new(root) { animation:
 
   .item .apagar:hover { background: rgba(255, 69, 58, 0.16); }
 }
+
+/* Andamento da consulta: etapas feitas, a etapa atual com o tempo e o Cancelar. */
+.espera.andamento {
+  display: grid;
+  gap: 6px;
+  align-items: start;
+  width: min(26rem, 100%);
+}
+
+.andamento-atual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.andamento-etapas {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.andamento-etapas li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  animation: etapa-entra 220ms ease both;
+}
+
+.andamento-etapas li::before {
+  content: "✓";
+  color: #248a3d;
+  font-weight: 700;
+}
+
+.andamento-tempo {
+  margin-left: auto;
+  padding-left: 12px;
+  color: #8e8e93;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.andamento-cancelar {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 999px;
+  background: transparent;
+  color: #1d1d1f;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.andamento-cancelar:hover { background: rgba(0, 0, 0, 0.05); }
+
+@keyframes etapa-entra { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Cada decisão: selo da conferência e a cópia da citação. */
+.resposta .decisao + .decisao { margin-top: 16px; }
+
+.resposta .decisao:focus { outline: none; }
+
+.resposta .decisao[id] { scroll-margin-top: 24px; }
+
+.decisao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.resposta .decisao-copiar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  background: transparent;
+  color: #007aff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.resposta .decisao-copiar:hover { background: rgba(0, 122, 255, 0.08); }
+
+.decisao-copiar .icone-svg,
+.conferencia .icone-svg,
+.previa-chip .icone-svg { width: 14px; height: 14px; }
+
+.conferencia {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 590;
+}
+
+.conferencia-ok { color: #248a3d; background: rgba(52, 199, 89, 0.14); }
+
+.conferencia-alerta { color: #b25000; background: rgba(255, 149, 0, 0.16); }
+
+/* Decisões fechadas da busca ampla: um chip por processo e a prévia ancorada no chip. */
+.previas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.resposta .previas li { margin: 0; }
+
+.previa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 999px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.previa-chip:hover,
+.previa-chip:focus-visible { border-color: #007aff; color: #007aff; }
+
+.previa-chip .icone-svg { color: #248a3d; }
+
+.previa {
+  position: fixed;
+  inset: auto;
+  width: min(22rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 14px;
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.previa:popover-open {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  animation: previa-entra 140ms ease-out;
+}
+
+.previa-processo { font-variant-numeric: tabular-nums; }
+
+.previa-meta { color: #6e6e73; }
+
+.previa-ementa { margin-top: 4px; }
+
+@supports (position-area: block-end) {
+  .previa {
+    margin: 6px 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+@keyframes previa-entra { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+
+/* Termos da busca na ementa pela Custom Highlight API; sem ela, o <mark> continua. */
+::highlight(jb-termos) {
+  background-color: #ffe8a3;
+  color: inherit;
+}
+
+/* A caixa da pergunta cresce com o texto. */
+@supports (field-sizing: content) {
+  .compositor textarea {
+    field-sizing: content;
+    min-height: 52px;
+    max-height: min(40vh, 18rem);
+    resize: none;
+  }
+}
+
+/* Seletor de tribunal customizável onde o navegador aceita base-select. */
+@supports (appearance: base-select) {
+  .tribunal select,
+  .tribunal select::picker(select) { appearance: base-select; }
+
+  .tribunal select::picker-icon { display: none; }
+
+  .tribunal select::picker(select) {
+    margin-top: 6px;
+    padding: 6px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+    max-height: min(60vh, 26rem);
+  }
+
+  .tribunal optgroup {
+    color: #6e6e73;
+    font-size: 12px;
+  }
+
+  .tribunal option {
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: #1d1d1f;
+    font-size: 14px;
+    font-weight: 450;
+    line-height: 1.3;
+  }
+
+  .tribunal option:hover,
+  .tribunal option:focus-visible {
+    background: rgba(0, 122, 255, 0.1);
+    outline: none;
+  }
+
+  .tribunal option:checked { font-weight: 590; }
+
+  .tribunal option::checkmark { color: #007aff; }
+
+  .tribunal option:disabled { color: #8e8e93; }
+}
+
+/* Apagar a conta abre num <dialog> modal: Esc e clique fora fecham (closedby="any"). */
+.painel-dialogo {
+  width: min(420px, calc(100% - 48px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
+.painel-dialogo::backdrop { background: rgba(0, 0, 0, 0.45); }
+
+.painel-dialogo .painel-cartao { width: 100%; }
+
+@supports selector(:open) {
+  .painel-dialogo:open .painel-cartao { animation: painel-entra 280ms cubic-bezier(0.2, 0.9, 0.2, 1); }
+
+  .painel-dialogo:open::backdrop { animation: fundo-entra 240ms ease; }
+
+  .resposta details.amostra:open > summary::before { rotate: 90deg; }
+}
+
+.resposta details.amostra > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+}
+
+.resposta details.amostra > summary::-webkit-details-marker { display: none; }
+
+.resposta details.amostra > summary::before {
+  content: "›";
+  font-size: 18px;
+  line-height: 1;
+  transition: rotate 180ms ease;
+}
+
+@keyframes painel-entra { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
+
+@keyframes fundo-entra { from { opacity: 0; } }
+
+@media (max-width: 800px) {
+  .painel-dialogo {
+    width: 100%;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
+    margin: auto 0 0;
+  }
+
+  .painel-dialogo .painel-cartao { border-radius: 24px 24px 0 0; }
+
+  @supports selector(:open) {
+    .painel-dialogo:open .painel-cartao { animation-name: painel-sobe; }
+  }
+}
+
+@keyframes painel-sobe { from { transform: translateY(100%); } }
+
+/* Animações ligadas à rolagem: progresso da leitura do fio, sombra do topo e decisões que entram na vista. */
+@supports (animation-timeline: scroll()) {
+  .conversa { timeline-scope: --fio; }
+
+  .fio { scroll-timeline: --fio block; }
+
+  .barra { position: relative; }
+
+  .barra::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 2px;
+    background: #007aff;
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    pointer-events: none;
+    animation: progresso-do-fio linear both;
+    animation-timeline: --fio;
+  }
+
+  .topo {
+    animation: topo-rolado linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 120px;
+  }
+
+  .resposta .decisao {
+    animation: decisao-na-vista linear both;
+    animation-timeline: view();
+    animation-range: entry 0 entry 160px;
+  }
+}
+
+@keyframes progresso-do-fio { to { transform: scaleX(1); } }
+
+@keyframes topo-rolado { to { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); } }
+
+@keyframes decisao-na-vista { from { opacity: 0.4; transform: translateY(12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .andamento-etapas li,
+  .previa:popover-open,
+  .resposta .decisao,
+  .painel-dialogo .painel-cartao,
+  .painel-dialogo::backdrop { animation: none; }
+
+  .resposta details.amostra > summary::before { transition: none; }
+}
+
+:root[data-tema="escuro"] {
+  .andamento-etapas li::before { color: #30d158; }
+
+  .andamento-cancelar { border-color: rgba(255, 255, 255, 0.18); color: #f5f5f7; }
+
+  .andamento-cancelar:hover { background: rgba(255, 255, 255, 0.08); }
+
+  .resposta .decisao-copiar { border-color: rgba(255, 255, 255, 0.16); color: #409cff; }
+
+  .conferencia-ok { color: #30d158; background: rgba(48, 209, 88, 0.16); }
+
+  .conferencia-alerta { color: #ff9f0a; background: rgba(255, 159, 10, 0.18); }
+
+  .previa-chip { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); }
+
+  .previa-chip .icone-svg { color: #30d158; }
+
+  .previa {
+    background: #2c2c2e;
+    color: #f5f5f7;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  }
+
+  .previa-meta { color: #98989d; }
+
+  ::highlight(jb-termos) { background-color: #6b5420; color: #fff8e7; }
+
+  .tribunal select::picker(select) {
+    background: #2c2c2e;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  }
+
+  .tribunal option { color: #f5f5f7; }
+
+  .tribunal option:hover,
+  .tribunal option:focus-visible { background: rgba(10, 132, 255, 0.24); }
+
+  .barra::after { background: #0a84ff; }
+}

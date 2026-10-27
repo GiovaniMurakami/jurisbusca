@@ -1,4 +1,5 @@
-import { Fragment, ReactNode } from "react";
+import { Fragment, ReactNode, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { citacao, conferir, copiarTexto, lerDecisao, tribunalDaResposta, type Decisao } from "./citacao";
 import { acoesDaResposta, ehCampo, ehFechamento, fraseDoPasso, paginaDaConsulta, partirDestaque, partirResposta, podeVerMais, prepararResposta, termosDaConsulta, urlDeCampo, type RecortePedido } from "./formatAnswer";
 import { Icon } from "./icons";
 
@@ -34,24 +35,51 @@ export function Answer({
   const termos = termosDaConsulta(preparado);
   const acoes = onRecorte ? acoesDaResposta(preparado) : [];
   const ampla = /a busca é ampla/i.test(preparado);
+  const tribunal = tribunalDaResposta(preparado);
   const visiveis = ampla ? partes.decisoes.slice(0, 1) : partes.decisoes;
   const ocultas = ampla ? partes.decisoes.slice(1) : [];
+  const base = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const amostraRef = useRef<HTMLDetailsElement>(null);
+
+  function mostrarOculta(index: number) {
+    const amostra = amostraRef.current;
+    if (!amostra) {
+      return;
+    }
+    amostra.open = true;
+    window.requestAnimationFrame(() => {
+      const alvo = document.getElementById(`${base}-oculta-${index}`);
+      const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      alvo?.scrollIntoView({ block: "start", behavior: suave ? "smooth" : "auto" });
+      alvo?.focus({ preventScroll: true });
+    });
+  }
+
   return (
     <article>
       {partes.antes ? <Trecho text={partes.antes} termos={termos} onRecorte={onRecorte} /> : null}
       {ampla && partes.depois ? <Trecho text={partes.depois} termos={termos} onRecorte={onRecorte} /> : null}
       {visiveis.map((decisao, index) => (
-        <Trecho text={decisao} termos={termos} key={`decisao-${index}`} />
+        <BlocoDaDecisao texto={decisao} termos={termos} tribunal={tribunal} key={`decisao-${index}`} />
       ))}
       {ocultas.length ? (
-        <details className="amostra">
-          <summary>
-            {ocultas.length === 1 ? "Outra decisão da amostra" : `Outras ${ocultas.length} decisões da amostra`}
-          </summary>
-          {ocultas.map((decisao, index) => (
-            <Trecho text={decisao} termos={termos} key={`oculta-${index}`} />
-          ))}
-        </details>
+        <>
+          <Previas decisoes={ocultas.map(lerDecisao)} tribunal={tribunal} base={base} onEscolher={mostrarOculta} />
+          <details className="amostra" ref={amostraRef}>
+            <summary>
+              {ocultas.length === 1 ? "Outra decisão da amostra" : `Outras ${ocultas.length} decisões da amostra`}
+            </summary>
+            {ocultas.map((decisao, index) => (
+              <BlocoDaDecisao
+                texto={decisao}
+                termos={termos}
+                tribunal={tribunal}
+                id={`${base}-oculta-${index}`}
+                key={`oculta-${index}`}
+              />
+            ))}
+          </details>
+        </>
       ) : null}
       {!ampla && partes.depois ? <Trecho text={partes.depois} termos={termos} onRecorte={onRecorte} /> : null}
       {acoes.length ? (
@@ -264,8 +292,74 @@ function Trecho({
   return <>{blocks}</>;
 }
 
+const SUPORTA_HIGHLIGHT = typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
+const SUPORTA_INTEREST = typeof HTMLButtonElement !== "undefined" && "interestForElement" in HTMLButtonElement.prototype;
+const SUPORTA_HINT = (() => {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  const teste = document.createElement("div");
+  teste.setAttribute("popover", "hint");
+  return teste.popover === "hint";
+})();
+const SUPORTA_ANCORA = typeof CSS !== "undefined" && CSS.supports("position-area: block-end");
+
+// Uma Highlight só, com as faixas de todas as ementas na tela. O texto da ementa fica sem <mark>.
+const FAIXAS = new Map<object, Range[]>();
+
+function publicarFaixas() {
+  const todas = [...FAIXAS.values()].flat();
+  if (todas.length) {
+    CSS.highlights.set("jb-termos", new Highlight(...todas));
+  } else {
+    CSS.highlights.delete("jb-termos");
+  }
+}
+
 function Ementa({ texto, termos }: { texto: string; termos: string[] }) {
   const limpo = texto.replace(/\s+/g, " ").trim();
+  const ref = useRef<HTMLQuoteElement>(null);
+  const chaveTermos = termos.join("|");
+
+  useLayoutEffect(() => {
+    const raiz = ref.current;
+    if (!SUPORTA_HIGHLIGHT || !raiz || !chaveTermos) {
+      return;
+    }
+    const dono = {};
+    const faixas: Range[] = [];
+    const caminho = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+    for (let no = caminho.nextNode(); no; no = caminho.nextNode()) {
+      if (no.parentElement?.closest(".rotulo")) {
+        continue;
+      }
+      let cursor = 0;
+      for (const parte of partirDestaque(no.textContent ?? "", chaveTermos.split("|"))) {
+        if (parte.destaque) {
+          const faixa = new Range();
+          faixa.setStart(no, cursor);
+          faixa.setEnd(no, cursor + parte.texto.length);
+          faixas.push(faixa);
+        }
+        cursor += parte.texto.length;
+      }
+    }
+    FAIXAS.set(dono, faixas);
+    publicarFaixas();
+    return () => {
+      FAIXAS.delete(dono);
+      publicarFaixas();
+    };
+  }, [limpo, chaveTermos]);
+
+  if (SUPORTA_HIGHLIGHT) {
+    return (
+      <blockquote className="ementa" ref={ref}>
+        <span className="rotulo">Ementa</span>
+        {inline(limpo)}
+      </blockquote>
+    );
+  }
   const partes = partirDestaque(limpo, termos);
   return (
     <blockquote className="ementa">
@@ -274,6 +368,210 @@ function Ementa({ texto, termos }: { texto: string; termos: string[] }) {
         parte.destaque ? <mark key={index}>{parte.texto}</mark> : <Fragment key={index}>{inline(parte.texto)}</Fragment>
       ))}
     </blockquote>
+  );
+}
+
+function BlocoDaDecisao({ texto, termos, tribunal, id }: { texto: string; termos: string[]; tribunal: string; id?: string }) {
+  const decisao = lerDecisao(texto);
+  return (
+    <section className="decisao" id={id} tabIndex={id ? -1 : undefined}>
+      <Trecho text={texto} termos={termos} />
+      {decisao.processo ? <AcoesDaDecisao decisao={decisao} tribunal={tribunal} /> : null}
+    </section>
+  );
+}
+
+function AcoesDaDecisao({ decisao, tribunal }: { decisao: Decisao; tribunal: string }) {
+  const [copia, setCopia] = useState<"" | "ok" | "erro">("");
+  const conferencia = conferir(decisao, tribunal);
+
+  useEffect(() => {
+    if (!copia) {
+      return;
+    }
+    const espera = window.setTimeout(() => setCopia(""), 2000);
+    return () => window.clearTimeout(espera);
+  }, [copia]);
+
+  function copiar() {
+    const link = decisao.link ? openDecision(decisao.link) : "";
+    copiarTexto(citacao(decisao, tribunal, link)).then(
+      () => setCopia("ok"),
+      () => setCopia("erro"),
+    );
+  }
+
+  return (
+    <div className="decisao-acoes">
+      {conferencia ? <Selo ok={conferencia.ok} motivo={conferencia.motivo} /> : null}
+      <button type="button" className="decisao-copiar" onClick={copiar}>
+        <Icon nome={copia === "ok" ? "check" : "copiar"} />
+        <span aria-live="polite">
+          {copia === "ok" ? "Citação copiada" : copia === "erro" ? "Não foi possível copiar" : "Copiar citação"}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function Selo({ ok, motivo }: { ok: boolean; motivo: string }) {
+  return (
+    <span className={ok ? "conferencia conferencia-ok" : "conferencia conferencia-alerta"} title={motivo}>
+      <Icon nome={ok ? "check" : "fechar"} />
+      {ok ? "Conferida" : "Conferir"}
+      <span className="sr">. {motivo}</span>
+    </span>
+  );
+}
+
+function Previas({
+  decisoes,
+  tribunal,
+  base,
+  onEscolher,
+}: {
+  decisoes: Decisao[];
+  tribunal: string;
+  base: string;
+  onEscolher: (index: number) => void;
+}) {
+  return (
+    <ul className="previas" aria-label="Decisões fechadas da amostra">
+      {decisoes.map((decisao, index) =>
+        decisao.processo ? (
+          <Previa
+            key={`${decisao.processo}-${index}`}
+            decisao={decisao}
+            tribunal={tribunal}
+            id={`${base}-previa-${index}`}
+            onEscolher={() => onEscolher(index)}
+          />
+        ) : null,
+      )}
+    </ul>
+  );
+}
+
+function Previa({
+  decisao,
+  tribunal,
+  id,
+  onEscolher,
+}: {
+  decisao: Decisao;
+  tribunal: string;
+  id: string;
+  onEscolher: () => void;
+}) {
+  const botao = useRef<HTMLButtonElement>(null);
+  const cartao = useRef<HTMLDivElement>(null);
+  const espera = useRef(0);
+  const conferencia = conferir(decisao, tribunal);
+  const ancora = `--${id}`;
+  const meta = [decisao.classe, decisao.orgao, decisao.data].filter(Boolean).join(" · ");
+  const ementa = decisao.ementa.length > 280 ? `${decisao.ementa.slice(0, 280).trimEnd()}…` : decisao.ementa;
+
+  useEffect(() => () => window.clearTimeout(espera.current), []);
+
+  function aberto(): boolean {
+    return Boolean(cartao.current?.matches(":popover-open"));
+  }
+
+  function posicionar() {
+    const alvo = botao.current;
+    const caixa = cartao.current;
+    if (SUPORTA_ANCORA || !alvo || !caixa) {
+      return;
+    }
+    const lugar = alvo.getBoundingClientRect();
+    const altura = caixa.offsetHeight;
+    const largura = caixa.offsetWidth;
+    let topo = lugar.bottom + 6;
+    if (topo + altura > window.innerHeight - 8) {
+      topo = Math.max(8, lugar.top - altura - 6);
+    }
+    const esquerda = Math.max(8, Math.min(lugar.left, window.innerWidth - largura - 8));
+    caixa.style.top = `${topo}px`;
+    caixa.style.left = `${esquerda}px`;
+  }
+
+  function mostrar() {
+    window.clearTimeout(espera.current);
+    espera.current = window.setTimeout(() => {
+      const caixa = cartao.current;
+      if (!caixa || aberto()) {
+        return;
+      }
+      try {
+        (caixa.showPopover as (opcoes?: { source?: HTMLElement }) => void).call(caixa, { source: botao.current ?? undefined });
+      } catch {
+        caixa.showPopover();
+      }
+      posicionar();
+    }, 280);
+  }
+
+  function esconder() {
+    window.clearTimeout(espera.current);
+    espera.current = window.setTimeout(() => {
+      if (aberto()) {
+        cartao.current?.hidePopover();
+      }
+    }, 140);
+  }
+
+  const declarativo = SUPORTA_INTEREST ? { interestfor: id } : {};
+  const porEventos = SUPORTA_INTEREST
+    ? {}
+    : {
+        onPointerEnter: (event: PointerEvent) => {
+          if (event.pointerType === "mouse") {
+            mostrar();
+          }
+        },
+        onPointerLeave: esconder,
+        onFocus: mostrar,
+        onBlur: esconder,
+      };
+
+  return (
+    <li>
+      <button
+        ref={botao}
+        type="button"
+        className="previa-chip"
+        style={{ anchorName: ancora } as CSSProperties}
+        aria-describedby={id}
+        onClick={() => {
+          window.clearTimeout(espera.current);
+          if (aberto()) {
+            cartao.current?.hidePopover();
+          }
+          onEscolher();
+        }}
+        {...(declarativo as object)}
+        {...porEventos}
+      >
+        {conferencia?.ok ? <Icon nome="check" /> : null}
+        {decisao.processo}
+      </button>
+      <div
+        ref={cartao}
+        id={id}
+        className="previa"
+        role="tooltip"
+        style={{ positionAnchor: ancora } as CSSProperties}
+        onPointerEnter={() => window.clearTimeout(espera.current)}
+        onPointerLeave={esconder}
+        {...({ popover: SUPORTA_HINT ? "hint" : "manual" } as object)}
+      >
+        <strong className="previa-processo">{decisao.processo}</strong>
+        {conferencia ? <Selo ok={conferencia.ok} motivo={conferencia.motivo} /> : null}
+        {meta ? <span className="previa-meta">{meta}</span> : null}
+        {decisao.relator ? <span className="previa-meta">Relator: {decisao.relator}</span> : null}
+        {ementa ? <span className="previa-ementa">{ementa}</span> : null}
+      </div>
+    </li>
   );
 }
 

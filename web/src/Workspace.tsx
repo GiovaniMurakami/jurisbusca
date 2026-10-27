@@ -1,6 +1,8 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Andamento } from "./Andamento";
 import { Answer } from "./Answer";
 import { ApiError, Conversa, ConversaAberta, Mensagem, api } from "./api";
+import { baixar, conversaEmMarkdown, conversaEmWord, nomeDoArquivo } from "./citacao";
 import { Atalho, ariaAtalho, emCampo, useAtalhos } from "./atalhos";
 import { PilhaDeAvisos, useAvisos } from "./Avisos";
 import { alterarRenovacao, type Assinatura } from "./billing";
@@ -87,6 +89,8 @@ export function Workspace({
   const renovandoRef = useRef(false);
   const envioRef = useRef(0);
   const ocupadoRef = useRef(false);
+  const cancelarRef = useRef<AbortController | null>(null);
+  const [emEnvio, setEmEnvio] = useState<{ conversa: string; envio: string } | null>(null);
   const apagando = useRef(new Set<string>());
   const exclusoes = useRef(new Set<Promise<void>>());
   const ultimaLista = useRef(0);
@@ -375,20 +379,26 @@ export function Workspace({
     setDestaque("pendente");
     tocar("sai");
     let novaId = "";
+    const controle = new AbortController();
+    cancelarRef.current = controle;
     try {
       let id = aberta?.id;
       if (!id) {
-        const created = await api<Conversa>("/conversations", { method: "POST" });
+        const created = await api<Conversa>("/conversations", { method: "POST", signal: controle.signal });
         id = created.id;
         novaId = created.id;
       }
       lembrarEnvio(id, texto);
+      const andamento = crypto.randomUUID();
+      setEmEnvio({ conversa: id, envio: andamento });
       const saved = await api<ConversaAberta>(`/conversations/${id}/messages`, {
         method: "POST",
+        signal: controle.signal,
         body: JSON.stringify({
           pergunta: texto,
           documento: anexo,
           tribunal,
+          andamento,
           ...(pedido ? { recorte: pedido } : {}),
         }),
       });
@@ -409,6 +419,23 @@ export function Workspace({
       }
       tocar("chega");
     } catch (error) {
+      if (controle.signal.aborted) {
+        if (envioRef.current === envio) {
+          setPendente(null);
+          setDestaque("");
+          setPergunta((atual) => (atual.trim() ? atual : texto));
+        }
+        const cancelada = novaId || aberta?.id || "";
+        if (cancelada) {
+          apagarCache(chaveConversa(cancelada));
+          acompanharCancelada(cancelada, aberta?.id === cancelada ? aberta.mensagens.length : 0);
+        }
+        avisos.mostrar({
+          texto: "Consulta cancelada nesta tela. Se o tribunal ainda responder, a resposta entra na conversa.",
+          duracao: 7000,
+        });
+        return;
+      }
       if (novaId) {
         await api(`/conversations/${novaId}`, { method: "DELETE" }).catch(() => undefined);
         mexerNaLista((current) => current.filter((item) => item.id !== novaId));
@@ -425,11 +452,54 @@ export function Workspace({
       }
       fail(error, onUnauthorized, setErro);
     } finally {
+      if (cancelarRef.current === controle) {
+        cancelarRef.current = null;
+      }
       if (envioRef.current === envio) {
         ocupadoRef.current = false;
         setEnviando(false);
+        setEmEnvio(null);
       }
     }
+  }
+
+  function cancelarEnvio() {
+    cancelarRef.current?.abort();
+  }
+
+  /** O servidor pode terminar a consulta cancelada; a resposta entra na conversa quando for gravada. */
+  function acompanharCancelada(id: string, contagem: number) {
+    let tentativas = 0;
+    const seguir = () => {
+      tentativas += 1;
+      api<ConversaAberta>(`/conversations/${id}`)
+        .then((fresca) => {
+          if (fresca.mensagens.length > contagem) {
+            gravarCache(chaveConversa(id), fresca);
+            mexerNaLista((atual) => [resumoDe(fresca), ...atual.filter((item) => item.id !== id)]);
+            setAberta((atual) => (atual?.id === id && !ocupadoRef.current ? fresca : atual));
+            return;
+          }
+          if (tentativas < 8) {
+            window.setTimeout(seguir, 4000);
+          }
+        })
+        .catch(() => undefined);
+    };
+    window.setTimeout(seguir, 4000);
+  }
+
+  function exportar(formato: "md" | "doc") {
+    if (!aberta?.mensagens.length) {
+      return;
+    }
+    const titulo = aberta.titulo || "Conversa";
+    if (formato === "md") {
+      baixar(nomeDoArquivo(titulo, "md"), conversaEmMarkdown(titulo, aberta.mensagens), "text/markdown;charset=utf-8");
+    } else {
+      baixar(nomeDoArquivo(titulo, "doc"), conversaEmWord(titulo, aberta.mensagens), "application/msword");
+    }
+    avisos.mostrar({ texto: formato === "md" ? "Conversa exportada em Markdown." : "Conversa exportada para o Word." });
   }
 
   /** Tira a conversa da lista e guarda o lugar dela para o desfazer. */
@@ -648,6 +718,22 @@ export function Workspace({
             rotulo: "Copiar link de compartilhamento",
             icone: "compartilhar" as const,
             fazer: () => void compartilhar(aberta.id),
+          },
+          {
+            id: "exportar-md",
+            grupo: "Esta conversa",
+            rotulo: "Exportar em Markdown",
+            icone: "baixar" as const,
+            palavras: "baixar download md texto",
+            fazer: () => exportar("md"),
+          },
+          {
+            id: "exportar-doc",
+            grupo: "Esta conversa",
+            rotulo: "Exportar para o Word",
+            icone: "documento" as const,
+            palavras: "baixar download doc docx word",
+            fazer: () => exportar("doc"),
           },
           {
             id: "arquivar",
@@ -1050,7 +1136,15 @@ export function Workspace({
               </p>
             </div>
           )}
-          {enviando ? (
+          {enviando && emEnvio ? (
+            <Andamento
+              key={emEnvio.envio}
+              conversa={emEnvio.conversa}
+              envio={emEnvio.envio}
+              tribunal={tribunal}
+              onCancelar={cancelarEnvio}
+            />
+          ) : enviando ? (
             <div className="fala">
               <Retrato />
               <p className="espera" role="status">
