@@ -277,30 +277,6 @@ paths:
           $ref: "#/components/responses/PedidoInvalido"
         "401":
           $ref: "#/components/responses/SemSessao"
-  /conta/conexao:
-    post:
-      tags: [conta]
-      summary: Gera o token da conexão MCP
-      operationId: abrirConexao
-      description: |
-        Exige o cookie da página e o aceite dos termos. Devolve o endereço e o
-        token uma vez. Um token novo substitui o anterior. Vale 90 dias e sai
-        quando a senha troca ou a conta é apagada.
-      responses:
-        "200":
-          description: Endereço e token da conexão.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [url, token]
-                properties:
-                  url:
-                    type: string
-                  token:
-                    type: string
-        "401":
-          $ref: "#/components/responses/SemSessao"
   /conta:
     delete:
       tags: [conta]
@@ -706,9 +682,10 @@ paths:
       summary: MCP público, sem processo local
       operationId: mcpRemoto
       description: |
-        JSON-RPC do MCP. A autorização é `Authorization: Bearer` com o token de
-        `POST /conta/conexao`, ou o cookie da página. `Mcp-Session-Id` continua
-        a memória do agente. Sem sessão, a resposta é 401.
+        JSON-RPC do MCP. A autorização é `Authorization: Bearer` com o acesso
+        que `/oauth/token` devolveu, ou o cookie da página. `Mcp-Session-Id`
+        continua a memória do agente. Sem sessão, a resposta é 401 com
+        `WWW-Authenticate` apontando para a descoberta do OAuth.
       responses:
         "200":
           description: Resposta JSON-RPC.

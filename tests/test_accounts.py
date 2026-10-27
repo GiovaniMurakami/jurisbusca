@@ -1321,7 +1321,7 @@ def test_homolog_publishes_its_own_mcp_address(monkeypatch):
     assert _url_publica() == "https://api.jurisbusca.com.br/mcp"
 
 
-def test_a_remote_mcp_searches_with_the_account_token(monkeypatch):
+def test_a_remote_mcp_searches_with_the_login_access(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("MCP_URL", "https://api.jurisbusca.com.br/mcp")
     vistas = []
@@ -1340,13 +1340,10 @@ def test_a_remote_mcp_searches_with_the_account_token(monkeypatch):
     set_pagamento(_Pagamento())
     try:
         token = _conta("ia@example.com")
-        criada = _request("POST", "/conta/conexao", cookie=token)
-        corpo = json.loads(criada["body"])
+        corpo = {"token": _acesso_pelo_login("ia@example.com")}
         sessao = "12345678-1234-1234-1234-123456789abc"
 
-        assert criada["statusCode"] == 200
-        assert corpo["url"] == "https://api.jurisbusca.com.br/mcp"
-        assert "token" not in criada["headers"].get("set-cookie", "")
+        assert _request("POST", "/conta/conexao", cookie=token)["statusCode"] == 404
 
         sem_token = handler(
             {
@@ -1395,6 +1392,61 @@ def test_a_remote_mcp_searches_with_the_account_token(monkeypatch):
         assert revogada["statusCode"] == 401
     finally:
         set_pagamento(None)
+
+
+def _acesso_pelo_login(email: str) -> str:
+    """O access token que a IA recebe depois do login por OAuth."""
+    import base64
+    import hashlib
+    from urllib.parse import parse_qs, urlencode, urlparse
+
+    volta = "http://localhost:8787/callback"
+    verificador = "v" * 48
+    desafio = base64.urlsafe_b64encode(hashlib.sha256(verificador.encode()).digest()).rstrip(b"=").decode()
+
+    def chamar(caminho: str, corpo: str, tipo: str) -> dict:
+        return handler(
+            {
+                "requestContext": {"http": {"method": "POST", "path": caminho}},
+                "headers": {"content-type": tipo},
+                "body": corpo,
+            },
+            None,
+        )
+
+    registro = json.loads(
+        chamar("/oauth/register", json.dumps({"client_name": "Cursor", "redirect_uris": [volta]}), "application/json")["body"]
+    )
+    autorizacao = chamar(
+        "/oauth/authorize",
+        urlencode(
+            {
+                "response_type": "code",
+                "client_id": registro["client_id"],
+                "redirect_uri": volta,
+                "code_challenge": desafio,
+                "code_challenge_method": "S256",
+                "email": email,
+                "password": "senha-forte",
+            }
+        ),
+        "application/x-www-form-urlencoded",
+    )
+    codigo = parse_qs(urlparse(autorizacao["headers"]["location"]).query)["code"][0]
+    troca = chamar(
+        "/oauth/token",
+        urlencode(
+            {
+                "grant_type": "authorization_code",
+                "code": codigo,
+                "redirect_uri": volta,
+                "client_id": registro["client_id"],
+                "code_verifier": verificador,
+            }
+        ),
+        "application/x-www-form-urlencoded",
+    )
+    return json.loads(troca["body"])["access_token"]
 
 
 def _request(method: str, path: str, body: dict | None = None, cookie: str = "") -> dict:

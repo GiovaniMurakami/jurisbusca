@@ -36,8 +36,6 @@ def incluir_ementas(
     ampla: bool = False,
 ) -> str:
     """Coloca a ementa inteira de cada processo citado, uma vez só, junto dele."""
-    if len(decisoes) > 5:
-        decisoes = decisoes[:5]
     linhas = texto.split("\n")
     oficiais = [
         " ".join(str(item.get("ementa") or "").split())
@@ -61,8 +59,6 @@ def incluir_ementas(
     linhas = _garantir_ementas(linhas, decisoes)
     fechado = _com_fechamento("\n".join(linhas).strip(), decisoes, filtros or {})
     quantidade = mostradas if mostradas is not None else len(decisoes)
-    if quantidade > 5:
-        quantidade = 5
     return _com_total(
         fechado,
         total,
@@ -244,7 +240,7 @@ def _chave(palavra: str) -> str:
 
 def _texto_da_consulta(consulta: dict) -> str:
     """A resposta com decisões sai da ferramenta, não do texto do modelo."""
-    decisoes = list(consulta["decisoes"])[:5]
+    decisoes = list(consulta["decisoes"])
     total = consulta["total"]
     linhas: list[str] = []
     if isinstance(total, int):

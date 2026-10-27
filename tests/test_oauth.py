@@ -177,6 +177,94 @@ def test_authorize_offers_the_terms_before_returning_the_code(monkeypatch):
     assert get_store().get("USER#sem-termos@example.com", "PROFILE")["termosVersao"]
 
 
+def test_cursor_registers_with_its_custom_scheme_left_out(monkeypatch):
+    monkeypatch.setenv("MCP_URL", "https://api.jurisbusca.com.br/mcp")
+    pedidas = [
+        "cursor://anysphere.cursor-mcp/oauth/callback",
+        "https://www.cursor.com/agents/mcp/oauth/callback",
+        "http://localhost:8787/callback",
+    ]
+    resposta = _chamar("POST", "/oauth/register", json.dumps({"client_name": "Cursor", "redirect_uris": pedidas}))
+    registro = json.loads(resposta["body"])
+
+    assert resposta["statusCode"] == 201
+    assert registro["redirect_uris"] == pedidas[1:]
+    for volta in pedidas[1:]:
+        pagina = _chamar(
+            "GET",
+            "/oauth/authorize",
+            consulta={
+                "response_type": "code",
+                "client_id": registro["client_id"],
+                "redirect_uri": volta,
+                "code_challenge": "a" * 43,
+                "code_challenge_method": "S256",
+            },
+        )
+        assert pagina["statusCode"] == 200, volta
+    recusada = _chamar(
+        "GET",
+        "/oauth/authorize",
+        consulta={
+            "response_type": "code",
+            "client_id": registro["client_id"],
+            "redirect_uri": pedidas[0],
+            "code_challenge": "a" * 43,
+            "code_challenge_method": "S256",
+        },
+    )
+    assert recusada["statusCode"] == 400
+
+
+def test_vscode_authorizes_on_any_loopback_port(monkeypatch):
+    monkeypatch.setenv("MCP_URL", "https://api.jurisbusca.com.br/mcp")
+    registro = json.loads(
+        _chamar(
+            "POST",
+            "/oauth/register",
+            json.dumps(
+                {
+                    "client_name": "Visual Studio Code",
+                    "application_type": "native",
+                    "token_endpoint_auth_method": "none",
+                    "redirect_uris": [
+                        "https://insiders.vscode.dev/redirect",
+                        "https://vscode.dev/redirect",
+                        "http://127.0.0.1/",
+                        "http://127.0.0.1:33418/",
+                    ],
+                }
+            ),
+        )["body"]
+    )
+    pagina = _chamar(
+        "GET",
+        "/oauth/authorize",
+        consulta={
+            "response_type": "code",
+            "client_id": registro["client_id"],
+            "redirect_uri": "http://127.0.0.1:59656/",
+            "code_challenge": "a" * 43,
+            "code_challenge_method": "S256",
+        },
+    )
+
+    assert len(registro["redirect_uris"]) == 4
+    assert pagina["statusCode"] == 200
+
+
+def test_a_registration_without_a_usable_redirect_is_refused(monkeypatch):
+    monkeypatch.setenv("MCP_URL", "https://api.jurisbusca.com.br/mcp")
+    resposta = _chamar(
+        "POST",
+        "/oauth/register",
+        json.dumps({"client_name": "App", "redirect_uris": ["cursor://anysphere.cursor-mcp/oauth/callback", "http://exemplo.com/volta"]}),
+    )
+
+    assert resposta["statusCode"] == 400
+    assert json.loads(resposta["body"])["error"] == "invalid_redirect_uri"
+
+
 def test_mcp_points_claude_at_the_metadata(monkeypatch):
     monkeypatch.setenv("MCP_URL", "https://api.jurisbusca.com.br/mcp")
     resposta = _chamar("POST", "/mcp", json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))

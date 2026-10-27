@@ -245,9 +245,6 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
             raise AuthError("Aceite os termos e a política de privacidade para continuar.")
         casos.aceitar_termos().executar(email)
         return _http(204, "")
-    if path == "/conta/conexao" and method == "POST":
-        casos.exigir_termos().executar(email)
-        return _http(200, casos.abrir_conexao().executar(email))
     if path == "/conta" and method == "DELETE":
         casos.apagar_conta().executar(email, str(body.get("password") or ""), read_cookie(event))
         return _http(204, "", [clear_cookie(secure=secure)])
@@ -752,9 +749,9 @@ def _buscar_sem_classe(pedido: SearchParams, excluir: str) -> dict:
             if _classe_excluida(str(item.get("classe") or ""), excluir):
                 continue
             escolhidas.append(item)
-            if len(escolhidas) == 5:
+            if len(escolhidas) == 20:
                 break
-        if len(escolhidas) == 5:
+        if len(escolhidas) == 20:
             break
         total = consulta.get("total")
         if not isinstance(total, int) or pagina * 20 >= total or not consulta.get("decisoes"):

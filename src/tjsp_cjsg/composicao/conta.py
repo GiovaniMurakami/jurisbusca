@@ -4,7 +4,7 @@ from tjsp_cjsg.casos_de_uso.conta.aceitar_termos import AceitarTermos
 from tjsp_cjsg.casos_de_uso.conta.apagar_conta import ApagarConta
 from tjsp_cjsg.casos_de_uso.conta.cadastrar_conta import CadastrarConta
 from tjsp_cjsg.casos_de_uso.conta.confirmar_email import ConfirmarEmail
-from tjsp_cjsg.casos_de_uso.conta.conexao import AbrirConexao, IdentificarConexao
+from tjsp_cjsg.casos_de_uso.conta.conexao import IdentificarConexao
 from tjsp_cjsg.casos_de_uso.conta.entrar import Entrar
 from tjsp_cjsg.casos_de_uso.conta.exigir_termos import ExigirTermos
 from tjsp_cjsg.casos_de_uso.conta.identificar_sessao import IdentificarSessao
@@ -46,10 +46,6 @@ def sair() -> Sair:
 
 def identificar_sessao() -> IdentificarSessao:
     return IdentificarSessao.criar(obter())
-
-
-def abrir_conexao() -> AbrirConexao:
-    return AbrirConexao.criar(obter())
 
 
 def identificar_conexao() -> IdentificarConexao:

@@ -42,7 +42,7 @@ class TrtClient:
     """GET da consulta pública. O portal recusa um User-Agent que não pareça navegador."""
 
     def __init__(self, user_agent: str | None = None, *, rotulo: str = "TRT-15") -> None:
-        contact = os.environ.get("TJSP_CONTACT", "consulta-pontual")
+        contact = os.environ.get("TJSP_CONTACT", "https://www.jurisbusca.com.br")
         self.rotulo = rotulo
         self.user_agent = user_agent or (
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:128.0) "
