@@ -29,6 +29,7 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 | Conversa | `USER#email` | `CONV#uuid` | título, prévia, `harnessSessionId`, `archivedAt` e `shareToken` |
 | Mensagem | `CONV#uuid` | `MSG#` + nanossegundos | papel, texto e a marca de anexo |
 | Compartilhamento | `SHARE#token` | `SHARE` | e-mail e id da conversa. Some quando a conversa é apagada |
+| Andamento | `CONV#uuid` | `ANDAMENTO` | o id do envio, até doze etapas com texto e hora, e `ttl` de 10 minutos. A página lê enquanto espera a resposta |
 | Pausa do tribunal | `PAUSA#sigla`, ou `PAUSA#TRT` para todos os TRTs | `PAUSA` | a corte que falhou, o tipo de falha e `ttl` de 10 minutos. A função de busca só lê e grava este item |
 
 O hash da senha usa scrypt com `n=2**14`, `r=8`, `p=1`. O cookie guarda o token cru. A tabela guarda o SHA-256. A tabela tem recuperação pontual. Em produção, a remoção da stack não apaga a tabela.
@@ -57,7 +58,9 @@ https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=ID&cdForo=FORO&casChecked=
 
 `/` é a apresentação do JurisBusca. `/entrar` cria a conta ou entra. `/app` é o chat. `/mcp` explica a conexão de uma IA. `/termos` e `/privacidade` são públicos. O compositor tem a lista de tribunais, com uma pílula entre tribunais de justiça e regionais do trabalho. A escolha fica no `localStorage`, na chave `jurisbusca-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
 
-A bolha da pessoa aparece no envio. A resposta substitui a espera quando a função devolve a conversa inteira. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `jurisbusca-som`.
+A bolha da pessoa aparece no envio. Enquanto a função trabalha, a página lê `/conversations/{id}/andamento` e mostra as etapas. A resposta substitui a espera quando a função devolve a conversa inteira.
+
+No MCP, a ferramenta declara a interface `ui://jurisbusca/decisoes.html`. O host com MCP Apps lê o recurso, abre o HTML num iframe isolado e entrega o resultado por `postMessage`. A interface lê `structuredContent`, desenha os cartões, abre o acórdão por `ui/open-link` e informa a altura por `ui/notifications/size-changed`. O host sem MCP Apps mostra o texto da ferramenta. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `jurisbusca-som`.
 
 ## Limites
 
