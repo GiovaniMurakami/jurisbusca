@@ -53,7 +53,7 @@ O link compartilhado não tem prazo. Vale até a conversa ou a conta ser apagada
 - Prazo no link compartilhado, ou revogação do token sem apagar a conversa.
 - Expiração da sessão por inatividade, para o computador compartilhado não ficar logado os 14 dias inteiros.
 
-O cadastro responde 409 quando o e-mail já existe. O login responde 403 pedindo confirmação quando a conta ainda não foi confirmada. As duas respostas mostram que o e-mail está cadastrado. Em produção o cadastro está fechado, então o 409 não sai por lá. O 403 continua. Esqueci a senha e o reenvio da confirmação respondem igual, exista a conta ou não.
+O cadastro responde 409 quando o e-mail já existe. O login responde 403 pedindo confirmação quando a conta ainda não foi confirmada. As duas respostas mostram que o e-mail está cadastrado, em produção e em homologação. O limite de 60 tentativas em 15 minutos do login e do cadastro reduz a varredura, mas não a impede. Esqueci a senha e o reenvio da confirmação respondem igual, exista a conta ou não.
 
 - A mesma frase para e-mail novo e e-mail já cadastrado no cadastro, e para senha errada e conta ainda não confirmada no login.
 
