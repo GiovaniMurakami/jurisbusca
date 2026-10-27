@@ -154,7 +154,7 @@ export function Lateral({
                 {assinatura === undefined ? (
                   <Esqueleto className="esqueleto-linha curta" />
                 ) : assinatura ? (
-                  `Plano ${assinatura.nome}`
+                  `Plano ${assinatura.nome}${assinatura.ilimitado ? "" : ` · ${assinatura.usadas} de ${assinatura.mensagens}`}`
                 ) : (
                   "Sem plano"
                 )}

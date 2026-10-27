@@ -73,7 +73,7 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
         A conversa guarda a pergunta e a resposta. O texto integral de uma petição anexada não fica gravado.
         A pergunta pode trazer nome e dado de cliente do advogado. Quem cola esse conteúdo responde pela base que autoriza o envio.
         Compartilhar a conversa cria um link. Quem tem o link lê o título e as mensagens, sem conta.
-        No plano Escritório, o titular vê o e-mail de quem convidou e de quem é membro. O titular não lê as conversas dos membros.
+        No plano Escritório, o titular vê o e-mail de quem convidou e de quem é membro, e quantas mensagens cada pessoa enviou no período. O titular não lê as conversas dos membros.
       </p>
       <h2>Quem recebe</h2>
       <p>
