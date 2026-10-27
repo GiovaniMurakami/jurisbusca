@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Cria Pro e Premium na conta Stripe e arquiva o preço do Teste.
+"""Cria Entrada, Profissional e Escritório na conta Stripe e arquiva Pro, Premium e Teste.
 
-Pro: R$ 79 por mês, 300 mensagens. Premium: R$ 149 por mês, sem limite.
+Entrada: R$ 39 por mês, 100 mensagens. Profissional: R$ 99 por mês, 400 mensagens.
+Escritório: R$ 89 por usuário por mês, a quantidade é a de usuários.
 Lê STRIPE_SECRET_KEY do ambiente ou de um arquivo .env na raiz. Imprime só
-os ids dos preços. A chave não aparece na saída.
+os ids dos preços. A chave não aparece na saída. Quem já assinou um preço
+arquivado segue com a assinatura; o preço só sai da venda.
 """
 
 from __future__ import annotations
@@ -19,23 +21,31 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OFERTA = (
     {
-        "lookup": "jurisbusca_pro",
-        "nome": "JurisBusca — Pro",
-        "descricao": "300 mensagens por mês para pesquisar jurisprudência de segundo grau.",
-        "plano": "pro",
-        "centavos": "7900",
-        "apelido": "Pro",
+        "lookup": "jurisbusca_entrada",
+        "nome": "JurisBusca — Entrada",
+        "descricao": "100 mensagens por mês para pesquisar jurisprudência de segundo grau.",
+        "plano": "entrada",
+        "centavos": "3900",
+        "apelido": "Entrada",
     },
     {
-        "lookup": "jurisbusca_premium",
-        "nome": "JurisBusca — Premium",
-        "descricao": "Mensagens ilimitadas para pesquisar jurisprudência de segundo grau.",
-        "plano": "premium",
-        "centavos": "14900",
-        "apelido": "Premium",
+        "lookup": "jurisbusca_profissional",
+        "nome": "JurisBusca — Profissional",
+        "descricao": "400 mensagens por mês, conexão com uma IA e petição anexada.",
+        "plano": "profissional",
+        "centavos": "9900",
+        "apelido": "Profissional",
+    },
+    {
+        "lookup": "jurisbusca_escritorio",
+        "nome": "JurisBusca — Escritório",
+        "descricao": "Por usuário: 350 mensagens por mês somadas na franquia do escritório.",
+        "plano": "escritorio",
+        "centavos": "8900",
+        "apelido": "Escritório",
     },
 )
-ARQUIVAR = ("jurisbusca_teste", "assessor_teste")
+ARQUIVAR = ("jurisbusca_teste", "assessor_teste", "jurisbusca_pro", "jurisbusca_premium")
 
 
 def main() -> None:

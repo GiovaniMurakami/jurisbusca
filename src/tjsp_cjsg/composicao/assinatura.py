@@ -3,6 +3,7 @@
 from tjsp_cjsg.casos_de_uso.assinatura.abrir_checkout import AbrirCheckout
 from tjsp_cjsg.casos_de_uso.assinatura.alterar_renovacao import AlterarRenovacao
 from tjsp_cjsg.casos_de_uso.assinatura.exigir_mensagem import ExigirMensagem
+from tjsp_cjsg.casos_de_uso.assinatura.exigir_recurso import ExigirRecurso
 from tjsp_cjsg.casos_de_uso.assinatura.listar_planos import ListarPlanos
 from tjsp_cjsg.casos_de_uso.assinatura.receber_evento import ReceberEventoStripe
 from tjsp_cjsg.casos_de_uso.assinatura.registrar_mensagem import RegistrarMensagem
@@ -36,3 +37,7 @@ def alterar_renovacao() -> AlterarRenovacao:
 
 def receber_evento_stripe() -> ReceberEventoStripe:
     return ReceberEventoStripe.criar(obter())
+
+
+def exigir_recurso() -> ExigirRecurso:
+    return ExigirRecurso.criar(obter())

@@ -32,6 +32,9 @@ jobs:
       STRIPE_PRICE_PRO: ${{ secrets.STRIPE_PRICE_PRO }}
       STRIPE_PRICE_PREMIUM: ${{ secrets.STRIPE_PRICE_PREMIUM }}
       STRIPE_PRICE_TESTE: ${{ secrets.STRIPE_PRICE_TESTE }}
+      STRIPE_PRICE_ENTRADA: ${{ secrets.STRIPE_PRICE_ENTRADA }}
+      STRIPE_PRICE_PROFISSIONAL: ${{ secrets.STRIPE_PRICE_PROFISSIONAL }}
+      STRIPE_PRICE_ESCRITORIO: ${{ secrets.STRIPE_PRICE_ESCRITORIO }}
       STRIPE_WEBHOOK_SECRET_HOMOLOG: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
       TJSP_CONTACT: ${{ vars.TJSP_CONTACT }}
       ALERTA_EMAIL: ${{ vars.ALERTA_EMAIL }}
@@ -68,8 +71,8 @@ jobs:
       - name: Conferir segredos
         run: |
           set -euo pipefail
-          if [ -z "${STRIPE_SECRET_KEY:-}" ] || [ -z "${STRIPE_PRICE_PRO:-}" ] || [ -z "${STRIPE_PRICE_PREMIUM:-}" ]; then
-            echo "::error::STRIPE_SECRET_KEY, STRIPE_PRICE_PRO e STRIPE_PRICE_PREMIUM precisam estar no Environment homolog."
+          if [ -z "${STRIPE_SECRET_KEY:-}" ] || [ -z "${STRIPE_PRICE_ENTRADA:-}" ] || [ -z "${STRIPE_PRICE_PROFISSIONAL:-}" ] || [ -z "${STRIPE_PRICE_ESCRITORIO:-}" ]; then
+            echo "::error::STRIPE_SECRET_KEY, STRIPE_PRICE_ENTRADA, STRIPE_PRICE_PROFISSIONAL e STRIPE_PRICE_ESCRITORIO precisam estar no Environment homolog."
             exit 1
           fi
 

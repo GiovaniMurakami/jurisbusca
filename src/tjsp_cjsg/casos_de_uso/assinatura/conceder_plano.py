@@ -14,6 +14,7 @@ def conceder_plano(
     periodo_fim: str,
     franquia: int | str | None = None,
     renova: bool = True,
+    usuarios: int = 1,
     store: Store | None = None,
 ) -> None:
     plano = PLANOS[plano_id]
@@ -25,7 +26,7 @@ def conceder_plano(
         return
     mesmo = item.get("periodoFim") == periodo_fim and item.get("plano") == plano_id
     item["plano"] = plano_id
-    limite = franquia_do_plano(plano) if franquia is None else franquia
+    limite = franquia_do_plano(plano, usuarios) if franquia is None else franquia
     if mesmo and franquia is None and item.get("franquia") == "ilimitado":
         limite = "ilimitado"
     item["franquia"] = limite
@@ -33,6 +34,10 @@ def conceder_plano(
     item["stripeCustomerId"] = customer_id
     item["stripeSubscriptionId"] = subscription_id
     item["renova"] = renova
+    if plano.por_usuario:
+        item["usuarios"] = max(usuarios, 1)
+    else:
+        item.pop("usuarios", None)
     if not mesmo:
         item["usadas"] = 0
     table.put(item)

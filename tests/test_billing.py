@@ -19,9 +19,10 @@ class _Stripe:
     def __init__(self) -> None:
         self.checkout_email = ""
 
-    def checkout(self, *, email: str, plano, retorno: str, customer_id: str) -> str:
+    def checkout(self, *, email: str, plano, retorno: str, customer_id: str, quantidade: int = 1) -> str:
         self.checkout_email = email
-        assert plano.id == "pro"
+        assert plano.id == "profissional"
+        assert quantidade == 1
         assert retorno.startswith("https://")
         assert customer_id == ""
         return "https://checkout.stripe.com/c/pay/cs_teste"
@@ -57,16 +58,16 @@ def setup_function():
     set_pagamento(_Stripe())
 
 
-def test_the_published_plans_are_pro_and_premium():
+def test_the_plans_on_sale_are_entrada_profissional_and_escritorio():
     planos = listar_planos()
 
-    assert [item["id"] for item in planos] == ["pro", "premium"]
-    assert planos[0]["centavos"] == 7900
-    assert planos[0]["preco"] == "R$ 79,00"
-    assert planos[0]["mensagens"] == 300
-    assert planos[1]["centavos"] == 14900
-    assert planos[1]["preco"] == "R$ 149,00"
-    assert planos[1]["ilimitado"] is True
+    assert [item["id"] for item in planos] == ["entrada", "profissional", "escritorio"]
+    assert [item["preco"] for item in planos] == ["R$ 39,00", "R$ 99,00", "R$ 89,00"]
+    assert [item["mensagens"] for item in planos] == [100, 400, 350]
+    assert planos[0]["mcp"] is False and planos[0]["peticao"] is False
+    assert planos[2]["por_usuario"] is True and planos[2]["minimo_usuarios"] == 3
+    assert PLANOS["pro"].venda is False and PLANOS["pro"].publicado is True
+    assert PLANOS["premium"].venda is False and PLANOS["premium"].mensagens is None
     assert PLANOS["teste"].venda is False
     assert PLANOS["teste"].mensagens == 15
     assert PLANOS["bypass"].publicado is False
@@ -177,7 +178,7 @@ def test_checkout_uses_the_account_and_known_origin():
     response = _request(
         "POST",
         "/assinatura/checkout",
-        {"plano": "pro", "retorno": "https://main.d34vbamn1fgnay.amplifyapp.com"},
+        {"plano": "profissional", "retorno": "https://main.d34vbamn1fgnay.amplifyapp.com"},
         cookie=token,
     )
 

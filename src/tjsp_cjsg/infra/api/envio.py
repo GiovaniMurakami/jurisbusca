@@ -40,6 +40,8 @@ def enviar(email: str, conversation_id: str, body: dict) -> dict:
     if not pergunta and not documento:
         raise ValueError("Escreva a pergunta ou envie um arquivo com texto.")
     casos.exigir_mensagem().executar(email)
+    if documento:
+        casos.exigir_recurso().executar(email, "peticao")
     filtros, seguinte, fio, corte_anterior = filtros_do_fio(email, conversation_id)
     corte = tribunal or "TJSP"
     mudou_corte = bool(corte_anterior) and corte_anterior != corte

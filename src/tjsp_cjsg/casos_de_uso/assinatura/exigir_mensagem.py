@@ -1,7 +1,7 @@
-"""Exige assinatura vigente antes de enviar uma mensagem."""
+"""Exige assinatura vigente antes de enviar uma mensagem. O membro de um escritório usa a franquia do escritório."""
 
-from tjsp_cjsg.casos_de_uso.assinatura.apoio import profile, repositorio, vigente
-from tjsp_cjsg.casos_de_uso.assinatura.sincronizar import puxar
+from tjsp_cjsg.casos_de_uso.assinatura.apoio import repositorio, vigente
+from tjsp_cjsg.casos_de_uso.assinatura.titular import titular
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.dominio.gateway.repositorio import Store
 
@@ -15,10 +15,7 @@ class ExigirMensagem:
         return ExigirMensagem(repositorio_conta)
 
     def executar(self, email: str) -> None:
-        item = profile(self.repositorio, email)
-        if item is not None and not vigente(item):
-            puxar(email, self.repositorio)
-            item = profile(self.repositorio, email)
+        _dono, item = titular(self.repositorio, email)
         if item is None or not vigente(item):
             raise AuthError("Assine um plano para enviar mensagens.", 402)
         limite = item.get("franquia")

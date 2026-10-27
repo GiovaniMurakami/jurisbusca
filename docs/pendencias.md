@@ -69,7 +69,7 @@ Não há lista das sessões abertas. Encerrar um aparelho pede a troca da senha,
 
 ## Funcionalidades
 
-Os planos publicados são o Pro e o Premium.
+Os planos à venda são o Entrada, o Profissional e o Escritório. O Escritório ainda não tem plano anual nem conversas compartilhadas dentro da equipe.
 
 - Cortes sem leitura. O seletor lista os tribunais de justiça. A consulta automática para nas que já têm leitor. Nas outras a resposta explica captcha ou recusa.
 - Recorte fora do TJSP. Classe, assunto, órgão e comarca por código só valem no e-SAJ de São Paulo. No TJDFT o período é um dia.

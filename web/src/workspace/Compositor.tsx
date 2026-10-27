@@ -18,6 +18,7 @@ export function Compositor({
   ouvindo,
   onDitar,
   anexo,
+  semPeticao,
   onEnviar,
 }: {
   assinatura: Assinatura | null | undefined;
@@ -30,6 +31,7 @@ export function Compositor({
   ouvindo: boolean;
   onDitar: () => void;
   anexo: Anexo;
+  semPeticao: boolean;
   onEnviar: (event: FormEvent) => void;
 }) {
   const ocupado = enviando || anexo.extraindo;
@@ -90,7 +92,11 @@ export function Compositor({
             <Icon nome="microfone" />
             {ouvindo ? "Ouvindo" : "Ditar"}
           </button>
-          <label className="anexo" htmlFor="arquivo">
+          <label
+            className={semPeticao ? "anexo desligado" : "anexo"}
+            htmlFor="arquivo"
+            title={semPeticao ? "O plano Entrada não inclui anexar petição. O Profissional e o Escritório incluem." : undefined}
+          >
             <Icon nome="clipe" />
             {anexo.extraindo ? (
               <>
@@ -106,6 +112,7 @@ export function Compositor({
             id="arquivo"
             type="file"
             accept=".pdf,.txt,application/pdf,text/plain"
+            disabled={semPeticao}
             onChange={anexo.onFile}
           />
         </div>

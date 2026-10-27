@@ -325,6 +325,141 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Plano"
+  /escritorio:
+    get:
+      tags: [conta]
+      summary: O escritório da conta
+      operationId: lerEscritorio
+      description: |
+        O titular recebe usuários, vagas, membros e convites pendentes. O membro
+        recebe só o papel e o titular. Sem Escritório, `escritorio` é nulo.
+      responses:
+        "200":
+          description: Escritório visto pela conta.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  escritorio:
+                    $ref: "#/components/schemas/Escritorio"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+  /escritorio/convites:
+    post:
+      tags: [conta]
+      summary: O titular convida uma pessoa por e-mail
+      operationId: convidarMembro
+      description: |
+        O convite vale 7 dias, ocupa uma vaga e manda um e-mail com `/convite?token=`.
+        Repetir o mesmo e-mail reenvia o convite. Sem vaga, a resposta é 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "200":
+          description: Escritório depois do convite.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  escritorio:
+                    $ref: "#/components/schemas/Escritorio"
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "403":
+          description: A conta não é titular de um Escritório vigente.
+  /escritorio/membros:
+    delete:
+      tags: [conta]
+      summary: O titular tira um membro ou cancela um convite
+      operationId: removerMembro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "200":
+          description: Escritório depois da remoção.
+        "403":
+          description: A conta não é titular de um Escritório vigente.
+  /escritorio/convite/aceitar:
+    post:
+      tags: [conta]
+      summary: A conta convidada entra no escritório
+      operationId: aceitarConvite
+      description: Só a conta com o e-mail convidado aceita. Um convite vencido ou usado devolve 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: O titular do escritório.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  titular:
+                    type: string
+        "403":
+          description: O convite é para outro e-mail.
+  /escritorio/sair:
+    post:
+      tags: [conta]
+      summary: O membro sai do escritório
+      operationId: sairDoEscritorio
+      responses:
+        "204":
+          description: A conta volta a usar o próprio plano, se tiver.
+  /escritorio/usuarios:
+    post:
+      tags: [conta]
+      summary: O titular muda a quantidade de usuários
+      operationId: alterarUsuarios
+      description: |
+        Vai de 3 a 50 e não fica abaixo de titular, membros e convites pendentes.
+        O Stripe cobra ou credita a diferença proporcional; a franquia passa a 350 por usuário.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usuarios]
+              properties:
+                usuarios:
+                  type: integer
+                  minimum: 3
+                  maximum: 50
+      responses:
+        "200":
+          description: Assinatura e escritório depois da mudança.
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
   /assinatura/checkout:
     post:
       tags: [conta]
@@ -340,7 +475,13 @@ paths:
               properties:
                 plano:
                   type: string
-                  description: Id do plano. O publicado é `teste`.
+                  enum: [entrada, profissional, escritorio]
+                  description: Id do plano à venda.
+                usuarios:
+                  type: integer
+                  minimum: 3
+                  maximum: 50
+                  description: Só no `escritorio`. É a quantidade do item da assinatura no Stripe.
                 retorno:
                   type: string
                   format: uri
@@ -962,6 +1103,36 @@ components:
           maxLength: 40
           description: Identificador deste envio, para ler as etapas em `/andamento`.
       description: É preciso haver pergunta ou documento.
+    Escritorio:
+      type: [object, "null"]
+      properties:
+        papel:
+          type: string
+          enum: [titular, membro]
+        titular:
+          type: string
+        usuarios:
+          type: integer
+        vagas:
+          type: integer
+        membros:
+          type: array
+          items:
+            type: object
+            properties:
+              email:
+                type: string
+              desde:
+                type: string
+        convites:
+          type: array
+          items:
+            type: object
+            properties:
+              email:
+                type: string
+              enviado:
+                type: string
     DecisoesEstruturadas:
       type: object
       description: |

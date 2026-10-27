@@ -12,15 +12,47 @@ class Plano:
     lookup_key: str
     publicado: bool = True
     venda: bool = True
+    # No plano por usuário, o preço e as mensagens são de cada usuário; a franquia é a soma.
+    por_usuario: bool = False
+    minimo_usuarios: int = 1
+    # A conexão com uma IA (MCP) e o texto de petição anexado.
+    mcp: bool = True
+    peticao: bool = True
 
 
 PLANOS = {
+    "entrada": Plano(
+        id="entrada",
+        nome="Entrada",
+        centavos=3900,
+        mensagens=100,
+        lookup_key="jurisbusca_entrada",
+        mcp=False,
+        peticao=False,
+    ),
+    "profissional": Plano(
+        id="profissional",
+        nome="Profissional",
+        centavos=9900,
+        mensagens=400,
+        lookup_key="jurisbusca_profissional",
+    ),
+    "escritorio": Plano(
+        id="escritorio",
+        nome="Escritório",
+        centavos=8900,
+        mensagens=350,
+        lookup_key="jurisbusca_escritorio",
+        por_usuario=True,
+        minimo_usuarios=3,
+    ),
     "pro": Plano(
         id="pro",
         nome="Pro",
         centavos=7900,
         mensagens=300,
         lookup_key="jurisbusca_pro",
+        venda=False,
     ),
     "premium": Plano(
         id="premium",
@@ -28,6 +60,7 @@ PLANOS = {
         centavos=14900,
         mensagens=None,
         lookup_key="jurisbusca_premium",
+        venda=False,
     ),
     "teste": Plano(
         id="teste",
@@ -46,3 +79,12 @@ PLANOS = {
         publicado=False,
     ),
 }
+
+MAXIMO_USUARIOS = 50
+
+
+def franquia_de(plano: Plano, usuarios: int = 1) -> int | str:
+    """Mensagens do período: no plano por usuário, a franquia de cada um vezes a quantidade."""
+    if plano.mensagens is None:
+        return "ilimitado"
+    return plano.mensagens * (max(usuarios, 1) if plano.por_usuario else 1)

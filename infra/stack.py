@@ -668,7 +668,7 @@ class _ChatBundle:
 
 
 def _stripe_env(stage: str) -> dict[str, str]:
-    names = ("STRIPE_SECRET_KEY", "STRIPE_PRICE_TESTE", "STRIPE_PRICE_PRO", "STRIPE_PRICE_PREMIUM")
+    names = ("STRIPE_SECRET_KEY", *(f"STRIPE_PRICE_{p}" for p in ("TESTE", "PRO", "PREMIUM", "ENTRADA", "PROFISSIONAL", "ESCRITORIO")))
     found = {name: os.environ[name] for name in names if os.environ.get(name)}
     secret_name = "STRIPE_WEBHOOK_SECRET" if stage == "production" else "STRIPE_WEBHOOK_SECRET_HOMOLOG"
     secret = os.environ.get(secret_name) or ""

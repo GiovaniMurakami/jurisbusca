@@ -3,7 +3,9 @@ import { ApiError } from "../api";
 import { alterarRenovacao, type Assinatura } from "../billing";
 import { gravarCache } from "../cache";
 import { useArrastar, useEstreito, useFechar, usePresenca } from "../gestos";
+import { ListaDePlanos, useAssinar, usePlanos } from "../Planos";
 import { Esqueleto, EsqueletoPainel } from "../Skeleton";
+import { PainelDoEscritorio } from "./Escritorio";
 
 type Renovando = "" | "manter" | "cancelar";
 
@@ -87,6 +89,10 @@ export function Plano({
       onFechar={fechar}
       onApagar={onApagar}
       onRenovar={(manter) => void renovar(manter)}
+      onAssinatura={(seguinte) => {
+        onAssinatura(seguinte);
+        gravarCache(`${email}:me`, seguinte);
+      }}
     />
   );
 }
@@ -100,6 +106,7 @@ type PropsDoPlano = {
   onFechar: () => void;
   onApagar: () => void;
   onRenovar: (manter: boolean) => void;
+  onAssinatura: (assinatura: Assinatura | null) => void;
 };
 
 function PainelPlano({ aberto, ...props }: PropsDoPlano & { aberto: boolean }) {
@@ -120,6 +127,7 @@ function CartaoDoPlano({
   onFechar,
   onApagar,
   onRenovar,
+  onAssinatura,
   estado,
 }: PropsDoPlano & { estado: "aberto" | "fechado" }) {
   const cartaoRef = useRef<HTMLDivElement>(null);
@@ -185,16 +193,18 @@ function CartaoDoPlano({
               )}
               <button type="button" className="secundario" disabled={renovando !== ""} onClick={onFechar}>Fechar</button>
             </div>
+            {assinatura.escritorio ? <PainelDoEscritorio assinatura={assinatura} onAssinatura={onAssinatura} /> : null}
           </>
         ) : (
           <>
-            <p>Assine um plano para enviar mensagens.</p>
+            <p>Escolha um plano para enviar mensagens.</p>
+            <PlanosParaAssinar />
             <div className="painel-acoes">
               <button type="button" className="secundario" onClick={onFechar}>Fechar</button>
             </div>
           </>
         )}
-        {assinatura !== undefined ? (
+        {assinatura !== undefined && assinatura?.mcp !== false ? (
           <div className="conexao">
             <p>
               Para pesquisar no Claude, no ChatGPT, no Cursor ou no VS Code. A IA abre o login desta conta e você autoriza, sem token para copiar.
@@ -220,4 +230,10 @@ function dataPorExtenso(iso: string) {
     return iso;
   }
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(data);
+}
+
+function PlanosParaAssinar() {
+  const { planos, prontos } = usePlanos();
+  const { assinando, aviso, assinar } = useAssinar();
+  return <ListaDePlanos planos={planos} prontos={prontos} assinando={assinando} aviso={aviso} compacta onAssinar={assinar} />;
 }
