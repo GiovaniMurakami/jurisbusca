@@ -1,0 +1,172 @@
+/* Cartões de plano: recursos, quantidade de usuários do Escritório e a versão compacta do painel. */
+.plano { align-content: start; }
+
+.plano .preco { white-space: nowrap; }
+
+.plano-nota { margin: -6px 0 0; color: #6e6e73; font-size: 14px; }
+
+.plano-recursos {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+  color: #3a3a3c;
+  font-size: 15px;
+}
+
+.plano-recursos li {
+  display: flex;
+  gap: 8px;
+}
+
+.plano-recursos li::before {
+  content: "✓";
+  flex: none;
+  color: #248a3d;
+  font-weight: 700;
+}
+
+.plano-usuarios {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.plano-usuarios label,
+.escritorio-usuarios label,
+.escritorio-convite label {
+  color: #6e6e73;
+  font-size: 13px;
+  font-weight: 590;
+}
+
+.plano-total { margin: 0; color: #3a3a3c; font-size: 14px; }
+
+.contador {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.contador button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d2d2d7;
+  border-radius: 10px;
+  background: #fff;
+  color: #1d1d1f;
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.contador button:disabled { opacity: 0.4; cursor: default; }
+
+.contador input {
+  width: 64px;
+  height: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.planos-lista.compacta {
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.planos-lista.compacta .plano {
+  padding: 16px 18px;
+  border-radius: 16px;
+}
+
+.planos-lista.compacta .preco { font-size: 26px; }
+
+.planos-lista.compacta .plano-recursos { font-size: 14px; }
+
+/* O escritório no painel do plano. */
+.escritorio {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.escritorio h3 { margin: 0; font-size: 17px; }
+
+.escritorio p { margin: 0; }
+
+.escritorio-pessoas {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.escritorio-pessoas li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.escritorio-pessoas span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.escritorio-pessoas small { color: #6e6e73; }
+
+.escritorio-pessoas button { margin-left: auto; }
+
+.escritorio-convite,
+.escritorio-usuarios {
+  display: grid;
+  gap: 6px;
+}
+
+.escritorio-convite > div {
+  display: flex;
+  gap: 8px;
+}
+
+.escritorio-convite input { flex: 1; min-width: 0; }
+
+.escritorio-convite small,
+.escritorio-usuarios small { color: #6e6e73; }
+
+.escritorio-usuarios .secundario { justify-self: start; }
+
+.anexo.desligado { opacity: 0.45; cursor: not-allowed; }
+
+:root[data-tema="escuro"] {
+  .plano-recursos,
+  .plano-total { color: #d1d1d6; }
+
+  .plano-nota { color: #98989d; }
+
+  .plano-recursos li::before { color: #30d158; }
+
+  .contador button {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: #2c2c2e;
+    color: #f5f5f7;
+  }
+
+  .escritorio { border-top-color: rgba(255, 255, 255, 0.1); }
+
+  .escritorio-pessoas li { border-bottom-color: rgba(255, 255, 255, 0.08); }
+
+  .escritorio-pessoas small,
+  .escritorio-convite small,
+  .escritorio-usuarios small,
+  .plano-usuarios label,
+  .escritorio-usuarios label,
+  .escritorio-convite label { color: #98989d; }
+}

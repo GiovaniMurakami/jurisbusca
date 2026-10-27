@@ -1,11 +1,12 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, type ConversaAberta } from "./api";
+import { aceitarConvitePendente, type Assinatura } from "./billing";
 import { emCampo, useAtalhos } from "./atalhos";
 import { PilhaDeAvisos, useAvisos } from "./Avisos";
 import { lerCache, revalidar } from "./cache";
 import { baixar, conversaEmMarkdown, conversaEmWord, nomeDoArquivo } from "./citacao";
 import { MenuDeComandos } from "./Comandos";
-import { PainelApagar } from "./Documentos";
+import { PainelApagar } from "./PainelApagar";
 import { useArrastar, useEstreito, useFechar } from "./gestos";
 import { useDitado } from "./speech";
 import { useEstavel } from "./estavel";
@@ -81,6 +82,19 @@ export function Workspace({
   useArrastar(ladoRef, { eixo: "x", sentido: -1, aoDispensar: () => setMenu(false), ativo: estreito && menu });
 
   useEffect(() => () => window.clearTimeout(novaTimer.current), []);
+
+  useEffect(() => {
+    aceitarConvitePendente()
+      .then(async (titular) => {
+        if (!titular) {
+          return;
+        }
+        const me = await api<{ assinatura: Assinatura | null }>("/me");
+        setAssinatura(me.assinatura);
+        avisos.mostrar({ texto: `Você entrou no escritório de ${titular}.` });
+      })
+      .catch((error) => avisos.mostrar({ texto: error instanceof Error ? error.message : "O convite não foi aceito.", tom: "erro", duracao: 9000 }));
+  }, []);
 
   useEffect(() => {
     const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -314,6 +328,7 @@ export function Workspace({
           ouvindo={ouvindo}
           onDitar={ditar}
           anexo={anexo}
+          semPeticao={assinatura?.peticao === false}
           onEnviar={enviar}
         />
       </section>

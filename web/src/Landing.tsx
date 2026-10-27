@@ -1,6 +1,7 @@
 import { Retrato, Wordmark } from "./brand";
 import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
+import { ListaDePlanos, useAssinar, usePlanos } from "./Planos";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
 
@@ -16,6 +17,16 @@ export function Landing({
   onAbrir: (path: string) => void;
 }) {
   const entrar = dentro ? "Abrir conversas" : "Começar";
+  const { planos, prontos } = usePlanos();
+  const { assinando, aviso, assinar } = useAssinar();
+
+  function escolher(plano: string, usuarios: number) {
+    if (!dentro) {
+      onEntrar();
+      return;
+    }
+    assinar(plano, usuarios);
+  }
 
   return (
     <div className="inicio">
@@ -23,6 +34,7 @@ export function Landing({
         <div className="topo-miolo">
           <Wordmark />
           <nav>
+            <a href="#planos">Planos</a>
             {carregandoConta ? (
               <Esqueleto className="esqueleto-botao" />
             ) : (
@@ -78,6 +90,11 @@ export function Landing({
               <span>Peça um período, uma classe ou outro processo.</span>
             </li>
           </ol>
+        </section>
+
+        <section id="planos" className="faixa">
+          <h2>Planos</h2>
+          <ListaDePlanos planos={planos} prontos={prontos} assinando={assinando} aviso={aviso} onAssinar={escolher} />
         </section>
 
         <section className="faixa limite">

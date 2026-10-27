@@ -45,7 +45,7 @@ function descrever(path: string): Pagina {
   if (path === "/termos") {
     return {
       titulo: "Termos de uso — JurisBusca",
-      descricao: "Termos de uso do JurisBusca: o que a pesquisa devolve, os planos Pro e Premium e o que a conta guarda.",
+      descricao: "Termos de uso do JurisBusca: o que a pesquisa devolve, os planos Entrada, Profissional e Escritório e o que a conta guarda.",
       caminho: "/termos",
       indexar: true,
     };

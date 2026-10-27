@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { guardarConvite } from "./billing";
 import { limparCache } from "./cache";
 import { Compartilhada } from "./Compartilhada";
 import { Aceite, Conexao, Privacidade, Termos } from "./Documentos";
@@ -60,7 +61,7 @@ export function App() {
         setTermosAceitos(me.termos ? me.termos.aceito : true);
         setEstado("dentro");
       })
-      .catch(() => setEstado("fora"));
+      .catch(() => setEstado((atual) => (atual === "carregando" ? "fora" : atual)));
   }, []);
 
   const sair = useCallback(() => {
@@ -94,6 +95,9 @@ export function App() {
   if (path === "/redefinir") {
     return <Redefinir onEnter={entrar} onHome={() => go("/")} />;
   }
+  if (path === "/convite") {
+    return <Convite onSeguir={() => go("/app")} />;
+  }
   if (path === "/mcp") {
     return <Conexao onHome={() => go("/")} onAbrir={go} />;
   }
@@ -123,4 +127,16 @@ export function App() {
     return <Aceite onAceito={() => setTermosAceitos(true)} onLeave={sair} onAbrir={go} />;
   }
   return <Workspace email={email} onLeave={sair} onUnauthorized={exigirEntrada} />;
+}
+
+/** O link do convite guarda o token e leva à aplicação; o convite é aceito quando a conta entra. */
+function Convite({ onSeguir }: { onSeguir: () => void }) {
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("token");
+    if (token) {
+      guardarConvite(token);
+    }
+    onSeguir();
+  }, [onSeguir]);
+  return <EsqueletoEntrada />;
 }

@@ -1,10 +1,11 @@
-import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { FormEvent, ReactNode, useState } from "react";
 import { api, enderecoDoMcp } from "./api";
 import { Wordmark } from "./brand";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
+import { PainelApagar } from "./PainelApagar";
 
-export const VERSAO_TERMOS = "2026-10-25";
+export const VERSAO_TERMOS = "2026-10-27";
 export const CONTATO = "giovani.murakami@outlook.com";
 
 export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path: string) => void }) {
@@ -27,7 +28,11 @@ export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path
       </p>
       <h2>Plano e pagamento</h2>
       <p>
-        O plano Pro custa R$ 79 por mês e inclui 300 mensagens naquele período. O plano Premium custa R$ 149 por mês e não tem limite de mensagens.
+        O plano Entrada custa R$ 39 por mês e inclui 100 mensagens no período, sem a conexão com uma IA e sem anexar petição.
+        O plano Profissional custa R$ 99 por mês e inclui 400 mensagens, a conexão com uma IA e a petição anexada.
+        O plano Escritório custa R$ 89 por usuário por mês, a partir de 3 usuários, com 350 mensagens por usuário somadas numa franquia do escritório.
+        Quem assina o Escritório é o titular: convida as pessoas por e-mail, tira membros e muda a quantidade de usuários; o Stripe cobra ou credita a diferença proporcional.
+        A mensagem de um membro conta na franquia do escritório. Se a assinatura do titular acabar, os membros deixam de usar o plano.
         Cada envio concluído na conversa conta uma mensagem.
         O pagamento é feito no Stripe. Cancelar a renovação mantém o plano até o fim do período já pago.
         Uma franquia ilimitada já gravada neste período segue até a renovação. O período seguinte entra com a franquia do plano vigente.
@@ -68,6 +73,7 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
         A conversa guarda a pergunta e a resposta. O texto integral de uma petição anexada não fica gravado.
         A pergunta pode trazer nome e dado de cliente do advogado. Quem cola esse conteúdo responde pela base que autoriza o envio.
         Compartilhar a conversa cria um link. Quem tem o link lê o título e as mensagens, sem conta.
+        No plano Escritório, o titular vê o e-mail de quem convidou e de quem é membro. O titular não lê as conversas dos membros.
       </p>
       <h2>Quem recebe</h2>
       <p>
@@ -383,80 +389,6 @@ export function Aceite({
       </form>
       {apagando ? <PainelApagar onFechar={() => setApagando(false)} onApagada={onLeave} /> : null}
     </main>
-  );
-}
-
-// Com closedby, o navegador fecha no clique fora e no Esc. Sem ele, o clique no fundo fecha por aqui.
-const FECHA_SOZINHO = typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype;
-
-export function PainelApagar({ onFechar, onApagada }: { onFechar: () => void; onApagada: () => void }) {
-  const [senha, setSenha] = useState("");
-  const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
-  const dialogo = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const atual = dialogo.current;
-    if (atual && !atual.open) {
-      atual.showModal();
-    }
-  }, []);
-
-  async function confirmar(event: FormEvent) {
-    event.preventDefault();
-    setEnviando(true);
-    setErro("");
-    try {
-      await api("/conta", { method: "DELETE", body: JSON.stringify({ password: senha }) });
-      onApagada();
-    } catch (error) {
-      setErro(error instanceof Error ? error.message : "Não foi possível apagar a conta.");
-      setEnviando(false);
-    }
-  }
-
-  return (
-    <dialog
-      ref={dialogo}
-      className="painel-dialogo"
-      aria-labelledby="apagar-titulo"
-      onClose={onFechar}
-      onCancel={(event) => {
-        if (enviando) {
-          event.preventDefault();
-        }
-      }}
-      onClick={(event) => {
-        if (!FECHA_SOZINHO && !enviando && event.target === event.currentTarget) {
-          event.currentTarget.close();
-        }
-      }}
-      {...({ closedby: enviando ? "none" : "any" } as object)}
-    >
-      <form className="painel-cartao" onSubmit={confirmar}>
-        <p className="olho">Conta</p>
-        <h2 id="apagar-titulo">Apagar conta</h2>
-        <p>As conversas, os links compartilhados e a assinatura no Stripe saem juntos. A sessão nos outros aparelhos deixa de valer.</p>
-        <label htmlFor="senha-apagar">Senha</label>
-        <input
-          id="senha-apagar"
-          type="password"
-          autoComplete="current-password"
-          value={senha}
-          onChange={(event) => setSenha(event.target.value)}
-          required
-        />
-        {erro ? <p className="erro" role="alert">{erro}</p> : null}
-        <div className="painel-acoes">
-          <button type="submit" className="perigo" disabled={enviando} aria-busy={enviando}>
-            {enviando ? <Esqueleto className="esqueleto-no-botao" /> : "Apagar conta"}
-          </button>
-          <button type="button" className="secundario" disabled={enviando} onClick={() => dialogo.current?.close()}>
-            Cancelar
-          </button>
-        </div>
-      </form>
-    </dialog>
   );
 }
 
