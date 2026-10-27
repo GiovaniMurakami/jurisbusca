@@ -423,21 +423,25 @@ button.abrir-comandos .icone-svg { width: 16px; height: 16px; }
 
   .comandos-fundo {
     align-items: end;
-    padding: env(safe-area-inset-top) 0 var(--teclado, 0px);
+    padding:
+      calc(env(safe-area-inset-top) + 12px)
+      max(10px, env(safe-area-inset-right))
+      calc(max(10px, env(safe-area-inset-bottom)) + var(--teclado, 0px))
+      max(10px, env(safe-area-inset-left));
     background: rgba(0, 0, 0, 0.5);
   }
 
-  /* No celular a folha é opaca: sobre a página escura, a translúcida se confunde com o fundo. */
+  /* No celular a folha é opaca e flutua com margem: sobre a página escura, a translúcida se confunde com o fundo. */
   .comandos {
     width: 100%;
-    height: calc(88dvh - env(safe-area-inset-top));
-    max-height: calc(100dvh - var(--teclado, 0px) - env(safe-area-inset-top) - 12px);
-    padding-bottom: env(safe-area-inset-bottom);
-    border-radius: 24px 24px 0 0;
+    height: calc(86dvh - env(safe-area-inset-top));
+    max-height: calc(100dvh - var(--teclado, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 34px);
+    padding-bottom: 8px;
+    border-radius: 24px;
     background: #fff;
     backdrop-filter: none;
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.25);
-    transform: translateY(100%);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+    transform: translateY(calc(100% + 40px));
     outline: none;
   }
 
@@ -469,7 +473,7 @@ button.abrir-comandos .icone-svg { width: 16px; height: 16px; }
 
   :root[data-tema="escuro"] .comandos-fundo .comandos {
     background: #1c1c1e;
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
   }
 
   :root[data-tema="escuro"] .comandos-busca input { background: rgba(118, 118, 128, 0.24); }
