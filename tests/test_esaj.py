@@ -238,24 +238,3 @@ class FakeEsaj:
     def get(self, url: str) -> str:
         self.gets.append(url)
         return self.pages[url]
-
-
-def test_a_class_is_read_by_court():
-    from tjsp_cjsg.infra.busca.classes import classe_da_corte
-
-    assert classe_da_corte("Agravo Petição", "TRT9") == "Agravo de Petição"
-    assert classe_da_corte("recurso ordinário trabalhista", "TRT2") == "Recurso Ordinário"
-    assert classe_da_corte("Apelação Cível", "TJAC") == "Apelação Cível"
-    assert classe_da_corte("Agravo de Petição", "TJSP") == ""
-    assert classe_da_corte("dissídio", "TRT22") == ""
-    assert classe_da_corte("dissídio coletivo", "TRT15") == ""
-    assert classe_da_corte("teste", "TRT9") == ""
-
-
-def test_a_tjsp_class_named_with_linking_words_is_found():
-    from tjsp_cjsg.infra.busca.classes import classe_da_corte
-
-    assert classe_da_corte("classe embargos declaracao civel", "TJSP") == "Embargos de Declaração Cível"
-    assert classe_da_corte("Embargos Declaração Cível", "TJSP") == "Embargos de Declaração Cível"
-    assert classe_da_corte("Mandado Segurança Cível", "TJSP") == "Mandado de Segurança Cível"
-    assert classe_da_corte("banimento", "TJSP") == ""

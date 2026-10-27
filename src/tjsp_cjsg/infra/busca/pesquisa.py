@@ -16,6 +16,7 @@ from datetime import date, datetime
 from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRTS, codigo_tribunal, tribunais_aceitos
 from tjsp_cjsg.dominio.erros import SearchError
 from tjsp_cjsg.infra.busca.classes import resolve_classe
+from tjsp_cjsg.infra.busca.classes_da_corte import classe_filtra
 from tjsp_cjsg.infra.busca.leitura import Pagina, parse_page
 from tjsp_cjsg.infra.busca.pausa import pausada, pausar
 from tjsp_cjsg.infra.busca.sinal import registrar, tipo_da_falha
@@ -131,20 +132,14 @@ def _so_na_ementa(params: SearchParams) -> SearchParams:
 
 
 def _sem_codigo_local(params: SearchParams, codigo: str) -> SearchParams:
-    """Classe, assunto, órgão e comarca por código só existem no e-SAJ de São Paulo."""
+    """Assunto, órgão e comarca por código só existem no e-SAJ de São Paulo. A classe também vale no TRT, pela sigla."""
     if codigo == "TJSP":
         return params
     if not any((params.classe, params.assunto, params.orgao_julgador, params.comarca)):
         return params
-    ementa = params.ementa or params.classe
-    return replace(
-        params,
-        ementa=ementa,
-        classe="",
-        assunto="",
-        orgao_julgador="",
-        comarca="",
-    )
+    classe = params.classe if classe_filtra(params.classe, codigo) else ""
+    ementa = params.ementa or ("" if classe else params.classe)
+    return replace(params, ementa=ementa, classe=classe, assunto="", orgao_julgador="", comarca="")
 
 
 def search(
@@ -200,7 +195,7 @@ def search(
         return payload
     tribunal = ESAJ[codigo]
     validate(params, today=today or date.today(), tribunal=codigo)
-    if codigo == "TJSP":
+    if codigo in ESAJ:
         classe_codigo, classe_nome = resolve_classe(params.classe)
     else:
         classe_codigo, classe_nome = "", ""
@@ -391,7 +386,7 @@ def validate(params: SearchParams, *, today: date, tribunal: str = "TJSP") -> No
             raise SearchError("inicio não pode ser posterior a fim.")
         if end > today or start > today:
             raise SearchError("A data do julgamento não pode ser futura.")
-    if tribunal == "TJSP":
+    if tribunal in ESAJ:
         resolve_classe(params.classe)
 
 

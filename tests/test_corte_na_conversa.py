@@ -249,7 +249,7 @@ def test_switching_court_confirms_the_filter_and_keeps_dissidio_as_theme(monkeyp
     assert not sessoes
 
 
-def test_a_class_outside_tjsp_keeps_the_theme_and_goes_as_a_term(monkeypatch):
+def test_a_class_outside_tjsp_keeps_the_theme(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
     buscas = []
 
@@ -295,8 +295,8 @@ def test_a_class_outside_tjsp_keeps_the_theme_and_goes_as_a_term(monkeypatch):
     assert "Tema: teste" in cartao
     assert "Classe: Apelação Cível" in cartao
     assert "a classe entra como termo" in cartao
-    assert [item.ementa for item in buscas] == ["teste", "teste Apelação Cível", "teste Agravo de Petição"]
-    assert all(item.classe == "" for item in buscas)
+    assert [item.ementa for item in buscas] == ["teste", "teste Apelação Cível", "teste"]
+    assert [item.classe for item in buscas] == ["", "", "Agravo de Petição"]
     assert "o modelo não deveria entrar" not in agravo
 
 

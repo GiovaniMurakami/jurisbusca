@@ -24,7 +24,7 @@ EXCECOES = {
     "tests/test_tribunais.py": 584,
     "src/tjsp_cjsg/infra/busca/estados.py": 517,
     "web/src/formatAnswer.ts": 503,
-    "src/tjsp_cjsg/infra/busca/pesquisa.py": 498,
+    "src/tjsp_cjsg/infra/busca/pesquisa.py": 493,
     "src/tjsp_cjsg/infra/mcp/oauth.py": 483,
     "web/src/Comandos.tsx": 481,
     "web/src/Documentos.tsx": 476,

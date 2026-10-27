@@ -5,6 +5,7 @@ from __future__ import annotations
 from tjsp_cjsg.casos_de_uso.consulta.contexto import _JUNTADA, _SO_DIA
 from tjsp_cjsg.dominio.entidade.linguagem import tema_dito
 from tjsp_cjsg.infra.api.fio import data_de_hoje, nome_de_classe
+from tjsp_cjsg.infra.busca.classes_da_corte import classe_filtra
 
 
 _CAMPOS_FILTRO = ("ementa", "livre", "processo", "classe", "excluir_classe", "inicio", "fim")
@@ -76,7 +77,7 @@ def cartao_do_filtro(filtros: dict[str, str], tribunal: str, troca: bool = False
         linhas[0] = f"Filtro até aqui: {corte}. Tema: {tema}. Período: {quando}. Classe: {classe}."
     if troca:
         linhas.insert(0, f"A consulta passa a ser no {corte}.")
-    if corte != "TJSP" and filtros.get("classe"):
+    if filtros.get("classe") and not classe_filtra(filtros["classe"], corte):
         linhas.append("Nesta corte a classe entra como termo, junto do tema.")
     if corte in _SO_DIA:
         linhas.append("Nesta corte a leitura só envia um dia, não um intervalo.")

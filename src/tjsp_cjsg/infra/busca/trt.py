@@ -18,6 +18,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
+from tjsp_cjsg.infra.busca.classes_da_corte import siglas_do_trabalho
 from tjsp_cjsg.infra.busca.leitura import Decisao, Pagina, html_text
 from tjsp_cjsg.infra.busca.pesquisa import SearchError, SearchParams, build_response, texto_repete, validate
 from tjsp_cjsg.dominio.entidade.corte import TRT15, TRTS, codigo_tribunal, rotulo_trt
@@ -111,6 +112,7 @@ def search_trt(
         resultados_por_pagina=_PAGE_SIZE,
         tribunal=codigo,
         parsed=Pagina(total=total, decisoes=decisoes),
+        classe_nome=params.classe if siglas_do_trabalho(params.classe) else "",
     )
     notas = []
     if params.inicio:
@@ -148,6 +150,9 @@ def _query(codigo: str, params: SearchParams, texto: str, somente: bool) -> dict
     if params.inicio:
         query["dataInicio"] = _iso(params.inicio)
         query["dataFim"] = _iso(params.fim)
+    siglas = siglas_do_trabalho(params.classe)
+    if siglas:
+        query["classeProcesso"] = ",".join(siglas)
     return query
 
 

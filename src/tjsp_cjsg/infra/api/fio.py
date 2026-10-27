@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from tjsp_cjsg.composicao import casos
 from tjsp_cjsg.dominio.entidade.corte import codigo_tribunal
 from tjsp_cjsg.dominio.entidade.linguagem import ementa_do_fio, entender, tema_dito
-from tjsp_cjsg.infra.busca.classes import classe_da_corte
+from tjsp_cjsg.infra.busca.classes_da_corte import classe_da_corte
 
 
 def _hoje() -> str:

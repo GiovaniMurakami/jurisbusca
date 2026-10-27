@@ -9,6 +9,7 @@ from tjsp_cjsg.casos_de_uso.consulta.contexto import _JUNTADA, _SO_DIA, _avisos,
 from tjsp_cjsg.casos_de_uso.consulta.resposta import _milhar, _texto_da_consulta, incluir_ementas
 from tjsp_cjsg.dominio.erros import SearchError
 from tjsp_cjsg.infra.api.andamento import registrar_etapa
+from tjsp_cjsg.infra.busca.classes_da_corte import classe_filtra
 from tjsp_cjsg.infra.busca.pesquisa import SearchParams, search
 
 
@@ -44,7 +45,7 @@ def buscar_leitura(leitura: dict[str, str], tribunal: str) -> str:
 def _guardar_tema_e_classe(pedida: dict[str, str], tribunal: str) -> None:
     """Fora do TJSP a classe foi na ementa. O fio guarda tema e classe separados, para o recorte seguinte não repetir a classe."""
     classe = pedida.get("classe") or ""
-    if tribunal == "TJSP" or not classe:
+    if not classe or classe_filtra(classe, tribunal):
         return
     filtros = {**_consulta.get(), "ementa": pedida.get("ementa") or "", "classe": classe}
     _consulta.set({chave: valor for chave, valor in filtros.items() if valor})
@@ -115,7 +116,7 @@ def sem_acento(texto: str) -> str:
 def _ajuste_da_corte(leitura: dict[str, str], tribunal: str) -> tuple[dict[str, str], list[str]]:
     """No TJDFT um intervalo não entra. No TRT e no TJES a data é a de juntada."""
     avisos: list[str] = []
-    if tribunal != "TJSP" and leitura.get("classe"):
+    if tribunal != "TJSP" and leitura.get("classe") and not classe_filtra(leitura["classe"], tribunal):
         classe = leitura["classe"]
         ementa = leitura.get("ementa") or ""
         leitura = {chave: valor for chave, valor in leitura.items() if chave not in {"classe", "excluir_classe"}}
