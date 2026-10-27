@@ -95,9 +95,11 @@ def _servidor() -> dict:
 
 
 def _registrar(corpo: dict) -> dict:
-    uris = [str(item) for item in corpo.get("redirect_uris") or [] if str(item).strip()]
-    if not uris or any(not _uri_registravel(item) for item in uris):
-        return _oauth_erro(400, "invalid_client_metadata", "O redirect precisa ser https ou loopback.")
+    """Guarda só os redirects https e loopback. O Cursor manda também um esquema próprio, que fica de fora."""
+    pedidos = [str(item).strip() for item in corpo.get("redirect_uris") or [] if str(item).strip()]
+    uris = [item for item in pedidos if _uri_registravel(item)]
+    if not uris:
+        return _oauth_erro(400, "invalid_redirect_uri", "O redirect precisa ser https ou loopback.")
     client_id = secrets.token_urlsafe(24)
     nome = str(corpo.get("client_name") or "Claude")[:80]
     get_store().put(

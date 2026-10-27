@@ -245,9 +245,6 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
             raise AuthError("Aceite os termos e a política de privacidade para continuar.")
         casos.aceitar_termos().executar(email)
         return _http(204, "")
-    if path == "/conta/conexao" and method == "POST":
-        casos.exigir_termos().executar(email)
-        return _http(200, casos.abrir_conexao().executar(email))
     if path == "/conta" and method == "DELETE":
         casos.apagar_conta().executar(email, str(body.get("password") or ""), read_cookie(event))
         return _http(204, "", [clear_cookie(secure=secure)])

@@ -107,30 +107,20 @@ function claudeCode(endereco: string) {
 }
 
 function cursor(endereco: string) {
-  return `{
-  "mcpServers": {
-    "jurisbusca": {
-      "url": "${endereco}",
-      "headers": {
-        "Authorization": "Bearer SEU_TOKEN"
-      }
-    }
-  }
-}`;
+  return JSON.stringify({ mcpServers: { jurisbusca: { url: endereco } } }, null, 2);
 }
 
 function vscode(endereco: string) {
-  return `{
-  "servers": {
-    "jurisbusca": {
-      "type": "http",
-      "url": "${endereco}",
-      "headers": {
-        "Authorization": "Bearer SEU_TOKEN"
-      }
-    }
-  }
-}`;
+  return JSON.stringify({ servers: { jurisbusca: { type: "http", url: endereco } } }, null, 2);
+}
+
+function instalarNoCursor(endereco: string) {
+  const config = btoa(JSON.stringify({ url: endereco }));
+  return `cursor://anysphere.cursor-deeplink/mcp/install?name=jurisbusca&config=${encodeURIComponent(config)}`;
+}
+
+function instalarNoVsCode(endereco: string) {
+  return `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "jurisbusca", type: "http", url: endereco }))}`;
 }
 
 export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path: string) => void }) {
@@ -138,55 +128,118 @@ export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (pat
   return (
     <Documento titulo="Conectar uma IA" olho="MCP" onHome={onHome} onAbrir={onAbrir}>
       <p>
-        A conta do JurisBusca vira a ferramenta <code>consultar_jurisprudencia</code> no Claude, no Cursor, no VS Code e em qualquer cliente que fale MCP por HTTP.
-        No Claude do site e no Claude Code a pessoa entra com o e-mail e a senha. No Cursor e no VS Code, a autorização é o token gerado nesta conta.
-        Cada consulta gasta uma mensagem do plano.
+        A conta do JurisBusca vira a ferramenta <code>consultar_jurisprudencia</code> na IA que você já usa: Claude, ChatGPT, Cursor, VS Code
+        ou qualquer cliente que fale MCP por HTTP.
       </p>
-      <h2>Endereço</h2>
+      <p>
+        Não há token para copiar. Na primeira consulta, a IA abre a página de login do JurisBusca no navegador.
+        Você entra com o e-mail e a senha da conta e autoriza. Depois disso a IA pesquisa sozinha, e cada consulta gasta uma mensagem do plano.
+      </p>
+      <h2>Antes de começar</h2>
+      <ul className="passos-lista">
+        <li>Uma conta com o e-mail confirmado e o plano vigente.</li>
+        <li>
+          O endereço deste ambiente. Todos os clientes abaixo usam o mesmo:
+        </li>
+      </ul>
       <Exemplo texto={endereco} />
-      <p>
-        Produção publica <code>https://api.jurisbusca.com.br/mcp</code>. Homologação publica <code>https://homologapi.jurisbusca.com.br/mcp</code>.
-        O login e o token ficam no ambiente da página aberta.
+      <p className="nota">
+        Produção é <code>https://api.jurisbusca.com.br/mcp</code> e homologação é <code>https://homologapi.jurisbusca.com.br/mcp</code>.
+        Cada ambiente tem as próprias contas: o login é o do ambiente do endereço.
       </p>
-      <h2>Claude no site</h2>
-      <p>
-        Em Configurações, abra Conectores e adicione um conector personalizado. O nome pode ser JurisBusca. O endereço é o de cima.
-        Em Authentication, escolha Sign in now. Em OAuth client, Claude’s published identity ou Register automatically servem.
-        O transporte fica em Streamable HTTP. O Claude abre o login desta conta e a pessoa autoriza.
-      </p>
-      <p>
-        A conta precisa da assinatura vigente e do aceite dos termos. Sem esse aceite, o login mostra a opção de aceitar. Trocar a senha ou apagar a conta encerra o acesso.
-      </p>
+
+      <h2>Claude, no site ou no aplicativo</h2>
+      <ol className="passos-lista">
+        <li>Abra Configurações e depois Conectores.</li>
+        <li>Escolha adicionar um conector personalizado. Dê o nome JurisBusca e cole o endereço.</li>
+        <li>Se o Claude perguntar pela autenticação, escolha entrar agora. O registro do cliente pode ser o automático.</li>
+        <li>O Claude abre o login do JurisBusca. Entre e autorize.</li>
+        <li>Numa conversa, peça, por exemplo: <em>“use o JurisBusca para buscar danos morais em 2024 no TJSP”</em>.</li>
+      </ol>
+
       <h2>Claude Code</h2>
-      <p>No terminal, adicione o conector com o endereço desta página.</p>
+      <ol className="passos-lista">
+        <li>No terminal, adicione o conector:</li>
+      </ol>
       <Exemplo texto={claudeCode(endereco)} />
-      <p>
-        Abra o Claude Code e digite <code>/mcp</code>. Escolha jurisbusca e autentique.
-        O navegador abre o login desta conta. Entre com o e-mail e a senha e autorize.
-        O mesmo login sai no terminal com <code>claude mcp login jurisbusca</code>.
-      </p>
-      <p>
-        A conta precisa da assinatura vigente e do aceite dos termos. Sem esse aceite, o login mostra a opção de aceitar. Trocar a senha ou apagar a conta encerra o acesso.
-        Quem já coloca o token no cabeçalho <code>Authorization</code> continua com ele. Sem esse cabeçalho, o Claude Code abre o login.
-      </p>
-      <h2>Token</h2>
-      <p>
-        O Cursor e o VS Code usam o token. Entre na conta, abra Gerenciar plano e escolha Gerar conexão.
-        O endereço e o token aparecem nessa tela. A autorização vai no cabeçalho <code>Authorization</code>. O valor é <code>Bearer</code>, um espaço e o token.
-      </p>
-      <p>
-        O token vale 90 dias. Gerar de novo substitui o anterior. Trocar a senha ou apagar a conta encerra o token. Sair da página mantém o token.
-        Um token compartilhado pesquisa e gasta as mensagens de quem o gerou.
-      </p>
+      <ol className="passos-lista" start={2}>
+        <li>Abra o Claude Code e digite <code>/mcp</code>. Escolha jurisbusca e autentique.</li>
+        <li>O navegador abre o login do JurisBusca. Entre e autorize, e volte ao terminal.</li>
+      </ol>
+
       <h2>Cursor</h2>
-      <p>
-        Em Cursor Settings, abra MCP e adicione o servidor, ou grave o bloco em <code>.cursor/mcp.json</code>.
-        Troque <code>SEU_TOKEN</code> pelo token da conta.
-      </p>
+      <div className="instalar">
+        <a className="acao" href={instalarNoCursor(endereco)}>
+          Adicionar ao Cursor
+        </a>
+      </div>
+      <ol className="passos-lista">
+        <li>O botão abre o Cursor e pede para instalar o servidor jurisbusca. Confirme.</li>
+        <li>Em Cursor Settings, na parte de MCP, o jurisbusca aparece pedindo login. Use a opção de entrar ao lado dele.</li>
+        <li>O navegador abre o login do JurisBusca. Entre e autorize; o Cursor mostra a ferramenta ativa.</li>
+      </ol>
+      <p>Sem o botão, grave este bloco em <code>~/.cursor/mcp.json</code> (todas as pastas) ou em <code>.cursor/mcp.json</code> (só um projeto):</p>
       <Exemplo texto={cursor(endereco)} />
+
       <h2>VS Code</h2>
-      <p>No <code>mcp.json</code> do VS Code, troque <code>SEU_TOKEN</code> pelo token da conta.</p>
+      <div className="instalar">
+        <a className="acao" href={instalarNoVsCode(endereco)}>
+          Instalar no VS Code
+        </a>
+      </div>
+      <ol className="passos-lista">
+        <li>O botão abre o VS Code e pede para instalar o servidor jurisbusca. Confirme.</li>
+        <li>Ao iniciar o servidor, o VS Code pede para autenticar. Aceite: o navegador abre o login do JurisBusca.</li>
+        <li>Entre e autorize. No chat do Copilot, em modo agente, a ferramenta aparece na lista de ferramentas.</li>
+      </ol>
+      <p>Sem o botão, grave este bloco no <code>mcp.json</code> do usuário ou em <code>.vscode/mcp.json</code>:</p>
       <Exemplo texto={vscode(endereco)} />
+
+      <h2>ChatGPT</h2>
+      <ol className="passos-lista">
+        <li>No ChatGPT na web, abra os plugins e escolha adicionar um servidor MCP personalizado.</li>
+        <li>Dê o nome JurisBusca, cole o endereço em Server URL e escolha OAuth como autenticação.</li>
+        <li>Confirme o aviso e crie. O ChatGPT abre o login do JurisBusca; entre e autorize.</li>
+        <li>Numa conversa, chame o JurisBusca pelo <code>@</code>.</li>
+      </ol>
+      <p className="nota">
+        A opção de servidor MCP personalizado depende do plano do ChatGPT e das permissões do workspace. Se ela não aparecer, o administrador do workspace precisa liberar.
+      </p>
+
+      <h2>Outra IA</h2>
+      <p>
+        Qualquer cliente MCP com transporte HTTP (Streamable HTTP) e login por OAuth serve. Cole o endereço e deixe o cliente fazer o registro automático:
+        o servidor publica a descoberta em <code>/.well-known/oauth-protected-resource</code> e aceita registro dinâmico e documento de metadados do cliente.
+        Cliente que só aceita uma chave fixa no cabeçalho não consegue entrar.
+      </p>
+
+      <h2>Como a autorização funciona</h2>
+      <ul className="passos-lista">
+        <li>O login é o do JurisBusca, na página do próprio servidor. A IA não vê a sua senha.</li>
+        <li>A conta precisa do plano vigente e do aceite dos termos. Sem o aceite, o login mostra a opção de aceitar antes de autorizar.</li>
+        <li>A IA recebe um acesso de 8 horas e o renova sozinha por até 90 dias. Depois disso, ela abre o login de novo.</li>
+        <li>Sair da página do JurisBusca não desconecta a IA. Trocar a senha ou apagar a conta desconecta todas.</li>
+        <li>Cada consulta da IA gasta uma mensagem do plano, como no site.</li>
+      </ul>
+
+      <h2>Se algo der errado</h2>
+      <ul className="passos-lista">
+        <li>
+          <strong>O login não abriu.</strong> Use a opção de autenticar do próprio cliente: <code>/mcp</code> no Claude Code, o botão de entrar ao lado
+          do servidor no Cursor, e o comando de iniciar o servidor no VS Code.
+        </li>
+        <li>
+          <strong>“Entre para continuar.”</strong> O acesso venceu ou foi encerrado pela troca de senha. Autentique de novo.
+        </li>
+        <li>
+          <strong>“Assine um plano.”</strong> A conta está sem plano vigente. Veja em Gerenciar plano, no site.
+        </li>
+        <li>
+          <strong>Configuração antiga com token.</strong> Um token gerado antes continua valendo até vencer. Para passar ao login, tire o cabeçalho
+          <code> Authorization</code> da configuração e reinicie o servidor no cliente.
+        </li>
+      </ul>
+
       <h2>A ferramenta</h2>
       <p>
         O nome é <code>consultar_jurisprudencia</code>. <code>pergunta</code> leva o tema, o período ou o número do processo.

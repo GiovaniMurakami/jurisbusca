@@ -11,7 +11,6 @@ from tjsp_cjsg.composicao.assinatura import (
 )
 from tjsp_cjsg.composicao.conta import (
     aceitar_termos,
-    abrir_conexao,
     apagar_conta,
     cadastrar_conta,
     confirmar_email,
@@ -40,7 +39,6 @@ from tjsp_cjsg.composicao.conversa import (
 
 __all__ = [
     "abrir_checkout",
-    "abrir_conexao",
     "aceitar_termos",
     "alterar_renovacao",
     "apagar_conta",
