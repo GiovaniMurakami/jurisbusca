@@ -62,37 +62,69 @@
 
 @keyframes etapa-entra { from { opacity: 0; transform: translateY(-4px); } }
 
-/* Cada decisão: selo da conferência e a cópia da citação. */
-.resposta .decisao + .decisao { margin-top: 16px; }
+/* Cada decisão: o número com o selo, os dados numa linha, a ementa e o acórdão. */
+.resposta .decisao { margin-top: 20px; }
 
 .resposta .decisao:focus { outline: none; }
 
 .resposta .decisao[id] { scroll-margin-top: 24px; }
 
-.decisao-acoes {
+.resposta .decisao-topo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.resposta .decisao-dados {
+  margin: 2px 0 0;
+  color: #6e6e73;
+  font-size: 14px;
+}
+
+.decisao-acoes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin: 8px 0 0;
 }
 
 .resposta .decisao-copiar {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 999px;
+  gap: 4px;
+  min-width: 32px;
+  min-height: 32px;
+  justify-content: center;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
-  color: #007aff;
+  color: #8e8e93;
   font: inherit;
   font-size: 13px;
-  font-weight: 590;
+  opacity: 0;
+  transition: opacity 0.15s ease, background 0.15s ease;
   cursor: pointer;
 }
 
-.resposta .decisao-copiar:hover { background: rgba(0, 122, 255, 0.08); }
+.resposta .decisao:hover .decisao-copiar,
+.resposta .decisao-copiar:focus-visible,
+.resposta .decisao-copiar[data-estado] { opacity: 1; }
+
+.resposta .decisao-copiar:hover { background: rgba(0, 0, 0, 0.05); color: #007aff; }
+
+.resposta .decisao-copiar[data-estado="ok"] { color: #248a3d; }
+
+@media (hover: none) {
+  .resposta .decisao-copiar { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resposta .decisao-copiar { transition: none; }
+}
 
 .decisao-copiar .icone-svg,
 .conferencia .icone-svg { width: 14px; height: 14px; }

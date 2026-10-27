@@ -5,7 +5,11 @@
 
   .andamento-cancelar:hover { background: rgba(255, 255, 255, 0.08); }
 
-  .resposta .decisao-copiar { border-color: rgba(255, 255, 255, 0.16); color: #409cff; }
+  .resposta .decisao-dados { color: #98989d; }
+
+  .resposta .decisao-copiar:hover { background: rgba(255, 255, 255, 0.08); color: #409cff; }
+
+  .resposta .decisao-copiar[data-estado="ok"] { color: #30d158; }
 
   .conferencia-ok { color: #30d158; background: rgba(48, 209, 88, 0.16); }
 
