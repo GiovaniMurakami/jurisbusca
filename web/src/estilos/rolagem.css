@@ -45,5 +45,5 @@
   .painel-dialogo .painel-cartao,
   .painel-dialogo::backdrop { animation: none; }
 
-  .resposta details.amostra > summary::before { transition: none; }
+  .resposta details.fechadas > summary::before { transition: none; }
 }

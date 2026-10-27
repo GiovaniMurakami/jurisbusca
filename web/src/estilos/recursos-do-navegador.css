@@ -79,19 +79,19 @@
 
   .painel-dialogo:open::backdrop { animation: fundo-entra 240ms ease; }
 
-  .resposta details.amostra:open > summary::before { rotate: 90deg; }
+  .resposta details.fechadas:open > summary::before { rotate: 90deg; }
 }
 
-.resposta details.amostra > summary {
+.resposta details.fechadas > summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   list-style: none;
 }
 
-.resposta details.amostra > summary::-webkit-details-marker { display: none; }
+.resposta details.fechadas > summary::-webkit-details-marker { display: none; }
 
-.resposta details.amostra > summary::before {
+.resposta details.fechadas > summary::before {
   content: "›";
   font-size: 18px;
   line-height: 1;

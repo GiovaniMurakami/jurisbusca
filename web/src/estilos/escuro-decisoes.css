@@ -11,9 +11,22 @@
 
   .conferencia-alerta { color: #ff9f0a; background: rgba(255, 159, 10, 0.18); }
 
-  .previa-chip { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); }
+  .amostra-bloco { border-top-color: rgba(255, 255, 255, 0.1); }
 
-  .previa-chip .icone-svg { color: #30d158; }
+  .resposta details.fechadas > summary { color: #409cff; }
+
+  .resposta .previas li + li { border-top-color: rgba(255, 255, 255, 0.08); }
+
+  .resposta details.fechadas > summary:hover,
+  .previa-linha:hover,
+  .previa-linha:focus-visible,
+  .previas-todas:hover { background: rgba(10, 132, 255, 0.18); }
+
+  .previa-resumo { color: #98989d; }
+
+  .previa-alerta { color: #ff9f0a; }
+
+  .previas-todas { color: #409cff; }
 
   .previa {
     background: #2c2c2e;

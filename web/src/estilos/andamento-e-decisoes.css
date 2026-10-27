@@ -95,8 +95,7 @@
 .resposta .decisao-copiar:hover { background: rgba(0, 122, 255, 0.08); }
 
 .decisao-copiar .icone-svg,
-.conferencia .icone-svg,
-.previa-chip .icone-svg { width: 14px; height: 14px; }
+.conferencia .icone-svg { width: 14px; height: 14px; }
 
 .conferencia {
   display: inline-flex;
@@ -112,37 +111,108 @@
 
 .conferencia-alerta { color: #b25000; background: rgba(255, 149, 0, 0.16); }
 
-/* Decisões fechadas da busca ampla: um chip por processo e a prévia ancorada no chip. */
-.previas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 12px 0 4px;
+/* Decisões fechadas da busca ampla: o título, uma linha por decisão e a prévia ancorada na linha. */
+.amostra-bloco {
+  margin: 16px 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.resposta details.fechadas > summary {
+  padding: 4px 8px;
+  margin-left: -8px;
+  border-radius: 8px;
+}
+
+.resposta details.fechadas > summary:hover { background: rgba(0, 122, 255, 0.08); }
+
+.resposta details.fechadas > summary:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 0;
+}
+
+.resposta .previas {
+  display: grid;
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.resposta .previas li { margin: 0; }
+.resposta .previas li,
+.resposta .previas li + li { margin: 0; }
 
-.previa-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  border-radius: 999px;
-  background: #fff;
+.resposta .previas li + li { border-top: 1px solid rgba(0, 0, 0, 0.06); }
+
+.previa-linha {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  text-align: left;
   cursor: pointer;
 }
 
-.previa-chip:hover,
-.previa-chip:focus-visible { border-color: #007aff; color: #007aff; }
+.previa-linha:hover,
+.previa-linha:focus-visible {
+  background: rgba(0, 122, 255, 0.08);
+  outline: none;
+}
 
-.previa-chip .icone-svg { color: #248a3d; }
+.previa-linha:focus-visible { box-shadow: inset 0 0 0 2px #007aff; }
+
+.previa-numero {
+  flex: none;
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+}
+
+.previa-resumo {
+  min-width: 0;
+  overflow: hidden;
+  color: #6e6e73;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.previa-alerta {
+  display: inline-flex;
+  margin-left: auto;
+  color: #b25000;
+}
+
+.previa-alerta .icone-svg { width: 14px; height: 14px; }
+
+.previas-todas {
+  margin: 4px 0 0 -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #007aff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.previas-todas:hover { background: rgba(0, 122, 255, 0.08); }
+
+@media (max-width: 800px) {
+  .previa-linha {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .previa-resumo { white-space: normal; }
+}
 
 .previa {
   position: fixed;

@@ -150,11 +150,11 @@
   border-radius: 2px;
 }
 
-.resposta details.amostra {
+.resposta details.fechadas {
   margin: 12px 0 16px;
 }
 
-.resposta details.amostra > summary {
+.resposta details.fechadas > summary {
   cursor: pointer;
   color: #007aff;
   font-weight: 590;
