@@ -4,23 +4,16 @@ import { abrirCheckout, MAXIMO_USUARIOS, PLANOS_PADRAO, type Plano } from "./bil
 import { Icon } from "./icons";
 import { Esqueleto, EsqueletoPlano } from "./Skeleton";
 
-const PARA: Record<string, string> = {
-  gratis: "Para conhecer a pesquisa.",
-  entrada: "Para consultas ocasionais.",
-  profissional: "Para quem pesquisa toda semana.",
-  escritorio: "Para equipes de 3 a 50 pessoas.",
-};
-
 const DESTAQUE = "profissional";
 
 /** As mesmas linhas, na mesma ordem, em todos os cartões; o que o plano não inclui aparece apagado. */
 const LINHAS: { rotulo: (plano: Plano) => string; inclui: (plano: Plano) => boolean }[] = [
   { rotulo: mensagensDoPlano, inclui: () => true },
-  { rotulo: () => "TJSP, outros tribunais de justiça e os 24 TRTs", inclui: () => true },
-  { rotulo: () => "Citação conferida, cópia e exportação", inclui: () => true },
-  { rotulo: () => "Conexão com Claude, ChatGPT, Cursor e VS Code", inclui: (plano) => plano.mcp !== false },
-  { rotulo: () => "Anexar petição", inclui: (plano) => plano.peticao !== false },
-  { rotulo: () => "Franquia somada e convites da equipe", inclui: (plano) => Boolean(plano.por_usuario) },
+  { rotulo: () => "Todos os tribunais", inclui: () => true },
+  { rotulo: () => "Citação e exportação", inclui: () => true },
+  { rotulo: () => "IA conectada", inclui: (plano) => plano.mcp !== false },
+  { rotulo: () => "Petição anexada", inclui: (plano) => plano.peticao !== false },
+  { rotulo: () => "Equipe e convites", inclui: (plano) => Boolean(plano.por_usuario) },
 ];
 
 export type AvisoDePlano = { plano: string; texto: string };
@@ -105,9 +98,9 @@ function reais(centavos: number) {
 
 function notaDoPreco(plano: Plano, minimo: number) {
   if (plano.gratuito) {
-    return "sem cartão, renova todo mês";
+    return "sem cartão";
   }
-  return plano.por_usuario ? `por usuário, por mês · mínimo de ${minimo}` : "por mês";
+  return plano.por_usuario ? `por usuário/mês · mín. ${minimo}` : "por mês";
 }
 
 /** Quatro faixas em todo cartão: o nome, o preço, os recursos e a ação. Na página, elas se alinham entre os cartões. */
@@ -141,7 +134,6 @@ function CartaoDePlano({
           {plano.nome}
           {destaque ? <span className="plano-selo">Recomendado</span> : null}
         </p>
-        <p className="plano-para">{PARA[plano.id] ?? ""}</p>
       </div>
       <div className="plano-preco">
         <p className="preco">{reais(plano.centavos)}</p>
