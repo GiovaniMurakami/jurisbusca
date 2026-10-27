@@ -148,14 +148,23 @@ export async function copiarTexto(texto: string): Promise<void> {
     await navigator.clipboard.writeText(texto);
     return;
   } catch {
+    // A cópia pelo clipboard perde o clique depois de um pedido à API. O campo selecionado ainda copia.
     const area = document.createElement("textarea");
     area.value = texto;
     area.setAttribute("readonly", "");
     area.style.position = "fixed";
+    area.style.top = "0";
+    area.style.left = "0";
     area.style.opacity = "0";
     document.body.append(area);
+    area.focus();
     area.select();
-    const copiou = document.execCommand("copy");
+    let copiou = false;
+    try {
+      copiou = document.execCommand("copy");
+    } catch {
+      copiou = false;
+    }
     area.remove();
     if (!copiou) {
       throw new Error("Não foi possível copiar.");
