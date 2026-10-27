@@ -2,7 +2,7 @@ const ORIGEM = "https://www.jurisbusca.com.br";
 const IMAGEM = `${ORIGEM}/og.png`;
 
 const DESCRICAO =
-  "Pesquisa jurisprudência publicada de segundo grau. A leitura cobre o e-SAJ, o TJBA, o TJDFT, o TJES, o TJPA, o TJSC e os TRTs da 1ª à 24ª Região.";
+  "Acórdãos do TJSP, de outros tribunais de justiça e dos TRTs, com a ementa oficial e o link. Grátis para começar, sem cartão.";
 
 type Pagina = {
   titulo: string;
@@ -68,7 +68,7 @@ function descrever(path: string): Pagina {
   }
   if (path === "/" || path === "") {
     return {
-      titulo: "JurisBusca — jurisprudência de segundo grau",
+      titulo: "JurisBusca — Peça o tema. A resposta cita a decisão.",
       descricao: DESCRICAO,
       caminho: "/",
       indexar: true,
