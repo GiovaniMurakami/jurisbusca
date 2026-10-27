@@ -117,3 +117,100 @@ export function Redefinir({
     </main>
   );
 }
+
+/** A conta criada com senha provisória escolhe a própria senha antes de usar o resto. */
+export function TrocarSenha({
+  email,
+  onTrocada,
+  onLeave,
+}: {
+  email: string;
+  onTrocada: (termosAceitos: boolean) => void;
+  onLeave: () => void;
+}) {
+  const [atual, setAtual] = useState("");
+  const [nova, setNova] = useState("");
+  const [repetida, setRepetida] = useState("");
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (nova !== repetida) {
+      setErro("As duas senhas novas não são iguais.");
+      return;
+    }
+    setEnviando(true);
+    setErro("");
+    try {
+      const conta = await api<{ termos?: { aceito: boolean } }>("/conta/senha", {
+        method: "POST",
+        body: JSON.stringify({ atual, nova }),
+      });
+      onTrocada(conta.termos ? conta.termos.aceito : true);
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível trocar a senha.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <main className="entrada">
+      <form className="cartao" onSubmit={onSubmit}>
+        <BotaoTema />
+        <Wordmark />
+        <h1>Defina sua senha</h1>
+        <p className="linha">A conta {email} foi criada com uma senha provisória. Escolha a sua para continuar.</p>
+        <input type="email" autoComplete="username" value={email} readOnly hidden />
+        <label htmlFor="senha-atual">Senha provisória</label>
+        <input
+          id="senha-atual"
+          type="password"
+          autoComplete="current-password"
+          value={atual}
+          onChange={(event) => setAtual(event.target.value)}
+          required
+        />
+        <label htmlFor="senha-escolhida">Senha nova</label>
+        <input
+          id="senha-escolhida"
+          type="password"
+          autoComplete="new-password"
+          value={nova}
+          onChange={(event) => setNova(event.target.value)}
+          minLength={8}
+          required
+        />
+        <label htmlFor="senha-repetida">Repita a senha nova</label>
+        <input
+          id="senha-repetida"
+          type="password"
+          autoComplete="new-password"
+          value={repetida}
+          onChange={(event) => setRepetida(event.target.value)}
+          minLength={8}
+          required
+        />
+        {erro ? <p className="erro" role="alert">{erro}</p> : null}
+        <button type="submit" disabled={enviando} aria-busy={enviando}>
+          {enviando ? (
+            <>
+              <span className="sr">Aguarde</span>
+              <Esqueleto className="esqueleto-no-botao" />
+            </>
+          ) : (
+            <>
+              <Icon nome="cadeado" />
+              Salvar senha
+            </>
+          )}
+        </button>
+        <button type="button" className="texto" onClick={onLeave}>
+          <Icon nome="sair" />
+          Sair
+        </button>
+      </form>
+    </main>
+  );
+}

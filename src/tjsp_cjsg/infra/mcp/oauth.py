@@ -172,6 +172,7 @@ def _autorizar(event: dict, pedido: dict) -> dict:
                 cookie=cookie,
             )
     try:
+        casos.exigir_senha_nova().executar(email)
         casos.exigir_mensagem().executar(email)
     except AuthError as exc:
         return _html(exc.status, _documento("Conta", f"<p>{html.escape(str(exc))}</p>"), cookie)
@@ -187,9 +188,7 @@ def _autorizar(event: dict, pedido: dict) -> dict:
             "ttl": epoca() + _MINUTOS_CODIGO * 60,
         }
     )
-    query = {"code": codigo}
-    if pedido.get("state"):
-        query["state"] = pedido["state"]
+    query = {"code": codigo, **({"state": pedido["state"]} if pedido.get("state") else {})}
     return _voltar(destino, query, cookie)
 
 

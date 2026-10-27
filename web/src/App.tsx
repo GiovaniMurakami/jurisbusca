@@ -4,7 +4,7 @@ import { guardarConvite } from "./billing";
 import { limparCache } from "./cache";
 import { Compartilhada } from "./Compartilhada";
 import { Aceite, Conexao, Privacidade, Termos } from "./Documentos";
-import { Confirmar, Redefinir } from "./Email";
+import { Confirmar, Redefinir, TrocarSenha } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
 import { aplicarSeo } from "./seo";
@@ -46,6 +46,7 @@ export function App() {
   const { path, go } = usePath();
   const [email, setEmail] = useState("");
   const [termosAceitos, setTermosAceitos] = useState(true);
+  const [trocarSenha, setTrocarSenha] = useState(false);
   const [estado, setEstado] = useState<"carregando" | "fora" | "dentro">("carregando");
   const [criarConta, setCriarConta] = useState(false);
   const aplicativo = path === "/entrar" || path === "/app";
@@ -56,10 +57,11 @@ export function App() {
   }, [path]);
 
   useEffect(() => {
-    api<{ email: string; termos?: { aceito: boolean } }>("/me")
+    api<{ email: string; termos?: { aceito: boolean }; trocarSenha?: boolean }>("/me")
       .then((me) => {
         setEmail(me.email);
         setTermosAceitos(me.termos ? me.termos.aceito : true);
+        setTrocarSenha(me.trocarSenha === true);
         setEstado("dentro");
       })
       .catch(() => setEstado((atual) => (atual === "carregando" ? "fora" : atual)));
@@ -80,9 +82,10 @@ export function App() {
     go("/entrar");
   }, [go]);
 
-  const entrar = useCallback((conta: string, aceito = true) => {
+  const entrar = useCallback((conta: string, aceito = true, trocar = false) => {
     setEmail(conta);
     setTermosAceitos(aceito);
+    setTrocarSenha(trocar);
     setEstado("dentro");
     go("/app");
   }, [go]);
@@ -130,6 +133,18 @@ export function App() {
   }
   if (estado === "fora") {
     return <Login criar={criarConta} onEnter={entrar} onHome={() => go("/")} onAbrir={go} />;
+  }
+  if (trocarSenha) {
+    return (
+      <TrocarSenha
+        email={email}
+        onTrocada={(aceito) => {
+          setTrocarSenha(false);
+          setTermosAceitos(aceito);
+        }}
+        onLeave={() => void api("/logout", { method: "POST" }).catch(() => undefined).finally(sair)}
+      />
+    );
   }
   if (!termosAceitos) {
     return <Aceite onAceito={() => setTermosAceitos(true)} onLeave={sair} onAbrir={go} />;

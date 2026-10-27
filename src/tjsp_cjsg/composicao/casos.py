@@ -18,6 +18,7 @@ from tjsp_cjsg.composicao.conta import (
     cadastrar_conta,
     confirmar_email,
     entrar,
+    exigir_senha_nova,
     exigir_termos,
     identificar_conexao,
     identificar_sessao,
@@ -26,6 +27,7 @@ from tjsp_cjsg.composicao.conta import (
     redefinir_senha,
     reenviar_confirmacao,
     sair,
+    trocar_senha,
 )
 from tjsp_cjsg.composicao.escritorio import (
     aceitar_convite,
@@ -71,6 +73,7 @@ __all__ = [
     "criar_conversa",
     "entrar",
     "exigir_mensagem",
+    "exigir_senha_nova",
     "exigir_termos",
     "identificar_conexao",
     "identificar_sessao",
@@ -91,5 +94,6 @@ __all__ = [
     "sair",
     "sessao_do_agente",
     "sincronizar_assinatura",
+    "trocar_senha",
     "trocar_sessao_do_agente",
 ]
