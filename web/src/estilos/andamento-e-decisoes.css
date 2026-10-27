@@ -215,91 +215,98 @@ button.conferencia:focus-visible {
   }
 }
 
-/* Decisões fechadas da busca ampla: o título, uma linha por decisão e a prévia ancorada na linha. */
+/* As outras decisões da busca ampla: uma linha por decisão, com o assunto, que abre ali mesmo. */
 .amostra-bloco {
-  margin: 16px 0;
-  padding-top: 12px;
+  margin: 20px 0 8px;
+  padding-top: 14px;
   border-top: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-.resposta details.fechadas > summary {
-  padding: 4px 8px;
-  margin-left: -8px;
-  border-radius: 8px;
+.resposta .amostra-titulo {
+  margin: 0 0 4px;
+  color: #6e6e73;
+  font-size: 13px;
+  font-weight: 590;
 }
 
-.resposta details.fechadas > summary:hover { background: rgba(0, 122, 255, 0.08); }
-
-.resposta details.fechadas > summary:focus-visible {
-  outline: 2px solid #007aff;
-  outline-offset: 0;
-}
-
-.resposta .previas {
+.resposta .amostra-lista {
   display: grid;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.resposta .previas li,
-.resposta .previas li + li { margin: 0; }
+.resposta .amostra-lista > li { margin: 0; }
 
-.resposta .previas li + li { border-top: 1px solid rgba(0, 0, 0, 0.06); }
+.resposta .amostra-lista > li + li { border-top: 1px solid rgba(0, 0, 0, 0.06); }
 
-.previa-linha {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  width: calc(100% + 16px);
+.amostra-item > summary {
+  display: grid;
+  gap: 2px;
+  padding: 10px 28px 10px 8px;
   margin: 0 -8px;
-  padding: 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 14px;
-  text-align: left;
+  border-radius: 10px;
+  list-style: none;
   cursor: pointer;
+  position: relative;
 }
 
-.previa-linha:hover,
-.previa-linha:focus-visible {
-  background: rgba(0, 122, 255, 0.08);
-  outline: none;
+.amostra-item > summary::-webkit-details-marker { display: none; }
+
+.amostra-item > summary::after {
+  content: "›";
+  position: absolute;
+  top: 10px;
+  right: 8px;
+  color: #8e8e93;
+  font-size: 18px;
+  line-height: 1.2;
+  transition: rotate 0.18s ease;
 }
 
-.previa-linha:focus-visible { box-shadow: inset 0 0 0 2px #007aff; }
+.amostra-item[open] > summary::after { rotate: 90deg; }
 
-.previa-numero {
-  flex: none;
-  font-weight: 590;
+.amostra-item > summary:hover { background: rgba(0, 0, 0, 0.04); }
+
+.amostra-item > summary:focus-visible { outline: 2px solid #007aff; outline-offset: -2px; }
+
+.amostra-cabeca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-variant-numeric: tabular-nums;
 }
 
-.previa-resumo {
-  min-width: 0;
+.amostra-cabeca strong { font-size: 15px; font-weight: 600; }
+
+.amostra-data { margin-left: auto; color: #8e8e93; font-size: 13px; }
+
+.amostra-alerta { display: inline-flex; color: #b25000; }
+
+.amostra-alerta .icone-svg { width: 14px; height: 14px; }
+
+.amostra-ementa {
+  display: -webkit-box;
   overflow: hidden;
   color: #6e6e73;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
-.previa-alerta {
-  display: inline-flex;
-  margin-left: auto;
-  color: #b25000;
-}
+.amostra-item[open] .amostra-ementa { display: none; }
 
-.previa-alerta .icone-svg { width: 14px; height: 14px; }
+.amostra-item > .decisao { margin: 0 0 12px; }
 
-.previas-todas {
-  margin: 4px 0 0 -8px;
-  padding: 4px 8px;
+.resposta .decisao-dados .conferencia { margin-right: 8px; }
+
+.resposta .amostra-mais {
+  margin: 6px 0 0;
+  padding: 6px 0;
   border: 0;
-  border-radius: 8px;
-  background: transparent;
+  background: none;
   color: #007aff;
   font: inherit;
   font-size: 14px;
@@ -307,51 +314,6 @@ button.conferencia:focus-visible {
   cursor: pointer;
 }
 
-.previas-todas:hover { background: rgba(0, 122, 255, 0.08); }
-
-@media (max-width: 800px) {
-  .previa-linha {
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .previa-resumo { white-space: normal; }
-}
-
-.previa {
-  position: fixed;
-  inset: auto;
-  width: min(22rem, calc(100vw - 16px));
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  border-radius: 14px;
-  background: #fff;
-  color: #1d1d1f;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.previa:popover-open {
-  display: grid;
-  gap: 4px;
-  justify-items: start;
-  animation: previa-entra 140ms ease-out;
-}
-
-.previa-processo { font-variant-numeric: tabular-nums; }
-
-.previa-meta { color: #6e6e73; }
-
-.previa-ementa { margin-top: 4px; }
-
-@supports (position-area: block-end) {
-  .previa {
-    margin: 6px 0;
-    position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-block, flip-inline;
-  }
-}
+.resposta .amostra-mais:hover { text-decoration: underline; }
 
 @keyframes previa-entra { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }

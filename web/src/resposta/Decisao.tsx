@@ -5,8 +5,20 @@ import { Dica } from "./Dica";
 import { DecisionLink, openDecision } from "./inline";
 import { Trecho } from "./Trecho";
 
-/** A decisão: o número com o selo, os dados numa linha, a ementa inteira e o acórdão. */
-export function BlocoDaDecisao({ texto, termos, tribunal, id }: { texto: string; termos: string[]; tribunal: string; id?: string }) {
+/** A decisão: o número com o selo, os dados numa linha, a ementa inteira e o acórdão. Resumida, a linha da amostra já mostra o número. */
+export function BlocoDaDecisao({
+  texto,
+  termos,
+  tribunal,
+  id,
+  resumida = false,
+}: {
+  texto: string;
+  termos: string[];
+  tribunal: string;
+  id?: string;
+  resumida?: boolean;
+}) {
   const decisao = lerDecisao(texto);
   if (!decisao.processo) {
     return (
@@ -19,11 +31,18 @@ export function BlocoDaDecisao({ texto, termos, tribunal, id }: { texto: string;
   const dados = [decisao.classe, decisao.orgao, decisao.relator, decisao.data].filter(Boolean).join(" · ");
   return (
     <section className="decisao" id={id} tabIndex={id ? -1 : undefined}>
-      <p className="decisao-topo">
-        <strong>{decisao.processo}</strong>
-        {conferencia ? <Selo conferencia={conferencia} tribunal={tribunal} /> : null}
-      </p>
-      {dados ? <p className="decisao-dados">{dados}</p> : null}
+      {resumida ? null : (
+        <p className="decisao-topo">
+          <strong>{decisao.processo}</strong>
+          {conferencia ? <Selo conferencia={conferencia} tribunal={tribunal} /> : null}
+        </p>
+      )}
+      {dados || (resumida && conferencia) ? (
+        <p className="decisao-dados">
+          {resumida && conferencia ? <Selo conferencia={conferencia} tribunal={tribunal} /> : null}
+          {dados}
+        </p>
+      ) : null}
       <Trecho text={semCampos(texto)} termos={termos} />
       <AcoesDaDecisao decisao={decisao} tribunal={tribunal} />
     </section>
