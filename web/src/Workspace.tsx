@@ -442,22 +442,18 @@ export function Workspace({
       arquivada: arquivadas,
       aberta: aberta?.id === id ? aberta : null,
     };
-    comTransicao(() => {
-      mexerNaLista((atual) => atual.filter((conversa) => conversa.id !== id));
-      if (retirada.aberta) {
-        nova();
-      }
-    }, "lista");
+    mexerNaLista((atual) => atual.filter((conversa) => conversa.id !== id));
+    if (retirada.aberta) {
+      comTransicao(nova, "conversa");
+    }
     return retirada;
   }
 
   function devolver({ item, indice, arquivada, aberta: eraAberta }: Retirada) {
-    comTransicao(() => {
-      mexerNaLista((atual) => {
-        const sem = atual.filter((conversa) => conversa.id !== item.id);
-        return [...sem.slice(0, indice), item, ...sem.slice(indice)];
-      }, arquivada);
-    }, "lista");
+    mexerNaLista((atual) => {
+      const sem = atual.filter((conversa) => conversa.id !== item.id);
+      return [...sem.slice(0, indice), item, ...sem.slice(indice)];
+    }, arquivada);
     if (eraAberta) {
       gravarCache(chaveConversa(eraAberta.id), eraAberta);
       void abrir(eraAberta.id);
@@ -596,7 +592,7 @@ export function Workspace({
   }
 
   function mostrarLista(arquivada: boolean) {
-    comTransicao(() => setArquivadas(arquivada), "lista");
+    setArquivadas(arquivada);
   }
 
   useAtalhos(
@@ -765,18 +761,14 @@ export function Workspace({
             </button>
           </div>
         </div>
-        <ul className="lista">
+        <ul className="lista" key={arquivadas ? "arquivadas" : "conversas"}>
           {carregando ? (
             <EsqueletoLista />
           ) : conversas.length === 0 ? (
             <li className="lista-espera">{arquivadas ? "Nenhuma conversa arquivada." : "Nenhuma conversa ainda."}</li>
           ) : (
             conversas.map((conversa) => (
-              <li
-                key={conversa.id}
-                className={aberta?.id === conversa.id ? "item ativo" : "item"}
-                style={{ viewTransitionName: `conversa-${conversa.id.replace(/[^a-zA-Z0-9_-]/g, "")}` }}
-              >
+              <li key={conversa.id} className={aberta?.id === conversa.id ? "item ativo" : "item"}>
                 <button
                   type="button"
                   className="item-abrir"
