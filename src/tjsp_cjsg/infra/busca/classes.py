@@ -312,3 +312,62 @@ def _distance(left: str, right: str) -> int:
             )
         prev = current
     return prev[-1]
+
+
+# Classes recursais da Justiça do Trabalho que não estão no catálogo do e-SAJ do TJSP.
+# Dissídio coletivo fica de fora: na conversa ele é tema.
+CLASSES_DO_TRABALHO = (
+    "Recurso Ordinário",
+    "Agravo de Petição",
+    "Agravo de Instrumento",
+    "Embargos de Declaração",
+    "Mandado de Segurança",
+    "Ação Rescisória",
+    "Agravo Regimental",
+    "Agravo Interno",
+    "Conflito de Competência",
+    "Habeas Corpus",
+)
+
+
+def classe_da_corte(texto: str, tribunal: str = "TJSP") -> str:
+    """O nome da classe dita na frase, ou vazio. No TJSP só vale o catálogo do e-SAJ, que vira código na busca."""
+    from tjsp_cjsg.dominio.erros import SearchError
+
+    fora_do_tjsp = (tribunal or "TJSP") != "TJSP"
+    if fora_do_tjsp:
+        trabalhista = _classe_do_trabalho(texto)
+        if trabalhista:
+            return trabalhista
+    try:
+        _codigo, nome = resolve_classe(texto)
+    except SearchError:
+        return ""
+    if fora_do_tjsp:
+        # Fora do TJSP a classe vira termo; prefixo e erro de digitação trocariam um tema por outra classe.
+        dito = _fold(" ".join(texto.split()))
+        if _fold(nome) != dito and not _has_phrase(dito, _fold(nome)):
+            return ""
+    return nome
+
+
+_LIGACAO = {"de", "da", "do", "das", "dos", "em", "e"}
+
+
+def _sem_ligacao(texto: str) -> str:
+    """A leitura da frase tira as palavras de ligação: agravo de petição chega como agravo petição."""
+    return " ".join(palavra for palavra in _fold(texto).split() if palavra not in _LIGACAO)
+
+
+def _classe_do_trabalho(texto: str) -> str:
+    dito = _sem_ligacao(texto.strip().strip(".,;:"))
+    if not dito:
+        return ""
+    for nome in CLASSES_DO_TRABALHO:
+        if _sem_ligacao(nome) == dito:
+            return nome
+    contidas = [nome for nome in CLASSES_DO_TRABALHO if _has_phrase(dito, _sem_ligacao(nome))]
+    if contidas:
+        return max(contidas, key=len)
+    proximas = [nome for nome in CLASSES_DO_TRABALHO if len(nome) >= 10 and _distance(dito, _sem_ligacao(nome)) <= 2]
+    return proximas[0] if len(proximas) == 1 else ""

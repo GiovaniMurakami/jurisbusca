@@ -247,3 +247,54 @@ def test_switching_court_confirms_the_filter_and_keeps_dissidio_as_theme(monkeyp
     assert buscas[2].classe == ""
     assert buscas[2].inicio == "01/01/2006"
     assert not sessoes
+
+
+def test_a_class_outside_tjsp_keeps_the_theme_and_goes_as_a_term(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    buscas = []
+
+    def busca(params, **_kwargs):
+        buscas.append(params)
+        return {
+            "total": 30,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa, "tribunal": params.tribunal},
+            "decisoes": [
+                {
+                    "processo": "0000793-14.2024.5.09.0133",
+                    "classe": "Agravo de Petição",
+                    "relator": "Ana",
+                    "ementa": f"{params.ementa.upper()}.",
+                    "data_julgamento": "26/01/2025",
+                    "link": "https://pje.trt9.jus.br/consultaprocessual/detalhe-processo/0000793-14.2024.5.09.0133",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda *_args, **_kwargs: "o modelo não deveria entrar")
+    token = criar_conta("classe.fora.do.tjsp@example.com")
+    conversation_id = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
+
+    def enviar(frase: str, tribunal: str) -> str:
+        sent = pedir(
+            "POST",
+            f"/conversations/{conversation_id}/messages",
+            {"pergunta": frase, "tribunal": tribunal},
+            cookie=token,
+        )
+        assert sent["statusCode"] == 200, frase
+        return json.loads(sent["body"])["mensagens"][-1]["texto"]
+
+    enviar("teste", "TRT9")
+    enviar("pesquisar", "TJAC")
+    cartao = enviar("Apelação Cível", "TRT9")
+    enviar("pesquisar", "TRT9")
+    agravo = enviar("Agravo de Petição", "TRT9")
+
+    assert "Tema: teste" in cartao
+    assert "Classe: Apelação Cível" in cartao
+    assert "a classe entra como termo" in cartao
+    assert [item.ementa for item in buscas] == ["teste", "teste Apelação Cível", "teste Agravo de Petição"]
+    assert all(item.classe == "" for item in buscas)
+    assert "o modelo não deveria entrar" not in agravo

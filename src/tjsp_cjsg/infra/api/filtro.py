@@ -22,16 +22,16 @@ def tem_busca(leitura: dict[str, str]) -> bool:
     return any(leitura.get(chave) for chave in ("ementa", "livre", "processo", "classe", "inicio"))
 
 
-def so_classe(pergunta: str) -> bool:
+def so_classe(pergunta: str, tribunal: str = "TJSP") -> bool:
     dito = tema_dito(pergunta, data_de_hoje())
-    return bool(dito) and bool(nome_de_classe(dito))
+    return bool(dito) and bool(nome_de_classe(dito, tribunal))
 
 
 def completar_leitura(pergunta: str, filtros: dict[str, str], tribunal: str = "") -> dict[str, str] | None:
     dito = tema_dito(pergunta, data_de_hoje())
     if not dito:
         return None
-    classe = nome_de_classe(dito) if (tribunal or "TJSP") == "TJSP" else ""
+    classe = nome_de_classe(dito, tribunal or "TJSP")
     if classe:
         return dos_filtros({**filtros, "classe": classe, "excluir_classe": ""})
     return dos_filtros({**filtros, "ementa": dito})
@@ -72,10 +72,12 @@ def cartao_do_filtro(filtros: dict[str, str], tribunal: str, troca: bool = False
     else:
         classe = "sem classe"
     linhas = [f"Filtro até aqui: {corte}. Tema: {tema}. Período: {quando}."]
-    if corte == "TJSP":
+    if corte == "TJSP" or filtros.get("classe"):
         linhas[0] = f"Filtro até aqui: {corte}. Tema: {tema}. Período: {quando}. Classe: {classe}."
     if troca:
         linhas.insert(0, f"A consulta passa a ser no {corte}.")
+    if corte != "TJSP" and filtros.get("classe"):
+        linhas.append("Nesta corte a classe entra como termo, junto do tema.")
     if corte in _SO_DIA:
         linhas.append("Nesta corte a leitura só envia um dia, não um intervalo.")
     elif corte in _JUNTADA and filtros.get("inicio"):

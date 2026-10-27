@@ -69,8 +69,7 @@ def enviar(email: str, conversation_id: str, body: dict) -> dict:
         and etapa == "filtro"
         and not filtros.get("ementa")
         and not so_confirma(pergunta)
-        and so_classe(pergunta)
-        and corte == "TJSP"
+        and so_classe(pergunta, corte)
     ):
         modo = "filtro"
     _consulta.set({})

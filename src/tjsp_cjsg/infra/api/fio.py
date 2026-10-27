@@ -8,8 +8,7 @@ from zoneinfo import ZoneInfo
 from tjsp_cjsg.composicao import casos
 from tjsp_cjsg.dominio.entidade.corte import codigo_tribunal
 from tjsp_cjsg.dominio.entidade.linguagem import ementa_do_fio, entender, tema_dito
-from tjsp_cjsg.dominio.erros import SearchError
-from tjsp_cjsg.infra.busca.classes import resolve_classe
+from tjsp_cjsg.infra.busca.classes import classe_da_corte
 
 
 def _hoje() -> str:
@@ -34,7 +33,7 @@ def filtros_do_fio(email: str, conversation_id: str) -> tuple[dict[str, str], bo
             continue
         texto = str(mensagem.get("texto") or "")
         dito = tema_dito(texto, hoje)
-        if dito and corte_anterior == "TJSP" and nome_de_classe(dito):
+        if dito and nome_de_classe(dito, _corte_da_mensagem(mensagem)):
             continue
         frases.append(texto)
     ementa = ementa_do_fio(frases, filtros.get("ementa", ""), hoje)
@@ -45,34 +44,36 @@ def filtros_do_fio(email: str, conversation_id: str) -> tuple[dict[str, str], bo
 
 def _corte_do_fio(mensagens: list[dict]) -> str:
     for mensagem in reversed(mensagens):
-        if mensagem.get("papel") != "user":
-            continue
-        codigo = str(mensagem.get("tribunal") or "").strip()
-        if not codigo:
-            return "TJSP"
-        try:
-            return codigo_tribunal(codigo)
-        except KeyError:
-            return "TJSP"
+        if mensagem.get("papel") == "user":
+            return _corte_da_mensagem(mensagem)
     return ""
 
 
-def filtros_da_corte(filtros: dict[str, str], tribunal: str) -> dict[str, str]:
-    if tribunal == "TJSP":
-        return dict(filtros)
-    return {
-        chave: valor
-        for chave, valor in filtros.items()
-        if chave not in {"classe", "excluir_classe"}
-    }
-
-
-def nome_de_classe(texto: str) -> str:
+def _corte_da_mensagem(mensagem: dict) -> str:
+    codigo = str(mensagem.get("tribunal") or "").strip()
+    if not codigo:
+        return "TJSP"
     try:
-        _codigo, nome = resolve_classe(texto)
-    except SearchError:
-        return ""
-    return nome
+        return codigo_tribunal(codigo)
+    except KeyError:
+        return "TJSP"
+
+
+def filtros_da_corte(filtros: dict[str, str], tribunal: str) -> dict[str, str]:
+    """A classe segue para a corte nova se ela existir lá. A exclusão de classe é do e-SAJ do TJSP."""
+    if tribunal == "TJSP":
+        mantidos = dict(filtros)
+        if mantidos.get("classe") and not nome_de_classe(mantidos["classe"], tribunal):
+            mantidos.pop("classe")
+        return mantidos
+    mantidos = {chave: valor for chave, valor in filtros.items() if chave != "excluir_classe"}
+    if mantidos.get("classe") and not nome_de_classe(mantidos["classe"], tribunal):
+        mantidos.pop("classe")
+    return mantidos
+
+
+def nome_de_classe(texto: str, tribunal: str = "TJSP") -> str:
+    return classe_da_corte(texto, tribunal)
 
 
 def ler_pergunta(pergunta: str, filtros: dict[str, str], tribunal: str = "") -> dict[str, str] | None:
@@ -104,16 +105,14 @@ def _classe_no_lugar_do_tema(
 ) -> dict[str, str] | None:
     tema = leitura.get("tema") or ""
     if (tribunal or "TJSP") != "TJSP":
-        leitura.pop("tema", None)
-        leitura.pop("classe", None)
         leitura.pop("excluir_classe", None)
-        return leitura
+        if leitura.get("classe") and not nome_de_classe(leitura["classe"], tribunal):
+            leitura.pop("classe")
     if not tema or tema != leitura.get("ementa"):
         leitura.pop("tema", None)
         return leitura
-    try:
-        _codigo, nome = resolve_classe(tema)
-    except SearchError:
+    nome = nome_de_classe(tema, tribunal)
+    if not nome:
         leitura.pop("tema", None)
         return leitura
     if not any((filtros.get("ementa"), filtros.get("livre"), filtros.get("processo"))):

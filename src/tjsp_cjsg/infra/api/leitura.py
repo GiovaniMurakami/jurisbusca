@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from tjsp_cjsg.casos_de_uso.consulta.contexto import _JUNTADA, _SO_DIA, _avisos, anotar_filtros
+from tjsp_cjsg.casos_de_uso.consulta.contexto import _JUNTADA, _SO_DIA, _avisos, _consulta, anotar_filtros
 from tjsp_cjsg.casos_de_uso.consulta.resposta import _milhar, _texto_da_consulta, incluir_ementas
 from tjsp_cjsg.dominio.erros import SearchError
 from tjsp_cjsg.infra.api.andamento import registrar_etapa
@@ -13,6 +13,7 @@ from tjsp_cjsg.infra.busca.pesquisa import SearchParams, search
 
 
 def buscar_leitura(leitura: dict[str, str], tribunal: str) -> str:
+    pedida = leitura
     leitura, avisos = _ajuste_da_corte(leitura, tribunal)
     _avisos.set(tuple(avisos))
     excluir = leitura.get("excluir_classe", "")
@@ -36,7 +37,17 @@ def buscar_leitura(leitura: dict[str, str], tribunal: str) -> str:
         return str(exc)
     registrar_etapa(_respondeu(consulta))
     anotar_filtros(consulta.get("filtros") or {})
+    _guardar_tema_e_classe(pedida, tribunal)
     return resposta_lida(consulta, leitura)
+
+
+def _guardar_tema_e_classe(pedida: dict[str, str], tribunal: str) -> None:
+    """Fora do TJSP a classe foi na ementa. O fio guarda tema e classe separados, para o recorte seguinte não repetir a classe."""
+    classe = pedida.get("classe") or ""
+    if tribunal == "TJSP" or not classe:
+        return
+    filtros = {**_consulta.get(), "ementa": pedida.get("ementa") or "", "classe": classe}
+    _consulta.set({chave: valor for chave, valor in filtros.items() if valor})
 
 
 def _consultando(tribunal: str, pagina: int) -> str:
@@ -104,10 +115,17 @@ def sem_acento(texto: str) -> str:
 def _ajuste_da_corte(leitura: dict[str, str], tribunal: str) -> tuple[dict[str, str], list[str]]:
     """No TJDFT um intervalo não entra. No TRT e no TJES a data é a de juntada."""
     avisos: list[str] = []
-    if tribunal != "TJSP" and (leitura.get("classe") or leitura.get("excluir_classe")):
-        classe = leitura.get("classe") or leitura.get("excluir_classe") or ""
+    if tribunal != "TJSP" and leitura.get("classe"):
+        classe = leitura["classe"]
+        ementa = leitura.get("ementa") or ""
         leitura = {chave: valor for chave, valor in leitura.items() if chave not in {"classe", "excluir_classe"}}
-        if classe and not leitura.get("ementa"):
+        if sem_acento(classe) not in sem_acento(ementa):
+            leitura = {**leitura, "ementa": f"{ementa} {classe}".strip()}
+        avisos.append("Nesta corte a classe entra como termo, junto do tema.")
+    elif tribunal != "TJSP" and leitura.get("excluir_classe"):
+        classe = leitura["excluir_classe"]
+        leitura = {chave: valor for chave, valor in leitura.items() if chave != "excluir_classe"}
+        if not leitura.get("ementa"):
             leitura = {**leitura, "ementa": classe}
         avisos.append("Nesta corte a classe entra como termo, não como filtro.")
     if tribunal in _SO_DIA and leitura.get("inicio") and leitura.get("inicio") != leitura.get("fim"):
