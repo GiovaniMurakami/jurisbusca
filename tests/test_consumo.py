@@ -108,10 +108,13 @@ def test_who_left_the_office_is_counted_without_the_email():
     assert escritorio["fora"] == 1
 
 
-def test_without_a_plan_there_is_no_consumption_and_without_a_session_401():
+def test_the_free_plan_has_consumption_and_without_a_session_401():
     token = _conta("pessoa@example.com")
 
-    assert _consumo(token) is None
+    consumo = _consumo(token)
+
+    assert consumo["mensagens"] == 10
+    assert consumo["mensal"] is True
     assert pedir("GET", "/conta/consumo")["statusCode"] == 401
 
 

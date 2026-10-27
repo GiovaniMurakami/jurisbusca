@@ -94,7 +94,14 @@ export function Landing({
 
         <section id="planos" className="faixa">
           <h2>Planos</h2>
-          <ListaDePlanos planos={planos} prontos={prontos} assinando={assinando} aviso={aviso} onAssinar={escolher} />
+          <ListaDePlanos
+            planos={planos}
+            prontos={prontos}
+            assinando={assinando}
+            aviso={aviso}
+            onAssinar={escolher}
+            onGratis={() => (dentro ? onAbrir("/app") : onEntrar())}
+          />
         </section>
 
         <section className="faixa limite">

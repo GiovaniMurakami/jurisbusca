@@ -28,7 +28,7 @@ export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path
       </p>
       <h2>Plano e pagamento</h2>
       <p>
-        O plano Entrada custa R$ 39 por mês e inclui 100 mensagens no período, sem a conexão com uma IA e sem anexar petição.
+        Toda conta sem plano pago fica no plano Grátis, com 10 mensagens por mês, sem a conexão com uma IA e sem anexar petição; ele renova sozinho e dá lugar ao plano assinado. O plano Entrada custa R$ 39 por mês e inclui 100 mensagens no período, sem a conexão com uma IA e sem anexar petição.
         O plano Profissional custa R$ 99 por mês e inclui 400 mensagens, a conexão com uma IA e a petição anexada.
         O plano Escritório custa R$ 89 por usuário por mês, a partir de 3 usuários, com 350 mensagens por usuário somadas numa franquia do escritório.
         Quem assina o Escritório é o titular: convida as pessoas por e-mail, tira membros e muda a quantidade de usuários; o Stripe cobra ou credita a diferença proporcional.
@@ -238,7 +238,7 @@ export function Conexao({ onHome, onAbrir }: { onHome: () => void; onAbrir: (pat
           <strong>“Entre para continuar.”</strong> O acesso venceu ou foi encerrado pela troca de senha. Autentique de novo.
         </li>
         <li>
-          <strong>“Assine um plano.”</strong> A conta está sem plano vigente. Veja em Gerenciar plano, no site.
+          <strong>“Assine um plano” ou “não inclui a conexão com uma IA”.</strong> As mensagens do período acabaram, ou o plano é o Grátis ou o Entrada, que não incluem a conexão. Veja em Gerenciar plano, no site.
         </li>
         <li>
           <strong>Configuração antiga com token.</strong> Um token gerado antes continua valendo até vencer. Para passar ao login, tire o cabeçalho

@@ -166,7 +166,9 @@ function CartaoDoPlano({
           <EsqueletoPainel />
         ) : assinatura ? (
           <>
-            {assinatura.gerenciavel === false ? (
+            {assinatura.gratuito ? (
+              <p>Sem custo. A franquia volta em {ate}.</p>
+            ) : assinatura.gerenciavel === false ? (
               <p>O plano segue até {ate}.</p>
             ) : (
               <>
@@ -183,6 +185,12 @@ function CartaoDoPlano({
             ) : null}
             {falha ? <p className="erro" role="alert">{falha}</p> : null}
             {!andamento && !falha && aviso ? <p className="painel-status" role="status">{aviso}</p> : null}
+            {assinatura.gratuito ? (
+              <>
+                <p>Para mais mensagens, a conexão com uma IA ou a petição anexada, assine um plano.</p>
+                <PlanosParaAssinar />
+              </>
+            ) : null}
             <div className="painel-acoes">
               {assinatura.gerenciavel === false ? null : assinatura.renova ? (
                 <button type="button" className={confirmar ? "perigo confirma" : "perigo"} disabled={renovando !== ""} aria-busy={renovando === "cancelar"} onClick={() => onRenovar(false)}>

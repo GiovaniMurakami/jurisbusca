@@ -229,6 +229,8 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         return responder(200, {"url": url})
     if path == "/escritorio" or path.startswith("/escritorio/"):
         return rotas_do_escritorio(email, method, path, body)
+    if path == "/assinatura/sincronizar" and method == "POST":
+        return responder(200, {"assinatura": casos.sincronizar_assinatura().executar(email)})
     if path == "/assinatura/renovacao" and method == "POST":
         if not isinstance(body.get("manter"), bool):
             raise ValueError("Diga se a renovação continua.")

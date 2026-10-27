@@ -114,7 +114,7 @@ function Dias({ dias, mensal }: { dias: Dados["dias"]; mensal: boolean }) {
   const resumo = comMensagem.length
     ? comMensagem.map((dia) => `${diaCurto.format(new Date(dia.dia))}: ${dia.total}`).join(", ")
     : "nenhuma mensagem";
-  if (!dias.length) {
+  if (dias.length < 2) {
     return null;
   }
   return (
