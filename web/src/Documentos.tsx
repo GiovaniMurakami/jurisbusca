@@ -18,7 +18,7 @@ export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path
       <h2>O que a resposta é</h2>
       <p>
         A leitura é do que o tribunal publicou. Não é parecer, não estima chance de êxito e não diz como um caso deve ser julgado.
-        Cada decisão citada traz processo, classe, órgão, data, a ementa oficial e o link. A resposta lista no máximo cinco decisões.
+        Cada decisão citada traz processo, classe, órgão, data, a ementa oficial e o link. A resposta lista as decisões desta página.
         O número informado como quantidade encontrada é o total do tribunal, não o tamanho dessa amostra.
       </p>
       <p>

@@ -749,9 +749,9 @@ def _buscar_sem_classe(pedido: SearchParams, excluir: str) -> dict:
             if _classe_excluida(str(item.get("classe") or ""), excluir):
                 continue
             escolhidas.append(item)
-            if len(escolhidas) == 5:
+            if len(escolhidas) == 20:
                 break
-        if len(escolhidas) == 5:
+        if len(escolhidas) == 20:
             break
         total = consulta.get("total")
         if not isinstance(total, int) or pagina * 20 >= total or not consulta.get("decisoes"):

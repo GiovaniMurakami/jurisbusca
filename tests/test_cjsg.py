@@ -60,7 +60,7 @@ def test_build_response_flags_a_broad_search():
     assert len(payload["decisoes"]) == 1
 
 
-def test_build_response_keeps_five_when_the_page_has_more():
+def test_build_response_keeps_the_page_when_it_has_more_than_five():
     from tjsp_cjsg.parse import Decisao, Pagina
 
     def decisao(numero: int, classe: str = "Apelação Cível") -> Decisao:
@@ -87,9 +87,30 @@ def test_build_response_keeps_five_when_the_page_has_more():
 
     assert payload["total"] == 15
     assert payload["busca_ampla"] is False
-    assert len(payload["decisoes"]) == 5
+    assert len(payload["decisoes"]) == 8
     assert "15" in payload["aviso"]
-    assert "Não diga que a consulta encontrou 5" in payload["aviso"]
+    assert "Não diga que a consulta encontrou 8" in payload["aviso"]
+
+
+def test_the_function_lists_every_decision_from_the_page():
+    from tjsp_cjsg.casos_de_uso.consulta.resposta import _texto_da_consulta, incluir_ementas
+
+    decisoes = [
+        {
+            "processo": f"100000{numero}-00.2024.8.26.0100",
+            "classe": "Apelação Cível",
+            "ementa": f"ROUBO {numero}. Dano moral.",
+            "link": f"https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao={numero}&cdForo=0&casChecked=true",
+        }
+        for numero in range(1, 9)
+    ]
+    consulta = _texto_da_consulta({"total": 15, "decisoes": decisoes, "filtros": {}})
+    texto = incluir_ementas(consulta, decisoes, total=15, mostradas=8)
+
+    assert consulta.count("Processo:") == 8
+    assert "1000008-00.2024.8.26.0100" in consulta
+    assert texto.count("Processo:") == 8
+    assert "ROUBO 8." in texto
 
 
 def test_build_response_names_the_total_when_every_shown_decision_is_a_sample():
@@ -1173,6 +1194,52 @@ def test_perguntar_builds_the_answer_when_generation_hits_the_limit(monkeypatch)
     assert f"Processo: {numero}" in texto
     assert "Ementa: APELAÇÃO CRIMINAL. Roubo tentado." in texto
     assert "A consulta encontrou 12.108 julgados." in texto
+
+
+def test_perguntar_keeps_a_full_page_when_the_model_hits_the_token_limit(monkeypatch):
+    decisoes = [
+        {
+            "processo": f"{numero:07d}-00.2024.8.26.0100",
+            "classe": "Apelação Criminal",
+            "relator": "Ana Lima",
+            "orgao_julgador": "1ª Câmara de Direito Criminal",
+            "data_julgamento": "02/03/2024",
+            "ementa": f"EMBRIAGUEZ AO VOLANTE {numero}. " + "Prova pericial firme e coerente. " * 70,
+            "link": f"https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao={numero}&cdForo=0&casChecked=true",
+        }
+        for numero in range(1, 21)
+    ]
+    payload = json.dumps(
+        {"total": 15906, "busca_ampla": True, "filtros": {"ementa": "embriaguez volante"}, "decisoes": decisoes},
+        ensure_ascii=False,
+    )
+    pedacos = [payload[inicio : inicio + 4000] for inicio in range(0, len(payload), 4000)]
+
+    class Client:
+        def invoke_harness(self, **kwargs):
+            del kwargs
+            return {
+                "stream": [
+                    *(
+                        {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolResult": [{"text": pedaco}]}}}
+                        for pedaco in pedacos
+                    ),
+                    {"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "Processo: 0000001 corta"}}},
+                    {"messageStop": {"stopReason": "max_tokens"}},
+                ]
+            }
+
+    monkeypatch.setenv("HARNESS_ARN", "arn:test")
+    texto = perguntar("embriaguez volante", "s" * 33, client=Client())
+
+    assert len(payload) > 40000
+    assert "corta" not in texto
+    assert texto.count("Processo:") == 20
+    for numero in range(1, 21):
+        assert f"EMBRIAGUEZ AO VOLANTE {numero}." in texto
+    assert "A busca é ampla." in texto
+    assert "15.906" in texto
+    assert texto.count("Próximos passos") == 1
 
 
 def test_perguntar_recovers_when_the_stream_breaks_the_tool_json(monkeypatch):
