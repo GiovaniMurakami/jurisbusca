@@ -5,7 +5,7 @@ from tjsp_cjsg.chat import handler
 from tjsp_cjsg.helpers.seguranca import regra
 from tjsp_cjsg.infra.api.chat import _etapa, perguntar
 from tjsp_cjsg.store import MemoryStore, get_store, set_store
-from tests.test_accounts import _conta, _request
+from tests.apoio import criar_conta, pedir
 
 
 def setup_function():
@@ -21,13 +21,13 @@ def test_the_owner_reads_the_steps_of_the_running_query(monkeypatch):
         return "Sem decisões."
 
     monkeypatch.setattr("tjsp_cjsg.chat.perguntar", responder)
-    token = _conta("andamento@example.com")
-    conversa = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
+    token = criar_conta("andamento@example.com")
+    conversa = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
 
-    antes = _request("GET", f"/conversations/{conversa}/andamento", cookie=token)
+    antes = pedir("GET", f"/conversations/{conversa}/andamento", cookie=token)
     assert json.loads(antes["body"]) == {"etapas": []}
 
-    enviada = _request(
+    enviada = pedir(
         "POST",
         f"/conversations/{conversa}/messages",
         {"pergunta": "", "documento": "Petição sobre dano moral em contrato bancário.", "andamento": "envio-1"},
@@ -42,8 +42,8 @@ def test_the_owner_reads_the_steps_of_the_running_query(monkeypatch):
     assert "Consultando o TJSP" in etapas
     assert json.loads(_ler(conversa, token, "envio-anterior")["body"]) == {"etapas": []}
 
-    outra = _conta("outra@example.com")
-    alheia = _request("GET", f"/conversations/{conversa}/andamento", cookie=outra)
+    outra = criar_conta("outra@example.com")
+    alheia = pedir("GET", f"/conversations/{conversa}/andamento", cookie=outra)
     assert alheia["statusCode"] == 404
 
 
@@ -120,7 +120,7 @@ def test_the_tool_result_marks_the_step_and_keeps_the_decisions_as_data(monkeypa
 
 def test_the_page_route_is_unknown_without_a_conversation(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
-    token = _conta("sem@example.com")
+    token = criar_conta("sem@example.com")
     resposta = handler(
         {
             "requestContext": {"http": {"method": "GET", "path": "/conversations/nao-existe/andamento"}},
