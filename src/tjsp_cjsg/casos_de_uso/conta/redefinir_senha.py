@@ -25,6 +25,7 @@ class RedefinirSenha:
         profile["salt"] = salt
         profile["passwordHash"] = digest
         profile["emailVerificado"] = True
+        profile.pop("trocarSenha", None)
         self.repositorio.put(profile)
         encerrar_sessoes(self.repositorio, address)
         encerrar_conexao(self.repositorio, address)

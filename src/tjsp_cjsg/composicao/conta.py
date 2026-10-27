@@ -6,6 +6,7 @@ from tjsp_cjsg.casos_de_uso.conta.cadastrar_conta import CadastrarConta
 from tjsp_cjsg.casos_de_uso.conta.confirmar_email import ConfirmarEmail
 from tjsp_cjsg.casos_de_uso.conta.conexao import IdentificarConexao
 from tjsp_cjsg.casos_de_uso.conta.entrar import Entrar
+from tjsp_cjsg.casos_de_uso.conta.exigir_senha_nova import ExigirSenhaNova
 from tjsp_cjsg.casos_de_uso.conta.exigir_termos import ExigirTermos
 from tjsp_cjsg.casos_de_uso.conta.identificar_sessao import IdentificarSessao
 from tjsp_cjsg.casos_de_uso.conta.ler_termos import LerTermos
@@ -13,6 +14,7 @@ from tjsp_cjsg.casos_de_uso.conta.pedir_redefinicao import PedirRedefinicao
 from tjsp_cjsg.casos_de_uso.conta.redefinir_senha import RedefinirSenha
 from tjsp_cjsg.casos_de_uso.conta.reenviar_confirmacao import ReenviarConfirmacao
 from tjsp_cjsg.casos_de_uso.conta.sair import Sair
+from tjsp_cjsg.casos_de_uso.conta.trocar_senha import TrocarSenha
 from tjsp_cjsg.composicao.repositorios import obter
 
 
@@ -66,3 +68,11 @@ def exigir_termos() -> ExigirTermos:
 
 def apagar_conta() -> ApagarConta:
     return ApagarConta.criar(obter())
+
+
+def exigir_senha_nova() -> ExigirSenhaNova:
+    return ExigirSenhaNova.criar(obter())
+
+
+def trocar_senha() -> TrocarSenha:
+    return TrocarSenha.criar(obter())

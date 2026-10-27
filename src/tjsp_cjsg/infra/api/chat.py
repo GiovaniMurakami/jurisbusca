@@ -104,6 +104,7 @@ def _legacy(event) -> dict:
     if email is None:
         return responder(401, {"erro": "Entre para continuar."})
     try:
+        casos.exigir_senha_nova().executar(email)
         casos.exigir_termos().executar(email)
         casos.exigir_mensagem().executar(email)
         casos.exigir_recurso().executar(email, "mcp")
@@ -151,6 +152,7 @@ def _email_do_acesso(token: str) -> str | None:
 def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao: str) -> tuple[str, bool, dict | None]:
     try:
         corte = tribunal_informado(tribunal) if str(tribunal).strip() else ""
+        casos.exigir_senha_nova().executar(email)
         casos.exigir_termos().executar(email)
         casos.exigir_mensagem().executar(email)
         casos.exigir_recurso().executar(email, "mcp")
@@ -189,7 +191,8 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
     if path == "/login" and method == "POST":
         email = str(body.get("email") or "").strip().lower()
         token = casos.entrar().executar(email, str(body.get("password") or ""))
-        return responder(200, {"email": email, "termos": casos.ler_termos().executar(email)}, [cookie_header(token, secure=secure)])
+        conta = {"email": email, "termos": casos.ler_termos().executar(email), "trocarSenha": casos.exigir_senha_nova().pendente(email)}
+        return responder(200, conta, [cookie_header(token, secure=secure)])
     if path == "/logout" and method == "POST":
         casos.sair().executar(read_cookie(event))
         return responder(204, "", [clear_cookie(secure=secure)])
@@ -203,15 +206,22 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
     email = casos.identificar_sessao().executar(read_cookie(event))
     if email is None:
         raise AuthError("Entre para continuar.", 401)
+    if path == "/conta/senha" and method == "POST":
+        token = casos.trocar_senha().executar(email, str(body.get("atual") or ""), str(body.get("nova") or ""))
+        return responder(200, {"email": email, "termos": casos.ler_termos().executar(email)}, [cookie_header(token, secure=secure)])
+    trocar = casos.exigir_senha_nova().pendente(email)
     if path == "/me" and method == "GET":
         return responder(
             200,
             {
                 "email": email,
-                "assinatura": casos.resumir_assinatura().executar(email),
+                "assinatura": None if trocar else casos.resumir_assinatura().executar(email),
                 "termos": casos.ler_termos().executar(email),
+                "trocarSenha": trocar,
             },
         )
+    if trocar:
+        raise AuthError("Troque a senha provisória para continuar.", 403)
     if path == "/conta/consumo" and method == "GET":
         return responder(200, {"consumo": casos.ler_consumo().executar(email)})
     if path == "/conta/termos" and method == "POST":
