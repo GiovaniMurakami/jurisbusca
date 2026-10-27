@@ -48,6 +48,25 @@ def html_senha(link: str) -> str:
     )
 
 
+def texto_convite(titular: str, link: str) -> str:
+    return (
+        f"{titular} convidou você para o escritório no JurisBusca.\n\n"
+        "Entre ou crie a conta com este e-mail e abra este endereço para aceitar:\n"
+        f"{link}\n\n"
+        "As mensagens passam a contar na franquia do escritório. O convite vale por 7 dias.\n"
+    )
+
+
+def html_convite(titular: str, link: str) -> str:
+    return _carta(
+        "Convite para o escritório",
+        f"{titular} convidou você para pesquisar jurisprudência no JurisBusca, com o plano do escritório.",
+        "Aceitar o convite",
+        "Entre ou crie a conta com este e-mail. O convite vale por 7 dias.",
+        link,
+    )
+
+
 def _carta(titulo: str, paragrafo: str, rotulo: str, prazo: str, link: str) -> str:
     endereco = html.escape(link, quote=True)
     return f"""<!DOCTYPE html>

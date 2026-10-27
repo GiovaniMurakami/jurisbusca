@@ -18,12 +18,14 @@ _TOLERANCIA = 300
 
 
 class StripePagamento:
-    def checkout(self, *, email: str, plano: Plano, retorno: str, customer_id: str) -> str:
+    def checkout(
+        self, *, email: str, plano: Plano, retorno: str, customer_id: str, quantidade: int = 1
+    ) -> str:
         price = os.environ.get(f"STRIPE_PRICE_{plano.id.upper()}") or _price_id(plano)
         form = {
             "mode": "subscription",
             "line_items[0][price]": price,
-            "line_items[0][quantity]": "1",
+            "line_items[0][quantity]": str(max(quantidade, 1)),
             "success_url": f"{retorno}/app?assinatura=ok",
             "cancel_url": f"{retorno}/app?assinatura=cancelada",
             "client_reference_id": email,
@@ -88,6 +90,23 @@ class StripePagamento:
             "POST",
             f"/subscriptions/{urllib.parse.quote(subscription_id)}",
             {"cancel_at_period_end": "false" if manter else "true"},
+        )
+
+    def alterar_quantidade(self, subscription_id: str, quantidade: int) -> dict:
+        """Muda a quantidade de usuários; o Stripe cobra ou credita a diferença proporcional."""
+        sub = self.assinatura(subscription_id)
+        items = sub.get("items") if isinstance(sub.get("items"), dict) else {}
+        data = items.get("data") if isinstance(items.get("data"), list) else []
+        if not data or not isinstance(data[0], dict) or not data[0].get("id"):
+            raise ValueError("A assinatura do Stripe não trouxe o item do plano.")
+        return _stripe(
+            "POST",
+            f"/subscriptions/{urllib.parse.quote(subscription_id)}",
+            {
+                "items[0][id]": str(data[0]["id"]),
+                "items[0][quantity]": str(quantidade),
+                "proration_behavior": "create_prorations",
+            },
         )
 
     def encerrar(self, customer_id: str) -> None:

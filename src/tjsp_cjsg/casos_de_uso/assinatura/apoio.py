@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 from tjsp_cjsg.casos_de_uso.apoio import tabela
-from tjsp_cjsg.dominio.entidade.plano import PLANOS, Plano
+from tjsp_cjsg.dominio.entidade.plano import PLANOS, Plano, franquia_de
 from tjsp_cjsg.dominio.gateway.repositorio import Store
 from tjsp_cjsg.helpers.seguranca import ORIGENS
 
@@ -41,8 +41,20 @@ def vigente(profile_item: dict) -> bool:
     return fim > datetime.now(timezone.utc)
 
 
-def franquia(plano: Plano) -> int | str:
-    return "ilimitado" if plano.mensagens is None else plano.mensagens
+def franquia(plano: Plano, usuarios: int = 1) -> int | str:
+    return franquia_de(plano, usuarios)
+
+
+def usuarios_da_assinatura(sub: dict) -> int:
+    """A quantidade do item da assinatura: no plano por usuário, quantas pessoas o escritório paga."""
+    items = sub.get("items") if isinstance(sub.get("items"), dict) else {}
+    data = items.get("data") if isinstance(items.get("data"), list) else []
+    if data and isinstance(data[0], dict):
+        try:
+            return max(int(data[0].get("quantity") or 1), 1)
+        except (TypeError, ValueError):
+            return 1
+    return 1
 
 
 def retorno(valor: str) -> str:

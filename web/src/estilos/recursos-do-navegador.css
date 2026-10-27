@@ -1,0 +1,119 @@
+/* Termos da busca na ementa pela Custom Highlight API; sem ela, o <mark> continua. */
+::highlight(jb-termos) {
+  background-color: #ffe8a3;
+  color: inherit;
+}
+
+/* A caixa da pergunta cresce com o texto. */
+@supports (field-sizing: content) {
+  .compositor textarea {
+    field-sizing: content;
+    min-height: 52px;
+    max-height: min(40vh, 18rem);
+    resize: none;
+  }
+}
+
+/* Seletor de tribunal customizável onde o navegador aceita base-select. */
+@supports (appearance: base-select) {
+  .tribunal select,
+  .tribunal select::picker(select) { appearance: base-select; }
+
+  .tribunal select::picker-icon { display: none; }
+
+  .tribunal select::picker(select) {
+    margin-top: 6px;
+    padding: 6px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+    max-height: min(60vh, 26rem);
+  }
+
+  .tribunal optgroup {
+    color: #6e6e73;
+    font-size: 12px;
+  }
+
+  .tribunal option {
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: #1d1d1f;
+    font-size: 14px;
+    font-weight: 450;
+    line-height: 1.3;
+  }
+
+  .tribunal option:hover,
+  .tribunal option:focus-visible {
+    background: rgba(0, 122, 255, 0.1);
+    outline: none;
+  }
+
+  .tribunal option:checked { font-weight: 590; }
+
+  .tribunal option::checkmark { color: #007aff; }
+
+  .tribunal option:disabled { color: #8e8e93; }
+}
+
+/* Apagar a conta abre num <dialog> modal: Esc e clique fora fecham (closedby="any"). */
+.painel-dialogo {
+  width: min(420px, calc(100% - 48px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
+.painel-dialogo::backdrop { background: rgba(0, 0, 0, 0.45); }
+
+.painel-dialogo .painel-cartao { width: 100%; }
+
+@supports selector(:open) {
+  .painel-dialogo:open .painel-cartao { animation: painel-entra 280ms cubic-bezier(0.2, 0.9, 0.2, 1); }
+
+  .painel-dialogo:open::backdrop { animation: fundo-entra 240ms ease; }
+
+  .resposta details.fechadas:open > summary::before { rotate: 90deg; }
+}
+
+.resposta details.fechadas > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+}
+
+.resposta details.fechadas > summary::-webkit-details-marker { display: none; }
+
+.resposta details.fechadas > summary::before {
+  content: "›";
+  font-size: 18px;
+  line-height: 1;
+  transition: rotate 180ms ease;
+}
+
+@keyframes painel-entra { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
+
+@keyframes fundo-entra { from { opacity: 0; } }
+
+@media (max-width: 800px) {
+  .painel-dialogo {
+    width: 100%;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
+    margin: auto 0 0;
+  }
+
+  .painel-dialogo .painel-cartao { border-radius: 24px 24px 0 0; }
+
+  @supports selector(:open) {
+    .painel-dialogo:open .painel-cartao { animation-name: painel-sobe; }
+  }
+}
+
+@keyframes painel-sobe { from { transform: translateY(100%); } }

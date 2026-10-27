@@ -20,6 +20,10 @@ class ListarPlanos:
                 "intervalo": "mês",
                 "mensagens": plano.mensagens,
                 "ilimitado": plano.mensagens is None,
+                "por_usuario": plano.por_usuario,
+                "minimo_usuarios": plano.minimo_usuarios,
+                "mcp": plano.mcp,
+                "peticao": plano.peticao,
             }
             for plano in PLANOS.values()
             if plano.publicado and plano.venda

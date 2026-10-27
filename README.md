@@ -37,7 +37,7 @@ O Amplify publica essa pasta. O endereço da função entra na variável `VITE_A
 
 ## Claude Code e outras IAs
 
-Quem está em outra rede não roda o projeto. O passo a passo público fica em `/mcp`. Produção usa `https://api.jurisbusca.com.br/mcp` e homologação usa `https://homologapi.jurisbusca.com.br/mcp`. No Claude do site, a pessoa escolhe Sign in now e entra com a conta desse ambiente. No Claude Code, o conector entra com `claude mcp add --transport http jurisbusca` e o endereço do ambiente; dentro do Claude Code, `/mcp` abre o mesmo login. No Cursor e no VS Code, a conta gera um token em Gerenciar plano e a autorização é `Authorization: Bearer`. O token vale 90 dias, gasta a franquia da conta e deixa de valer quando a senha troca ou a conta é apagada. A ferramenta é `consultar_jurisprudencia`. Sem sigla em `tribunal`, a busca é o TJSP.
+Quem está em outra rede não roda o projeto. O passo a passo público fica em `/mcp`. Produção usa `https://api.jurisbusca.com.br/mcp` e homologação usa `https://homologapi.jurisbusca.com.br/mcp`. No Claude do site, a pessoa escolhe Sign in now e entra com a conta desse ambiente. No Claude Code, o conector entra com `claude mcp add --transport http jurisbusca` e o endereço do ambiente; dentro do Claude Code, `/mcp` abre o mesmo login. No Cursor, no VS Code e no ChatGPT o caminho é o mesmo login: a página `/mcp` tem os botões de instalar e os passos. O acesso dura 8 horas, renova por até 90 dias, gasta a franquia da conta e deixa de valer quando a senha troca ou a conta é apagada. A ferramenta é `consultar_jurisprudencia`. Sem sigla em `tribunal`, a busca é o TJSP.
 
 Nesta máquina, o mesmo servidor sobe em stdio com `sh scripts/mcp.sh`. O `.mcp.json`, o `.cursor/mcp.json` e o `.vscode/mcp.json` registram esse comando. A entrada local usa `TJSP_SESSAO`, ou `TJSP_EMAIL` e `TJSP_PASSWORD`, ou um arquivo `.env.mcp` na raiz.
 
@@ -56,7 +56,7 @@ npx aws-cdk diff
 npx aws-cdk deploy --context contact=seu-contato
 ```
 
-O GitHub Actions repete esse deploy. Um pull request para `production` ou `homolog` roda `pytest` e o TypeScript da página. O push em `homolog` publica `TjspJurisprudenciaHomolog`. O push em `production` publica `TjspJurisprudencia`. O Amplify publica o site no mesmo push. Os Environments `homolog` e `production` guardam `AWS_ROLE_TO_ASSUME`, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PRO` e `STRIPE_PRICE_PREMIUM`. O papel de cada ambiente só é assumido pelo GitHub via OIDC e, em seguida, assume os papéis do CDK já existentes na conta.
+O GitHub Actions repete esse deploy. Um pull request para `production` ou `homolog` roda `pytest` e o TypeScript da página. O push em `homolog` publica `TjspJurisprudenciaHomolog`. O push em `production` publica `TjspJurisprudencia`. O Amplify publica o site no mesmo push. Os Environments `homolog` e `production` guardam `AWS_ROLE_TO_ASSUME`, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ENTRADA`, `STRIPE_PRICE_PROFISSIONAL` e `STRIPE_PRICE_ESCRITORIO`. O papel de cada ambiente só é assumido pelo GitHub via OIDC e, em seguida, assume os papéis do CDK já existentes na conta.
 
 A função de busca tem concorrência reservada em 2, para não disparar várias consultas ao mesmo tempo contra o tribunal.
 

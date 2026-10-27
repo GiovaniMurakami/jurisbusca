@@ -13,7 +13,7 @@ navegador  /api  ou  api.jurisbusca.com.br
                     →  o site da ferramenta chamada
 ```
 
-O MCP entra no mesmo agente por `POST /` e por `POST /mcp`. O primeiro pede o cookie e o processo local. O segundo é o endereço público do ambiente: `https://api.jurisbusca.com.br/mcp` em produção e `https://homologapi.jurisbusca.com.br/mcp` em homologação. No Claude do site e no Claude Code a pessoa entra por OAuth nesse ambiente. No Cursor e no VS Code a conta gera o token na página em que está e a IA manda `Authorization: Bearer`. Não há processo na máquina de quem conecta. A ferramenta é `consultar_jurisprudencia`, com a sigla no campo `tribunal`. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
+O MCP entra no mesmo agente por `POST /` e por `POST /mcp`. O primeiro pede o cookie e o processo local. O segundo é o endereço público do ambiente: `https://api.jurisbusca.com.br/mcp` em produção e `https://homologapi.jurisbusca.com.br/mcp` em homologação. Em qualquer cliente (Claude, Claude Code, ChatGPT, Cursor e VS Code) a pessoa entra por OAuth nesse ambiente, e a IA manda o `Authorization: Bearer` que recebeu no login. Não há processo na máquina de quem conecta. A ferramenta é `consultar_jurisprudencia`, com a sigla no campo `tribunal`. O site entra por `/conversations/{id}/messages`, com o mesmo cookie.
 
 ## O que fica gravado
 
@@ -21,14 +21,18 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 
 | Item | pk | sk | Conteúdo |
 | --- | --- | --- | --- |
-| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao`, `termosAceitosEm` e `emailVerificado`. Conta nova fica com `emailVerificado` falso até o link. Conta antiga, sem o campo, continua entrando. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. O Pro publicado inclui 300 mensagens no período. O Premium não tem limite. O Teste não entra na página nem no checkout |
+| Conta | `USER#email` | `PROFILE` | sal, hash scrypt, plano, franquia, usadas, `periodoFim`, os ids do Stripe, `termosVersao`, `termosAceitosEm` e `emailVerificado`. Conta nova fica com `emailVerificado` falso até o link. Conta antiga, sem o campo, continua entrando. O plano `bypass` só entra por este item: `franquia` `ilimitado` e `periodoFim` no futuro. Não há checkout. No Escritório, `usuarios` e a franquia somada ficam no perfil do titular, e o membro guarda `escritorio` com o e-mail do titular |
 | Link de e-mail | `LINK#sha256` | `confirmacao` ou `senha` | e-mail e `ttl`. A confirmação vale 24 horas. A senha nova vale 1 hora. O uso apaga o item |
 | Evento Stripe | `STRIPE#id` | `EVENT` | marca do webhook já aplicado, com `ttl` |
 | Sessão | `SESSION#sha256` | `SESSION` | e-mail e `ttl` de 14 dias |
 | Ponteiro da sessão | `USER#email` | `SESSION#sha256` | permite apagar as sessões junto com a conta |
 | Conversa | `USER#email` | `CONV#uuid` | título, prévia, `harnessSessionId`, `archivedAt` e `shareToken` |
 | Mensagem | `CONV#uuid` | `MSG#` + nanossegundos | papel, texto e a marca de anexo |
+| Membro do escritório | `USER#titular` | `MEMBRO#email` | e-mail e a data de entrada. A mensagem do membro conta na franquia do titular |
+| Convite do escritório | `CONVITE#sha256` e `USER#titular` | `CONVITE` e `CONVITE#email` | titular, e-mail convidado e `ttl` de 7 dias. O aceite apaga os dois |
 | Compartilhamento | `SHARE#token` | `SHARE` | e-mail e id da conversa. Some quando a conversa é apagada |
+| Andamento | `CONV#uuid` | `ANDAMENTO` | o id do envio, até doze etapas com texto e hora, e `ttl` de 10 minutos. A página lê enquanto espera a resposta |
+| Pausa do tribunal | `PAUSA#sigla`, ou `PAUSA#TRT` para todos os TRTs | `PAUSA` | a corte que falhou, o tipo de falha e `ttl` de 10 minutos. A função de busca só lê e grava este item |
 
 O hash da senha usa scrypt com `n=2**14`, `r=8`, `p=1`. O cookie guarda o token cru. A tabela guarda o SHA-256. A tabela tem recuperação pontual. Em produção, a remoção da stack não apaga a tabela.
 
@@ -56,11 +60,13 @@ https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=ID&cdForo=FORO&casChecked=
 
 `/` é a apresentação do JurisBusca. `/entrar` cria a conta ou entra. `/app` é o chat. `/mcp` explica a conexão de uma IA. `/termos` e `/privacidade` são públicos. O compositor tem a lista de tribunais, com uma pílula entre tribunais de justiça e regionais do trabalho. A escolha fica no `localStorage`, na chave `jurisbusca-tribunal`, e segue no campo `tribunal` da mensagem. O Vite, em desenvolvimento, e o Amplify, em produção, encaminham `/api` para a função de chat. O cookie nasce nesse domínio.
 
-A bolha da pessoa aparece no envio. A resposta substitui a espera quando a função devolve a conversa inteira. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `jurisbusca-som`.
+A bolha da pessoa aparece no envio. Enquanto a função trabalha, a página lê `/conversations/{id}/andamento` e mostra as etapas. A resposta substitui a espera quando a função devolve a conversa inteira.
+
+No MCP, a ferramenta declara a interface `ui://jurisbusca/decisoes.html`. O host com MCP Apps lê o recurso, abre o HTML num iframe isolado e entrega o resultado por `postMessage`. A interface lê `structuredContent`, desenha os cartões, abre o acórdão por `ui/open-link` e informa a altura por `ui/notifications/size-changed`. O host sem MCP Apps mostra o texto da ferramenta. O som sai do navegador e pode ser desligado. A preferência fica em `localStorage`, na chave `jurisbusca-som`.
 
 ## Limites
 
-Uma página, no máximo três. Até vinte decisões lidas no e-SAJ e dez no TRT, cinco quando a busca passa de 40. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos. A página espera cerca de 30 segundos: a primeira página não pausa, e uma demora do e-SAJ não dispara a segunda tentativa. Cada consulta grava uma métrica com a corte e o tipo de falha. O texto buscado não entra.
+Uma página, no máximo três. Até vinte decisões lidas no e-SAJ e dez no TRT. Pergunta até 2000 caracteres. Texto de arquivo até 12000 caracteres e doze páginas de PDF. A função de busca reserva duas execuções ao mesmo tempo, para não disparar várias consultas juntas contra o tribunal. A função de chat espera até 150 segundos. A página espera cerca de 30 segundos: a primeira página não pausa, e uma demora do e-SAJ não dispara a segunda tentativa. Cada consulta grava uma métrica com a corte e o tipo de falha. O texto buscado não entra.
 
 ## Avaliação e otimização
 

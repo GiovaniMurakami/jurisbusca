@@ -1,0 +1,185 @@
+:root[data-tema="escuro"] {
+  color: #f5f5f7;
+  background: #1c1c1e;
+  color-scheme: dark;
+
+  .marca, .linha, .item span, .conta, .vazio p, .espera { color: #aeaeb2; }
+
+  .exemplos button {
+    background: #2c2c2e;
+    border-color: #3a3a3c;
+    color: #f5f5f7;
+  }
+
+  .exemplos button:hover { color: #409cff; border-color: #409cff; }
+
+  .resposta mark { background: #6b5420; color: #fff8e7; }
+
+  .cartao input, .cartao textarea, input, textarea {
+    background: #2c2c2e;
+    border-color: #3a3a3c;
+  }
+
+  aside { background: rgba(28, 28, 30, 0.9); border-right-color: rgba(255, 255, 255, 0.1); }
+
+  .conta, .barra, .compositor { border-color: rgba(255, 255, 255, 0.1); }
+
+  .conversa, .compositor { background: #1c1c1e; }
+
+  .barra .pilulas { background: rgba(255, 255, 255, 0.08); }
+
+  .barra .pilulas::before {
+    background: #3a3a3c;
+    box-shadow: none;
+  }
+
+  .barra .pilulas button { color: #98989d; }
+
+  .barra .pilulas button:hover:not([aria-selected="true"]) { color: #f5f5f7; }
+
+  .barra .pilulas button[aria-selected="true"] { color: #f5f5f7; }
+
+  .tribunal select {
+    background-color: #2c2c2e;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%23f5f5f7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+    border-color: #3a3a3c;
+    color: #f5f5f7;
+  }
+
+.compositor button.microfone { background: #2c2c2e; color: #f5f5f7; }
+
+.compositor button.microfone.ativo { background: #ff3b30; color: #fff; }
+
+  .resposta, .espera { background: #2c2c2e; }
+
+  .resposta button.recorte,
+  .resposta .mais button {
+    background: #0a84ff;
+    color: #fff;
+  }
+
+  .resposta button.recorte:hover,
+  .resposta .mais button:hover {
+    background: #409cff;
+    color: #fff;
+  }
+
+  .resposta blockquote,
+  .resposta .ementa { border-left-color: #48484a; }
+
+  .resposta .rotulo { color: #98989d; }
+
+  .item.ativo { background: rgba(10, 132, 255, 0.24); }
+
+  .lista-espera { color: #98989d; }
+
+  .esqueleto,
+  button.texto .esqueleto-no-botao,
+  .anexo .esqueleto-linha {
+    background: linear-gradient(90deg, #2c2c2e 0%, #3a3a3c 45%, #2c2c2e 100%);
+    background-size: 220% 100%;
+  }
+
+  button:not(.texto) .esqueleto-no-botao {
+    background: rgba(255, 255, 255, 0.72);
+    animation: none;
+  }
+
+  .aviso-plano .esqueleto {
+    background: linear-gradient(90deg, rgba(10, 132, 255, 0.28) 0%, rgba(10, 132, 255, 0.55) 45%, rgba(10, 132, 255, 0.28) 100%);
+    background-size: 220% 100%;
+  }
+
+  .lado-topo .pilulas { background: rgba(255, 255, 255, 0.08); }
+
+  .lado-topo .pilulas::before {
+    background: #3a3a3c;
+    box-shadow: none;
+  }
+
+  .lado-topo .pilulas button { color: #98989d; }
+
+  .lado-topo .pilulas button:hover:not([aria-selected="true"]) {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f5f5f7;
+  }
+
+  .lado-topo .pilulas button[aria-selected="true"] { color: #f5f5f7; }
+
+  .item-acoes > button:not(.apagar),
+  .item-acoes > button:not(.apagar) .icone-svg { color: #98989d; }
+
+  .item-acoes > button.feito,
+  .item-acoes > button.feito .icone-svg,
+  .item .item-aviso { color: #30d158; }
+
+  .item-acoes > button.copiado {
+    background: #30d158;
+  }
+
+  .item-acoes > button.copiado .icone-svg { color: #fff; }
+
+  .copia-aviso { background: #3a3a3c; color: #fff; }
+
+  .assinatura { color: #f5f5f7; }
+
+  .selo > rect:first-child { fill: #f5f5f7; }
+
+  .selo rect:not(:first-child),
+  .selo circle { fill: #1c1c1e; }
+
+  .selo rect.traco,
+  .selo circle.traco { fill: #007aff; }
+
+  .topo {
+    background: rgba(28, 28, 30, 0.86);
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .topo nav a { color: #f5f5f7; }
+
+  .topo nav a:hover { background: rgba(255, 255, 255, 0.08); }
+
+  .topo button.tema {
+    background: transparent;
+    color: #f5f5f7;
+  }
+
+  .topo button.tema:hover { background: rgba(255, 255, 255, 0.08); }
+
+  .lead, .passos span, .limite p, .rodape p { color: #98989d; }
+
+  .amostra, .passos li, .plano, .painel-cartao { background: #2c2c2e; }
+
+  .painel-cartao { color: #f5f5f7; }
+
+  .conexao { border-top-color: rgba(255, 255, 255, 0.1); }
+
+  .conexao .secundario,
+  .exemplo button {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f5f5f7;
+  }
+
+  .exemplo pre { background: #1d1d1f; }
+
+  .painel-acoes .secundario {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f5f5f7;
+  }
+
+  .painel-acoes .perigo { color: #ff453a; }
+
+  .plano .preco span { color: #98989d; }
+
+  .ficha { background: #1c1c1e; }
+
+  .rodape { border-top-color: rgba(255, 255, 255, 0.1); }
+
+  button.tema {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f5f5f7;
+  }
+
+  button.tema:hover { background: rgba(255, 255, 255, 0.16); }
+}

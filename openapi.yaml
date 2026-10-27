@@ -277,30 +277,6 @@ paths:
           $ref: "#/components/responses/PedidoInvalido"
         "401":
           $ref: "#/components/responses/SemSessao"
-  /conta/conexao:
-    post:
-      tags: [conta]
-      summary: Gera o token da conexão MCP
-      operationId: abrirConexao
-      description: |
-        Exige o cookie da página e o aceite dos termos. Devolve o endereço e o
-        token uma vez. Um token novo substitui o anterior. Vale 90 dias e sai
-        quando a senha troca ou a conta é apagada.
-      responses:
-        "200":
-          description: Endereço e token da conexão.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [url, token]
-                properties:
-                  url:
-                    type: string
-                  token:
-                    type: string
-        "401":
-          $ref: "#/components/responses/SemSessao"
   /conta:
     delete:
       tags: [conta]
@@ -349,6 +325,141 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Plano"
+  /escritorio:
+    get:
+      tags: [conta]
+      summary: O escritório da conta
+      operationId: lerEscritorio
+      description: |
+        O titular recebe usuários, vagas, membros e convites pendentes. O membro
+        recebe só o papel e o titular. Sem Escritório, `escritorio` é nulo.
+      responses:
+        "200":
+          description: Escritório visto pela conta.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  escritorio:
+                    $ref: "#/components/schemas/Escritorio"
+        "401":
+          $ref: "#/components/responses/SemSessao"
+  /escritorio/convites:
+    post:
+      tags: [conta]
+      summary: O titular convida uma pessoa por e-mail
+      operationId: convidarMembro
+      description: |
+        O convite vale 7 dias, ocupa uma vaga e manda um e-mail com `/convite?token=`.
+        Repetir o mesmo e-mail reenvia o convite. Sem vaga, a resposta é 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "200":
+          description: Escritório depois do convite.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  escritorio:
+                    $ref: "#/components/schemas/Escritorio"
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
+        "403":
+          description: A conta não é titular de um Escritório vigente.
+  /escritorio/membros:
+    delete:
+      tags: [conta]
+      summary: O titular tira um membro ou cancela um convite
+      operationId: removerMembro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "200":
+          description: Escritório depois da remoção.
+        "403":
+          description: A conta não é titular de um Escritório vigente.
+  /escritorio/convite/aceitar:
+    post:
+      tags: [conta]
+      summary: A conta convidada entra no escritório
+      operationId: aceitarConvite
+      description: Só a conta com o e-mail convidado aceita. Um convite vencido ou usado devolve 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: O titular do escritório.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  titular:
+                    type: string
+        "403":
+          description: O convite é para outro e-mail.
+  /escritorio/sair:
+    post:
+      tags: [conta]
+      summary: O membro sai do escritório
+      operationId: sairDoEscritorio
+      responses:
+        "204":
+          description: A conta volta a usar o próprio plano, se tiver.
+  /escritorio/usuarios:
+    post:
+      tags: [conta]
+      summary: O titular muda a quantidade de usuários
+      operationId: alterarUsuarios
+      description: |
+        Vai de 3 a 50 e não fica abaixo de titular, membros e convites pendentes.
+        O Stripe cobra ou credita a diferença proporcional; a franquia passa a 350 por usuário.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usuarios]
+              properties:
+                usuarios:
+                  type: integer
+                  minimum: 3
+                  maximum: 50
+      responses:
+        "200":
+          description: Assinatura e escritório depois da mudança.
+        "400":
+          $ref: "#/components/responses/PedidoInvalido"
   /assinatura/checkout:
     post:
       tags: [conta]
@@ -364,7 +475,13 @@ paths:
               properties:
                 plano:
                   type: string
-                  description: Id do plano. O publicado é `teste`.
+                  enum: [entrada, profissional, escritorio]
+                  description: Id do plano à venda.
+                usuarios:
+                  type: integer
+                  minimum: 3
+                  maximum: 50
+                  description: Só no `escritorio`. É a quantidade do item da assinatura no Stripe.
                 retorno:
                   type: string
                   format: uri
@@ -611,6 +728,49 @@ paths:
           $ref: "#/components/responses/SemSessao"
         "404":
           $ref: "#/components/responses/NaoEncontrada"
+  /conversations/{id}/andamento:
+    parameters:
+      - $ref: "#/components/parameters/ConversaId"
+    get:
+      tags: [consulta]
+      summary: Etapas da consulta em curso
+      operationId: lerAndamento
+      description: |
+        A página lê as etapas enquanto espera a resposta de `messages`. Com
+        `envio`, só devolve as etapas daquele envio. As etapas valem dez
+        minutos. A leitura tem limite próprio, 900 chamadas em 15 minutos.
+      parameters:
+        - name: envio
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 40
+          description: O mesmo valor de `andamento` enviado em `messages`.
+      responses:
+        "200":
+          description: Etapas, da mais antiga à mais recente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [etapas]
+                properties:
+                  etapas:
+                    type: array
+                    items:
+                      type: object
+                      required: [texto, quando]
+                      properties:
+                        texto:
+                          type: string
+                        quando:
+                          type: integer
+                          description: Milissegundos desde 1970.
+        "401":
+          $ref: "#/components/responses/SemSessao"
+        "404":
+          $ref: "#/components/responses/NaoEncontrada"
   /conversations/{id}/messages:
     parameters:
       - $ref: "#/components/parameters/ConversaId"
@@ -690,6 +850,8 @@ paths:
                   sessao:
                     type: string
                     minLength: 33
+                  estruturado:
+                    $ref: "#/components/schemas/DecisoesEstruturadas"
         "400":
           $ref: "#/components/responses/PedidoInvalido"
         "401":
@@ -706,9 +868,10 @@ paths:
       summary: MCP público, sem processo local
       operationId: mcpRemoto
       description: |
-        JSON-RPC do MCP. A autorização é `Authorization: Bearer` com o token de
-        `POST /conta/conexao`, ou o cookie da página. `Mcp-Session-Id` continua
-        a memória do agente. Sem sessão, a resposta é 401.
+        JSON-RPC do MCP. A autorização é `Authorization: Bearer` com o acesso
+        que `/oauth/token` devolveu, ou o cookie da página. `Mcp-Session-Id`
+        continua a memória do agente. Sem sessão, a resposta é 401 com
+        `WWW-Authenticate` apontando para a descoberta do OAuth.
       responses:
         "200":
           description: Resposta JSON-RPC.
@@ -935,7 +1098,76 @@ components:
         tribunal:
           type: string
           description: Sigla da corte, como TJSP ou TJBA. Vazio continua no TJSP.
+        andamento:
+          type: string
+          maxLength: 40
+          description: Identificador deste envio, para ler as etapas em `/andamento`.
       description: É preciso haver pergunta ou documento.
+    Escritorio:
+      type: [object, "null"]
+      properties:
+        papel:
+          type: string
+          enum: [titular, membro]
+        titular:
+          type: string
+        usuarios:
+          type: integer
+        vagas:
+          type: integer
+        membros:
+          type: array
+          items:
+            type: object
+            properties:
+              email:
+                type: string
+              desde:
+                type: string
+        convites:
+          type: array
+          items:
+            type: object
+            properties:
+              email:
+                type: string
+              enviado:
+                type: string
+    DecisoesEstruturadas:
+      type: object
+      description: |
+        As decisões da consulta como dados. Vai em `structuredContent` no MCP,
+        para os cartões do MCP Apps. A ementa segue inteira.
+      properties:
+        tribunal:
+          type: string
+        total:
+          type: [integer, "null"]
+        pagina:
+          type: integer
+        ementa:
+          type: string
+        busca_ampla:
+          type: boolean
+        decisoes:
+          type: array
+          items:
+            type: object
+            properties:
+              processo:
+                type: string
+              classe:
+                type: string
+              relator:
+                type: string
+              orgao_julgador:
+                type: string
+              data_julgamento:
+                type: string
+              ementa:
+                type: string
+              link:
+                type: string
     ConsultaAvulsa:
       type: object
       properties:

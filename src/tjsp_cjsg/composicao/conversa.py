@@ -1,5 +1,6 @@
 """Casos de uso da conversa, com o repositório da composição."""
 
+from tjsp_cjsg.casos_de_uso.conversa.andamento import LerAndamento, RegistrarAndamento
 from tjsp_cjsg.casos_de_uso.conversa.apagar_conversa import ApagarConversa
 from tjsp_cjsg.casos_de_uso.conversa.arquivar_conversa import ArquivarConversa
 from tjsp_cjsg.casos_de_uso.conversa.buscar_conversa import BuscarConversa
@@ -51,3 +52,11 @@ def sessao_do_agente() -> SessaoDoAgente:
 
 def trocar_sessao_do_agente() -> TrocarSessaoDoAgente:
     return TrocarSessaoDoAgente.criar(obter())
+
+
+def registrar_andamento() -> RegistrarAndamento:
+    return RegistrarAndamento.criar(obter())
+
+
+def ler_andamento() -> LerAndamento:
+    return LerAndamento.criar(obter())

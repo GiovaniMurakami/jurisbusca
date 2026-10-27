@@ -1,7 +1,7 @@
-"""Resumo da assinatura vigente."""
+"""Resumo da assinatura vigente. O membro de um escritório vê o plano do escritório, sem gerenciar."""
 
-from tjsp_cjsg.casos_de_uso.assinatura.apoio import profile, reais, repositorio, vigente
-from tjsp_cjsg.casos_de_uso.assinatura.sincronizar import puxar
+from tjsp_cjsg.casos_de_uso.assinatura.apoio import reais, repositorio, vigente
+from tjsp_cjsg.casos_de_uso.assinatura.titular import titular
 from tjsp_cjsg.dominio.entidade.plano import PLANOS
 from tjsp_cjsg.dominio.gateway.repositorio import Store
 
@@ -15,27 +15,35 @@ class ResumirAssinatura:
         return ResumirAssinatura(repositorio_conta)
 
     def executar(self, email: str) -> dict | None:
-        item = profile(self.repositorio, email)
-        if item is not None and not vigente(item):
-            puxar(email, self.repositorio)
-            item = profile(self.repositorio, email)
+        dono, item = titular(self.repositorio, email)
         if item is None or not vigente(item):
             return None
         plano = PLANOS.get(str(item.get("plano") or ""))
         limite = item.get("franquia")
         ilimitado = limite == "ilimitado"
         visivel = plano is not None and plano.publicado
-        return {
+        membro = dono != email
+        usuarios = int(item.get("usuarios") or 1)
+        resumo_atual = {
             "id": str(item.get("plano") or ""),
             "nome": plano.nome if plano else str(item.get("plano") or ""),
-            "preco": reais(plano.centavos) if visivel else "",
+            "preco": reais(plano.centavos * (usuarios if plano.por_usuario else 1)) if visivel else "",
             "ilimitado": ilimitado,
             "mensagens": None if ilimitado else int(limite),
             "usadas": int(item.get("usadas") or 0),
             "ate": str(item.get("periodoFim") or ""),
             "renova": item.get("renova", True) is not False if visivel else False,
-            "gerenciavel": visivel,
+            "gerenciavel": visivel and not membro,
+            "mcp": plano.mcp if plano else True,
+            "peticao": plano.peticao if plano else True,
         }
+        if plano is not None and plano.por_usuario:
+            resumo_atual["escritorio"] = {
+                "papel": "membro" if membro else "titular",
+                "titular": dono,
+                "usuarios": usuarios,
+            }
+        return resumo_atual
 
 
 def resumo(email: str, store: Store | None = None) -> dict | None:

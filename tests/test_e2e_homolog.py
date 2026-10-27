@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tjsp_cjsg.infra.api.chat import _FECHAMENTO
+from tjsp_cjsg.casos_de_uso.consulta.resposta import _FECHAMENTO
 
 BLOCO = _FECHAMENTO
 

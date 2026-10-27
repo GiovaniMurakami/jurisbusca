@@ -36,8 +36,6 @@ def incluir_ementas(
     ampla: bool = False,
 ) -> str:
     """Coloca a ementa inteira de cada processo citado, uma vez só, junto dele."""
-    if len(decisoes) > 5:
-        decisoes = decisoes[:5]
     linhas = texto.split("\n")
     oficiais = [
         " ".join(str(item.get("ementa") or "").split())
@@ -61,8 +59,6 @@ def incluir_ementas(
     linhas = _garantir_ementas(linhas, decisoes)
     fechado = _com_fechamento("\n".join(linhas).strip(), decisoes, filtros or {})
     quantidade = mostradas if mostradas is not None else len(decisoes)
-    if quantidade > 5:
-        quantidade = 5
     return _com_total(
         fechado,
         total,
@@ -244,7 +240,7 @@ def _chave(palavra: str) -> str:
 
 def _texto_da_consulta(consulta: dict) -> str:
     """A resposta com decisões sai da ferramenta, não do texto do modelo."""
-    decisoes = list(consulta["decisoes"])[:5]
+    decisoes = list(consulta["decisoes"])
     total = consulta["total"]
     linhas: list[str] = []
     if isinstance(total, int):
@@ -274,6 +270,27 @@ def _texto_da_consulta(consulta: dict) -> str:
             linhas.append(f"Link: {item['link']}")
         linhas.append("")
     return "\n".join(linhas).strip()
+
+
+_CAMPOS_DA_DECISAO = ("processo", "classe", "relator", "orgao_julgador", "data_julgamento", "ementa", "link")
+
+
+def estrutura_da_consulta(consulta: dict) -> dict:
+    """As decisões como dados, para a interface do MCP. A ementa segue inteira."""
+    filtros = consulta.get("filtros") if isinstance(consulta.get("filtros"), dict) else {}
+    decisoes = [
+        {campo: str(item.get(campo) or "").strip() for campo in _CAMPOS_DA_DECISAO}
+        for item in consulta.get("decisoes") or []
+        if str(item.get("processo") or "").strip()
+    ]
+    return {
+        "tribunal": str(filtros.get("tribunal") or "TJSP"),
+        "total": consulta.get("total") if isinstance(consulta.get("total"), int) else None,
+        "pagina": int(filtros.get("pagina") or 1) if str(filtros.get("pagina") or "1").isdigit() else 1,
+        "ementa": str(filtros.get("ementa") or ""),
+        "busca_ampla": bool(consulta.get("busca_ampla")),
+        "decisoes": decisoes,
+    }
 
 
 def _estouro(valor: object) -> bool:

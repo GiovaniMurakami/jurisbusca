@@ -1,0 +1,325 @@
+/* Andamento da consulta: etapas feitas, a etapa atual com o tempo e o Cancelar. */
+.espera.andamento {
+  display: grid;
+  gap: 6px;
+  align-items: start;
+  width: min(26rem, 100%);
+}
+
+.andamento-atual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.andamento-etapas {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.andamento-etapas li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  animation: etapa-entra 220ms ease both;
+}
+
+.andamento-etapas li::before {
+  content: "✓";
+  color: #248a3d;
+  font-weight: 700;
+}
+
+.andamento-tempo {
+  margin-left: auto;
+  padding-left: 12px;
+  color: #8e8e93;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.andamento-cancelar {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 999px;
+  background: transparent;
+  color: #1d1d1f;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.andamento-cancelar:hover { background: rgba(0, 0, 0, 0.05); }
+
+@keyframes etapa-entra { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Cada decisão: selo da conferência e a cópia da citação. */
+.resposta .decisao + .decisao { margin-top: 16px; }
+
+.resposta .decisao:focus { outline: none; }
+
+.resposta .decisao[id] { scroll-margin-top: 24px; }
+
+.decisao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.resposta .decisao-copiar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  background: transparent;
+  color: #007aff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.resposta .decisao-copiar:hover { background: rgba(0, 122, 255, 0.08); }
+
+.decisao-copiar .icone-svg,
+.conferencia .icone-svg { width: 14px; height: 14px; }
+
+.conferencia {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 590;
+}
+
+.conferencia-ok { color: #248a3d; background: rgba(52, 199, 89, 0.14); }
+
+.conferencia-alerta { color: #b25000; background: rgba(255, 149, 0, 0.16); }
+
+button.conferencia {
+  border: 0;
+  font-family: inherit;
+  cursor: help;
+}
+
+button.conferencia:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+
+/* A dica do selo: o que foi conferido, ancorada acima do selo. */
+.dica {
+  position: fixed;
+  inset: auto;
+  width: min(20rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.dica:popover-open {
+  display: grid;
+  gap: 8px;
+  animation: previa-entra 120ms ease-out;
+}
+
+.dica-titulo { font-weight: 650; }
+
+.resposta .dica-itens {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resposta .dica-itens li,
+.resposta .dica-itens li + li {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+
+.dica-itens li::before {
+  flex: none;
+  width: 1em;
+  font-weight: 700;
+}
+
+.dica-itens li.certo::before { content: "✓"; color: #248a3d; }
+
+.dica-itens li.falha::before { content: "!"; color: #b25000; }
+
+.dica-nota { color: #6e6e73; font-size: 12px; }
+
+@supports (position-area: block-start) {
+  .dica {
+    margin: 6px 0;
+    position-area: block-start span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+/* Decisões fechadas da busca ampla: o título, uma linha por decisão e a prévia ancorada na linha. */
+.amostra-bloco {
+  margin: 16px 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.resposta details.fechadas > summary {
+  padding: 4px 8px;
+  margin-left: -8px;
+  border-radius: 8px;
+}
+
+.resposta details.fechadas > summary:hover { background: rgba(0, 122, 255, 0.08); }
+
+.resposta details.fechadas > summary:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 0;
+}
+
+.resposta .previas {
+  display: grid;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resposta .previas li,
+.resposta .previas li + li { margin: 0; }
+
+.resposta .previas li + li { border-top: 1px solid rgba(0, 0, 0, 0.06); }
+
+.previa-linha {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.previa-linha:hover,
+.previa-linha:focus-visible {
+  background: rgba(0, 122, 255, 0.08);
+  outline: none;
+}
+
+.previa-linha:focus-visible { box-shadow: inset 0 0 0 2px #007aff; }
+
+.previa-numero {
+  flex: none;
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+}
+
+.previa-resumo {
+  min-width: 0;
+  overflow: hidden;
+  color: #6e6e73;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.previa-alerta {
+  display: inline-flex;
+  margin-left: auto;
+  color: #b25000;
+}
+
+.previa-alerta .icone-svg { width: 14px; height: 14px; }
+
+.previas-todas {
+  margin: 4px 0 0 -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #007aff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 590;
+  cursor: pointer;
+}
+
+.previas-todas:hover { background: rgba(0, 122, 255, 0.08); }
+
+@media (max-width: 800px) {
+  .previa-linha {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .previa-resumo { white-space: normal; }
+}
+
+.previa {
+  position: fixed;
+  inset: auto;
+  width: min(22rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 14px;
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.previa:popover-open {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  animation: previa-entra 140ms ease-out;
+}
+
+.previa-processo { font-variant-numeric: tabular-nums; }
+
+.previa-meta { color: #6e6e73; }
+
+.previa-ementa { margin-top: 4px; }
+
+@supports (position-area: block-end) {
+  .previa {
+    margin: 6px 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+@keyframes previa-entra { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }

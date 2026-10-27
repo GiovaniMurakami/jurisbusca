@@ -1,32 +1,32 @@
-import { Plano } from "./billing";
 import { Retrato, Wordmark } from "./brand";
 import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
-import { Esqueleto, EsqueletoPlano } from "./Skeleton";
+import { ListaDePlanos, useAssinar, usePlanos } from "./Planos";
+import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
 
 export function Landing({
   dentro,
   carregandoConta,
-  aviso,
-  planos,
-  planosProntos,
-  assinando,
   onEntrar,
   onAbrir,
-  onAssinar,
 }: {
   dentro: boolean;
   carregandoConta: boolean;
-  aviso: string;
-  planos: Plano[];
-  planosProntos: boolean;
-  assinando: string;
   onEntrar: () => void;
   onAbrir: (path: string) => void;
-  onAssinar: (plano: string) => void;
 }) {
   const entrar = dentro ? "Abrir conversas" : "Começar";
+  const { planos, prontos } = usePlanos();
+  const { assinando, aviso, assinar } = useAssinar();
+
+  function escolher(plano: string, usuarios: number) {
+    if (!dentro) {
+      onEntrar();
+      return;
+    }
+    assinar(plano, usuarios);
+  }
 
   return (
     <div className="inicio">
@@ -35,7 +35,6 @@ export function Landing({
           <Wordmark />
           <nav>
             <a href="#planos">Planos</a>
-            <BotaoTema />
             {carregandoConta ? (
               <Esqueleto className="esqueleto-botao" />
             ) : (
@@ -44,6 +43,7 @@ export function Landing({
                 <Icon nome="seta" />
               </button>
             )}
+            <BotaoTema />
           </nav>
         </div>
       </header>
@@ -94,31 +94,7 @@ export function Landing({
 
         <section id="planos" className="faixa">
           <h2>Planos</h2>
-          <div className="planos-lista">
-            {planosProntos ? null : <EsqueletoPlano />}
-            {planosProntos ? planos.map((plano) => (
-              <article className="plano" key={plano.id}>
-                <p className="olho">{plano.nome}</p>
-                <p className="preco">{plano.preco}<span>/{plano.intervalo}</span></p>
-                <p>
-                  {plano.ilimitado
-                    ? "Mensagens ilimitadas."
-                    : `${plano.mensagens} mensagens por mês.`}
-                </p>
-                {aviso ? <p className="erro">{aviso}</p> : null}
-                <button type="button" className="acao" disabled={assinando === plano.id} aria-busy={assinando === plano.id} onClick={() => onAssinar(plano.id)}>
-                  {assinando === plano.id ? (
-                    <Esqueleto className="esqueleto-no-botao" />
-                  ) : (
-                    <>
-                      Assinar
-                      <Icon nome="seta" />
-                    </>
-                  )}
-                </button>
-              </article>
-            )) : null}
-          </div>
+          <ListaDePlanos planos={planos} prontos={prontos} assinando={assinando} aviso={aviso} onAssinar={escolher} />
         </section>
 
         <section className="faixa limite">

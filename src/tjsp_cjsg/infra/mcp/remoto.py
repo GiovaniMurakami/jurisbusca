@@ -35,7 +35,7 @@ def atender(event: dict, method: str, *, email_de, chamar) -> tuple[int, object,
     session = Session()
     session.identifier = sessao
 
-    def executor(pergunta: str, documento: str, tribunal: str, atual: Session) -> tuple[str, bool]:
+    def executor(pergunta: str, documento: str, tribunal: str, atual: Session) -> tuple:
         return chamar(email, pergunta, documento, tribunal, atual.identifier)
 
     resposta = handle(mensagem, session, executor=executor)

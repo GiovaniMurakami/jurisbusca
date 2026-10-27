@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tjsp_cjsg.infra.api.chat import _FECHAMENTO, incluir_ementas
+from tjsp_cjsg.casos_de_uso.consulta.resposta import _FECHAMENTO, incluir_ementas
 
 BLOCO = _FECHAMENTO
 FRASE = _FECHAMENTO.split("\n", 1)[0]
@@ -74,7 +74,7 @@ def test_the_function_keeps_a_warm_close_the_model_already_wrote():
 
 
 def test_the_second_answer_keeps_the_steps_without_the_invitation():
-    from tjsp_cjsg.infra.api.chat import _continuidade
+    from tjsp_cjsg.casos_de_uso.consulta.contexto import _continuidade
 
     token = _continuidade.set(True)
     try:
@@ -94,7 +94,8 @@ def test_the_second_answer_keeps_the_steps_without_the_invitation():
 
 
 def test_the_answer_states_the_query_the_relator_and_a_plural_change():
-    from tjsp_cjsg.infra.api.chat import _anterior_ementa, _texto_da_consulta
+    from tjsp_cjsg.casos_de_uso.consulta.contexto import _anterior_ementa
+    from tjsp_cjsg.casos_de_uso.consulta.resposta import _texto_da_consulta
 
     numero = "1501889-63.2022.8.26.0544"
     consulta = {
@@ -139,13 +140,13 @@ def test_a_search_without_a_decision_stays_without_the_close():
 
 
 def test_an_empty_search_offers_another_cut_without_inventing_a_decision():
-    from tjsp_cjsg.infra.api.chat import _resposta_lida
+    from tjsp_cjsg.infra.api.leitura import resposta_lida
 
-    vazio = _resposta_lida(
+    vazio = resposta_lida(
         {"decisoes": [], "total": 0},
         {"ementa": "embriaguez", "inicio": "01/01/2024", "fim": "31/12/2024", "classe": "Apelação Criminal"},
     )
-    fora = _resposta_lida(
+    fora = resposta_lida(
         {"decisoes": [], "total": 4},
         {"ementa": "dano moral", "excluir_classe": "Apelação Cível"},
     )

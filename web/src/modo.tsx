@@ -39,6 +39,17 @@ export function aplicarTema(tema: Tema, gravar: boolean) {
   window.dispatchEvent(new Event(EVENTO));
 }
 
+/** Esquece a escolha e volta a acompanhar o sistema. */
+export function seguirSistema() {
+  try {
+    localStorage.removeItem(CHAVE);
+    localStorage.removeItem(ANTERIOR);
+  } catch {
+    // Sem armazenamento, a escolha já durava só esta visita.
+  }
+  aplicarTema(window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro", false);
+}
+
 export function alternarTema(): Tema {
   const seguinte: Tema = temaAtual() === "escuro" ? "claro" : "escuro";
   aplicarTema(seguinte, true);

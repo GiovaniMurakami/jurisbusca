@@ -40,6 +40,8 @@ LIMITES = {
     "auth": 60,
     "conta": 18,
     "leitura": 120,
+    # A página lê o andamento a cada segundo e meio enquanto a consulta roda.
+    "andamento": 900,
     "mutacao": 72,
     "consulta": 48,
 }
@@ -103,6 +105,8 @@ def regra(method: str, path: str) -> tuple[str, str] | None:
         return "consulta", MSG_CONSULTAS
     if method in {"POST", "DELETE"}:
         return "mutacao", MSG_TENTATIVAS
+    if method == "GET" and path.startswith("/conversations/") and path.endswith("/andamento"):
+        return "andamento", MSG_REQUISICOES
     if method == "GET":
         return "leitura", MSG_REQUISICOES
     return None
@@ -135,7 +139,7 @@ def reservar(bucket: str, chaves: list[str], *, store: Store | None = None) -> d
 def _mensagem(bucket: str) -> str:
     if bucket == "consulta":
         return MSG_CONSULTAS
-    if bucket == "leitura":
+    if bucket in {"leitura", "andamento"}:
         return MSG_REQUISICOES
     return MSG_TENTATIVAS
 

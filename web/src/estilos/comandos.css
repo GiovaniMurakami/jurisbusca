@@ -1,0 +1,172 @@
+/* Menu de comandos. */
+.comandos-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding:
+    calc(env(safe-area-inset-top) + 12vh)
+    calc(16px + env(safe-area-inset-right))
+    16px
+    calc(16px + env(safe-area-inset-left));
+  background: rgba(0, 0, 0, 0.32);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.comandos-fundo[data-estado="aberto"] { opacity: 1; }
+
+.comandos {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(520px, 70vh);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transition: opacity 200ms ease, transform 280ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.comandos[data-estado="aberto"] { opacity: 1; transform: none; }
+
+.comandos-alca { display: none; }
+
+.comandos-busca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.comandos-busca .icone-svg { width: 18px; height: 18px; color: #6e6e73; flex: none; }
+
+.comandos-busca input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 17px;
+}
+
+.comandos-busca input:focus { box-shadow: none; }
+
+.comandos-corpo {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.comandos-lista,
+.comandos-sub {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.comandos-lista { flex: 1; }
+
+.comandos-sub {
+  position: absolute;
+  z-index: 1;
+  width: 260px;
+  max-height: 320px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  animation: submenu 160ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+@keyframes submenu {
+  from { opacity: 0; transform: translateX(-4px); }
+}
+
+.comandos-grupo {
+  padding: 10px 10px 4px;
+  color: #6e6e73;
+  font-size: 12px;
+  font-weight: 590;
+}
+
+.comandos-vazio {
+  padding: 16px 10px;
+  color: #6e6e73;
+  font-size: 14px;
+}
+
+.comando {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: #1d1d1f;
+  font-size: 15px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.comando .icone-svg { width: 18px; height: 18px; flex: none; color: #6e6e73; }
+
+.comando-vazio { width: 18px; flex: none; }
+
+.comando-rotulo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comando.aberto { background: rgba(0, 122, 255, 0.12); }
+
+.comando.ativo { background: #007aff; color: #fff; }
+
+.comando.ativo .icone-svg { color: #fff; }
+
+.comando.ativo .atalho-dica kbd { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+.comandos-voltar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 6px 6px 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.05);
+  color: #007aff;
+  font-weight: 590;
+}
+
+.comandos-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 8px 14px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  color: #6e6e73;
+  font-size: 12px;
+}
+
+.comandos-rodape span { display: inline-flex; align-items: center; gap: 4px; }
+
+.comandos-esc kbd { min-width: 32px; }
+
+@media not ((hover: hover) and (pointer: fine)) {
+  .comandos-rodape { display: none; }
+}

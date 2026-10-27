@@ -1,47 +1,13 @@
-"""Token da conta para uma IA conectar no MCP público."""
+"""Acesso de uma IA ao MCP público. O token sai do login por OAuth; os gerados antes valem até expirar."""
 
 import os
-import secrets
 
 from tjsp_cjsg.casos_de_uso.apoio import epoca
 from tjsp_cjsg.casos_de_uso.conta.apoio import digest
 from tjsp_cjsg.dominio.gateway.repositorio import Store
 
-_DIAS = 90
 _URL = "https://api.jurisbusca.com.br/mcp"
 _URL_HOMOLOG = "https://homologapi.jurisbusca.com.br/mcp"
-
-
-class AbrirConexao:
-    def __init__(self, repositorio: Store) -> None:
-        self.repositorio = repositorio
-
-    @staticmethod
-    def criar(repositorio: Store) -> "AbrirConexao":
-        return AbrirConexao(repositorio)
-
-    def executar(self, email: str) -> dict[str, str]:
-        encerrar_conexao(self.repositorio, email)
-        token = secrets.token_urlsafe(32)
-        chave = digest(token)
-        expira = epoca() + _DIAS * 24 * 60 * 60
-        self.repositorio.put(
-            {
-                "pk": f"CONN#{chave}",
-                "sk": "CONN",
-                "email": email,
-                "ttl": expira,
-            }
-        )
-        self.repositorio.put(
-            {
-                "pk": f"USER#{email}",
-                "sk": "CONN",
-                "chave": chave,
-                "ttl": expira,
-            }
-        )
-        return {"url": _url_publica(), "token": token}
 
 
 class IdentificarConexao:

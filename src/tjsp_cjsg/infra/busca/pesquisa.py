@@ -16,7 +16,9 @@ from datetime import date, datetime
 from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRTS, codigo_tribunal, tribunais_aceitos
 from tjsp_cjsg.dominio.erros import SearchError
 from tjsp_cjsg.infra.busca.classes import resolve_classe
+from tjsp_cjsg.infra.busca.classes_da_corte import classe_filtra
 from tjsp_cjsg.infra.busca.leitura import Pagina, parse_page
+from tjsp_cjsg.infra.busca.pausa import pausada, pausar
 from tjsp_cjsg.infra.busca.sinal import registrar, tipo_da_falha
 
 CONSULTA_URL = "https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do"
@@ -73,7 +75,7 @@ class EsajClient:
     """Cliente HTTP com o cookie da sessão de busca."""
 
     def __init__(self, user_agent: str | None = None) -> None:
-        contact = os.environ.get("TJSP_CONTACT", "consulta-pontual")
+        contact = os.environ.get("TJSP_CONTACT", "https://www.jurisbusca.com.br")
         self.user_agent = user_agent or os.environ.get(
             "TJSP_USER_AGENT",
             f"tjsp-jurisprudencia/0.1 ({contact})",
@@ -108,6 +110,10 @@ class EsajClient:
                 raw = response.read()
                 charset = response.headers.get_content_charset() or "utf-8"
         except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                raise SearchError("O e-SAJ limitou as consultas deste endereço. Tente de novo mais tarde.") from exc
+            if exc.code == 403:
+                raise SearchError("O e-SAJ recusou a consulta automática.") from exc
             raise SearchError(f"O e-SAJ respondeu com HTTP {exc.code}.") from exc
         except urllib.error.URLError as exc:
             if isinstance(exc.reason, TimeoutError):
@@ -125,13 +131,24 @@ def _so_na_ementa(params: SearchParams) -> SearchParams:
     return replace(params, ementa=params.livre, livre="")
 
 
+def _sem_codigo_local(params: SearchParams, codigo: str) -> SearchParams:
+    """Assunto, órgão e comarca por código só existem no e-SAJ de São Paulo. A classe também vale no TRT, pela sigla."""
+    if codigo == "TJSP":
+        return params
+    if not any((params.classe, params.assunto, params.orgao_julgador, params.comarca)):
+        return params
+    classe = params.classe if classe_filtra(params.classe, codigo) else ""
+    ementa = params.ementa or ("" if classe else params.classe)
+    return replace(params, ementa=ementa, classe=classe, assunto="", orgao_julgador="", comarca="")
+
+
 def search(
     params: SearchParams,
     *,
     client: EsajClient | None = None,
     today: date | None = None,
     sleeper=time.sleep,
-    teto: int = 5,
+    teto: int | None = None,
 ) -> dict:
     params = _so_na_ementa(params)
     try:
@@ -139,6 +156,11 @@ def search(
     except KeyError as exc:
         registrar("", "erro", "tribunal")
         raise SearchError(f"tribunal aceita {tribunais_aceitos()}.") from exc
+    params = _sem_codigo_local(params, codigo)
+    aviso = pausada(codigo)
+    if aviso:
+        registrar(codigo, "erro", "pausa")
+        raise SearchError(aviso)
     if codigo in TRTS:
         from tjsp_cjsg.infra.busca.trt import search_trt
 
@@ -151,7 +173,7 @@ def search(
                 sleeper=sleeper,
             )
         except SearchError as exc:
-            registrar(codigo, "erro", tipo_da_falha(str(exc)))
+            _falhou(codigo, exc)
             raise
         registrar(codigo, "ok", "ok")
         return payload
@@ -167,13 +189,13 @@ def search(
                 sleeper=sleeper,
             )
         except SearchError as exc:
-            registrar(codigo, "erro", tipo_da_falha(str(exc)))
+            _falhou(codigo, exc, pausa=not OUTRAS[codigo].mensagem)
             raise
         registrar(codigo, "ok", "ok")
         return payload
     tribunal = ESAJ[codigo]
     validate(params, today=today or date.today(), tribunal=codigo)
-    if codigo == "TJSP":
+    if codigo in ESAJ:
         classe_codigo, classe_nome = resolve_classe(params.classe)
     else:
         classe_codigo, classe_nome = "", ""
@@ -213,16 +235,23 @@ def search(
         payload = ler()
     except SearchError as exc:
         if "não respondeu" not in str(exc):
-            registrar(codigo, "erro", tipo_da_falha(str(exc)))
+            _falhou(codigo, exc)
             raise
         sleeper(1)
         try:
             payload = ler()
         except SearchError as segunda:
-            registrar(codigo, "erro", tipo_da_falha(str(segunda)))
+            _falhou(codigo, segunda)
             raise
     registrar(codigo, "ok", "ok")
     return payload
+
+
+def _falhou(codigo: str, exc: SearchError, *, pausa: bool = True) -> None:
+    tipo = tipo_da_falha(str(exc))
+    registrar(codigo, "erro", tipo)
+    if pausa:
+        pausar(codigo, tipo)
 
 
 def build_response(
@@ -235,13 +264,13 @@ def build_response(
     resultados_por_pagina: int = 20,
     tribunal: str = "TJSP",
     parsed: Pagina | None = None,
-    teto: int = 5,
+    teto: int | None = None,
 ) -> dict:
     page = parsed if parsed is not None else parse_page(page_html)
     broad = page.total is not None and page.total > _BROAD_TOTAL
     relevant, omitted = _relevant(page.decisoes, f"{params.ementa} {params.livre}")
-    # A resposta leva no máximo cinco. O total do tribunal continua no campo total.
-    shown = relevant[:teto]
+    limite = resultados_por_pagina if teto is None else teto
+    shown = relevant[:limite]
     payload = {
         "fonte": fonte,
         "pagina": params.pagina,
@@ -295,7 +324,7 @@ def build_response(
         payload["aviso"] = (
             f"O campo total vale {page.total}. Diga esse número como a quantidade encontrada. "
             f"Não diga que a consulta encontrou {len(shown)}. "
-            "As decisões desta resposta são uma amostra, no máximo cinco. "
+            "As decisões desta resposta são as desta página. "
             "Não escreva a ementa nem um resumo."
         )
     return payload
@@ -357,13 +386,8 @@ def validate(params: SearchParams, *, today: date, tribunal: str = "TJSP") -> No
             raise SearchError("inicio não pode ser posterior a fim.")
         if end > today or start > today:
             raise SearchError("A data do julgamento não pode ser futura.")
-    if tribunal == "TJSP":
+    if tribunal in ESAJ:
         resolve_classe(params.classe)
-    elif any((params.classe, params.assunto, params.orgao_julgador, params.comarca)):
-        raise SearchError(
-            "Classe, assunto, órgão e comarca por código valem no TJSP. "
-            "Nos outros tribunais deixe esses campos vazios e ponha o nome na ementa."
-        )
 
 
 def _filtros(

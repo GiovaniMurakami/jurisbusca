@@ -1,0 +1,47 @@
+/* View transitions: a página troca por um deslize curto; o título, o fio e o compositor têm nome próprio. */
+@view-transition { navigation: auto; }
+
+.barra h1 { view-transition-name: titulo-da-conversa; }
+
+.fio { view-transition-name: fio; }
+
+.compositor { view-transition-name: compositor; }
+
+::view-transition-group(*) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+::view-transition-old(fio) { animation: 160ms ease both vt-sai; }
+
+::view-transition-new(fio) { animation: 260ms cubic-bezier(0.2, 0.9, 0.2, 1) both vt-entra; }
+
+html:active-view-transition-type(volta)::view-transition-old(root) { animation: 200ms ease both vt-sai-direita; }
+
+html:active-view-transition-type(volta)::view-transition-new(root) { animation: 280ms cubic-bezier(0.2, 0.9, 0.2, 1) both vt-entra-esquerda; }
+
+html:active-view-transition-type(avanca)::view-transition-old(root) { animation: 200ms ease both vt-sai-esquerda; }
+
+html:active-view-transition-type(avanca)::view-transition-new(root) { animation: 280ms cubic-bezier(0.2, 0.9, 0.2, 1) both vt-entra-direita; }
+
+@keyframes vt-sai { to { opacity: 0; } }
+@keyframes vt-entra { from { opacity: 0; transform: translateY(8px); } }
+@keyframes vt-sai-esquerda { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes vt-entra-direita { from { opacity: 0; transform: translateX(24px); } }
+@keyframes vt-sai-direita { to { opacity: 0; transform: translateX(24px); } }
+@keyframes vt-entra-esquerda { from { opacity: 0; transform: translateX(-24px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+
+  aside,
+  .cortina,
+  .aviso,
+  .comandos,
+  .comandos-fundo,
+  .comandos-sub,
+  .painel[data-estado],
+  .painel-cartao[data-estado] { transition: none; animation: none; }
+}

@@ -66,12 +66,22 @@ def test_other_esaj_court_keeps_the_decision_on_its_own_host():
 
 
 def test_class_code_stays_on_tjsp():
-    with pytest.raises(SearchError, match="valem no TJSP"):
-        search(
-            SearchParams(ementa="dano moral", classe="Apelação", tribunal="TJMS"),
-            today=TODAY,
-            sleeper=lambda _seconds: None,
-        )
+    pages = {
+        f"{TJAC}/trocaDePagina.do?tipoDeDecisao=A&pagina=1": FIXTURE,
+        f"{TJAC}/trocaDePagina.do?tipoDeDecisao=A&pagina=2": "<html></html>",
+    }
+    client = FakeEsaj(pages)
+
+    payload = search(
+        SearchParams(ementa="dano moral", classe="Apelação", tribunal="TJAC"),
+        client=client,
+        today=TODAY,
+        sleeper=lambda _seconds: None,
+    )
+
+    assert ("classesTreeSelection.values", "") in client.fields
+    assert "classe" not in payload["filtros"]
+    assert payload["filtros"]["ementa"] == "dano moral"
 
 
 def test_unknown_court_names_the_accepted_list():
@@ -308,11 +318,11 @@ def test_a_matching_trt_ementa_stays_without_a_passage():
 
 def test_a_page_with_a_total_and_no_matching_text_says_the_total():
     from tjsp_cjsg.casos_de_uso.consulta.contexto import _avisos
-    from tjsp_cjsg.infra.api.chat import _resposta_lida
+    from tjsp_cjsg.infra.api.leitura import resposta_lida
 
     token = _avisos.set(("A data é a de juntada.",))
     try:
-        texto = _resposta_lida(
+        texto = resposta_lida(
             {"total": 10000, "decisoes": [], "busca_ampla": True, "filtros": {}},
             {"ementa": "teste"},
         )

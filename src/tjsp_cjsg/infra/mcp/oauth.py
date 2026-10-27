@@ -95,9 +95,11 @@ def _servidor() -> dict:
 
 
 def _registrar(corpo: dict) -> dict:
-    uris = [str(item) for item in corpo.get("redirect_uris") or [] if str(item).strip()]
-    if not uris or any(not _uri_registravel(item) for item in uris):
-        return _oauth_erro(400, "invalid_client_metadata", "O redirect precisa ser https ou loopback.")
+    """Guarda só os redirects https e loopback. O Cursor manda também um esquema próprio, que fica de fora."""
+    pedidos = [str(item).strip() for item in corpo.get("redirect_uris") or [] if str(item).strip()]
+    uris = [item for item in pedidos if _uri_registravel(item)]
+    if not uris:
+        return _oauth_erro(400, "invalid_redirect_uri", "O redirect precisa ser https ou loopback.")
     client_id = secrets.token_urlsafe(24)
     nome = str(corpo.get("client_name") or "Claude")[:80]
     get_store().put(
@@ -123,7 +125,7 @@ def _registrar(corpo: dict) -> dict:
     )
 
 
-def _pagina(event: dict, pedido: dict, aviso: str) -> dict:
+def _pagina(event: dict, pedido: dict, aviso: str, *, email: str = "", cookie: str = "") -> dict:
     cliente = _cliente(pedido.get("client_id", ""))
     if cliente is None:
         return _html(400, _documento("Cliente desconhecido", "<p>Esse cliente não está registrado.</p>"))
@@ -132,8 +134,8 @@ def _pagina(event: dict, pedido: dict, aviso: str) -> dict:
         return _html(400, _documento("Redirect recusado", "<p>O endereço de volta não está registrado.</p>"))
     if pedido.get("code_challenge_method") != "S256" or len(pedido.get("code_challenge", "")) < 43:
         return _html(400, _documento("PKCE", "<p>A autorização precisa do desafio S256.</p>"))
-    email = _email_da_sessao(event)
-    return _html(200, _formulario_html(pedido, cliente, email, aviso))
+    conta = email or _email_da_sessao(event)
+    return _html(200, _formulario_html(pedido, cliente, conta, aviso, _pede_termos(conta)), cookie)
 
 
 def _autorizar(event: dict, pedido: dict) -> dict:
@@ -156,13 +158,23 @@ def _autorizar(event: dict, pedido: dict) -> dict:
         cookie = cookie_header(sessao, secure=os.environ.get("COOKIE_SECURE", "true") != "false")
     if not email:
         return _pagina(event, pedido, "Entre para autorizar.")
-    try:
-        from tjsp_cjsg.composicao import casos
+    from tjsp_cjsg.composicao import casos
 
-        casos.exigir_termos().executar(email)
+    if _pede_termos(email):
+        if pedido.get("aceite") == "true":
+            casos.aceitar_termos().executar(email)
+        else:
+            return _pagina(
+                event,
+                pedido,
+                "Aceite os termos e a política de privacidade para autorizar.",
+                email=email,
+                cookie=cookie,
+            )
+    try:
         casos.exigir_mensagem().executar(email)
     except AuthError as exc:
-        return _html(exc.status, _documento("Conta", f"<p>{html.escape(str(exc))}</p>"))
+        return _html(exc.status, _documento("Conta", f"<p>{html.escape(str(exc))}</p>"), cookie)
     codigo = secrets.token_urlsafe(32)
     get_store().put(
         {
@@ -363,7 +375,24 @@ def _corpo_json(event: dict) -> dict:
     return corpo if isinstance(corpo, dict) else {}
 
 
-def _formulario_html(pedido: dict, cliente: dict, email: str, aviso: str) -> str:
+def _pede_termos(email: str) -> bool:
+    if not email:
+        return False
+    from tjsp_cjsg.dominio.entidade.termos import aceito
+
+    return not aceito(get_store().get(f"USER#{email}", "PROFILE"))
+
+
+def _site() -> str:
+    site = os.environ.get("SITE_URL", "").rstrip("/")
+    if site:
+        return site
+    if "homolog" in _emissor():
+        return "https://homolog.jurisbusca.com.br"
+    return "https://www.jurisbusca.com.br"
+
+
+def _formulario_html(pedido: dict, cliente: dict, email: str, aviso: str, pede_termos: bool) -> str:
     ocultos = "".join(
         f'<input type="hidden" name="{html.escape(chave)}" value="{html.escape(pedido.get(chave, ""))}">'
         for chave in ("response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "resource")
@@ -382,9 +411,20 @@ def _formulario_html(pedido: dict, cliente: dict, email: str, aviso: str) -> str
             '<label>Senha<input name="password" type="password" autocomplete="current-password" required></label>'
         )
         botao = "Entrar e autorizar"
+    aceite = ""
+    if pede_termos:
+        site = html.escape(_site())
+        aceite = (
+            '<label class="aceite"><input name="aceite" type="checkbox" value="true" required>'
+            f'<span>Li e aceito os <a href="{site}/termos">termos de uso</a> e a '
+            f'<a href="{site}/privacidade">política de privacidade</a>.</span></label>'
+        )
+        if email:
+            botao = "Aceitar e autorizar"
     return _documento(
         "Autorizar",
-        f"{alerta}{conta}<form method=\"post\" action=\"{_emissor()}/oauth/authorize\">{ocultos}{campos}<button type=\"submit\">{botao}</button></form>",
+        f"{alerta}{conta}<form method=\"post\" action=\"{_emissor()}/oauth/authorize\">{ocultos}{campos}{aceite}"
+        f"<button type=\"submit\">{botao}</button></form>",
     )
 
 
@@ -392,9 +432,10 @@ def _documento(titulo: str, miolo: str) -> str:
     return (
         "<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\">"
         f"<title>{html.escape(titulo)}</title>"
-        "<style>body{font:16px/1.45 -apple-system,sans-serif;margin:48px auto;max-width:420px;color:#1d1d1f}"
+        "<style>body{font:16px/1.45 -apple-system,sans-serif;margin:48px auto;max-width:420px;color:#1d1d1f;background:#fff}"
         "label{display:grid;gap:6px;margin:12px 0}input,button{font:inherit;padding:10px 12px;border-radius:10px}"
-        "button{background:#007aff;color:#fff;border:0} .erro{color:#ff3b30}</style>"
+        "button{background:#007aff;color:#fff;border:0} .erro{color:#ff3b30}"
+        "label.aceite{display:flex;gap:8px;align-items:flex-start} label.aceite input{margin-top:4px}</style>"
         f"<h1>{html.escape(titulo)}</h1>{miolo}"
     )
 
@@ -429,11 +470,14 @@ def _json(status: int, body) -> dict:
     return resposta
 
 
-def _html(status: int, documento: str) -> dict:
+def _html(status: int, documento: str, cookie: str = "") -> dict:
     headers = cabecalhos()
     headers["content-type"] = "text/html; charset=utf-8"
     headers["content-security-policy"] = headers["content-security-policy"].replace(
         "form-action 'self'",
         "form-action *",
     )
-    return {"statusCode": status, "headers": headers, "body": documento}
+    resposta = {"statusCode": status, "headers": headers, "body": documento}
+    if cookie:
+        resposta["cookies"] = [cookie]
+    return resposta
