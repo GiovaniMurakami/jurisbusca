@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Badge } from "@/components/badge";
 import { Retrato } from "../brand";
 import { citacao } from "../citacao";
 import { Icon } from "../icons";
@@ -48,10 +49,10 @@ export function Demonstracao() {
             <p className="demo-consulta">TJSP · Apelação Cível · erro médico oftalmológico</p>
             <p className="demo-processo">
               <strong>1015366-43.2020.8.26.0008</strong>
-              <span className="conferencia conferencia-ok">
+              <Badge variant="green" className="conferencia gap-1">
                 <Icon nome="check" />
                 Conferida
-              </span>
+              </Badge>
             </p>
             <p>Apelação Cível · 2ª Câmara de Direito Privado · São Paulo</p>
             <p>Julgamento 23/01/2024 · Hertha Helena de Oliveira</p>

@@ -1,4 +1,7 @@
 import { useEffect, useRef } from "react";
+import { Kbd } from "@/components/kbd";
+
+export { Kbd };
 
 export const MAC =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
@@ -101,9 +104,7 @@ export function useAtalhos(mapa: Mapa, ativo = true) {
 export function Atalho({ combo, className }: { combo: string; className?: string }) {
   return (
     <span className={className ? `atalho-dica ${className}` : "atalho-dica"} aria-hidden="true">
-      {partes(combo).map((parte) => (
-        <kbd key={parte}>{parte}</kbd>
-      ))}
+      <Kbd keys={partes(combo)} />
     </span>
   );
 }

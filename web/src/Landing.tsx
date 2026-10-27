@@ -1,3 +1,5 @@
+import { BlurReveal } from "@/components/blur-reveal";
+import { RichButton } from "@/components/rich-button";
 import { Wordmark } from "./brand";
 import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
@@ -34,10 +36,10 @@ export function Landing({
   const principal = carregandoConta ? (
     <Esqueleto className="esqueleto-botao" />
   ) : (
-    <button type="button" className="acao" onClick={dentro ? onEntrar : onCriar}>
+    <RichButton color="blue" size="lg" className="rounded-full px-5" onClick={dentro ? onEntrar : onCriar}>
       {dentro ? "Abrir conversas" : "Começar grátis"}
       <Icon nome="seta" />
-    </button>
+    </RichButton>
   );
 
   return (
@@ -59,10 +61,10 @@ export function Landing({
             {carregandoConta ? (
               <Esqueleto className="esqueleto-botao" />
             ) : (
-              <button type="button" className="acao topo-cta" onClick={dentro ? onEntrar : onCriar}>
+              <RichButton color="blue" className="topo-cta rounded-full px-4" onClick={dentro ? onEntrar : onCriar}>
                 {dentro ? "Abrir conversas" : <>Começar<span className="longo"> grátis</span></>}
                 <Icon nome="seta" />
-              </button>
+              </RichButton>
             )}
             <BotaoTema />
           </nav>
@@ -73,7 +75,9 @@ export function Landing({
         <section className="hero">
           <div>
             <p className="olho">Jurisprudência de segundo grau</p>
-            <h1>Peça o tema. A resposta cita a decisão.</h1>
+            <BlurReveal as="h1" speedReveal={2} speedSegment={0.6}>
+              Peça o tema. A resposta cita a decisão.
+            </BlurReveal>
             <p className="lead">Acórdãos do TJSP, de outros tribunais de justiça e dos TRTs, com a ementa oficial e o link.</p>
             <div className="chamadas">
               {principal}
