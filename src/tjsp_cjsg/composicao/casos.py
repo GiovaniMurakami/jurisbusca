@@ -4,6 +4,7 @@ from tjsp_cjsg.composicao.assinatura import (
     abrir_checkout,
     alterar_renovacao,
     exigir_mensagem,
+    exigir_recurso,
     listar_planos,
     receber_evento_stripe,
     registrar_mensagem,
@@ -24,6 +25,14 @@ from tjsp_cjsg.composicao.conta import (
     reenviar_confirmacao,
     sair,
 )
+from tjsp_cjsg.composicao.escritorio import (
+    aceitar_convite,
+    alterar_usuarios,
+    convidar_membro,
+    ler_escritorio,
+    remover_membro,
+    sair_do_escritorio,
+)
 from tjsp_cjsg.composicao.conversa import (
     apagar_conversa,
     arquivar_conversa,
@@ -41,6 +50,13 @@ from tjsp_cjsg.composicao.conversa import (
 
 __all__ = [
     "abrir_checkout",
+    "aceitar_convite",
+    "alterar_usuarios",
+    "convidar_membro",
+    "exigir_recurso",
+    "ler_escritorio",
+    "remover_membro",
+    "sair_do_escritorio",
     "aceitar_termos",
     "alterar_renovacao",
     "apagar_conta",

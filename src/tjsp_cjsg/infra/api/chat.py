@@ -19,6 +19,7 @@ from tjsp_cjsg.helpers.seguranca import (
 )
 from tjsp_cjsg.infra.api.agente import com_tribunal, erro_publico, perguntar_ao_agente
 from tjsp_cjsg.infra.api.envio import enviar
+from tjsp_cjsg.infra.api.escritorio import inteiro, rotas_do_escritorio
 from tjsp_cjsg.infra.api.http import (
     anotacoes,
     cabecalho,
@@ -105,6 +106,7 @@ def _legacy(event) -> dict:
     try:
         casos.exigir_termos().executar(email)
         casos.exigir_mensagem().executar(email)
+        casos.exigir_recurso().executar(email, "mcp")
         pergunta, documento, sessao, tribunal = parse_body(event)
         _estruturado.set(None)
         resposta = perguntar_ao_agente(com_tribunal(pergunta, tribunal), sessao, documento)
@@ -151,6 +153,7 @@ def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao
         corte = tribunal_informado(tribunal) if str(tribunal).strip() else ""
         casos.exigir_termos().executar(email)
         casos.exigir_mensagem().executar(email)
+        casos.exigir_recurso().executar(email, "mcp")
         _estruturado.set(None)
         resposta = perguntar_ao_agente(com_tribunal(pergunta, corte), sessao, documento)
         casos.registrar_mensagem().executar(email)
@@ -219,8 +222,11 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         return responder(204, "", [clear_cookie(secure=secure)])
     if path == "/assinatura/checkout" and method == "POST":
         casos.exigir_termos().executar(email)
-        url = casos.abrir_checkout().executar(email, str(body.get("plano") or ""), str(body.get("retorno") or ""))
+        usuarios = inteiro(body.get("usuarios"), 1)
+        url = casos.abrir_checkout().executar(email, str(body.get("plano") or ""), str(body.get("retorno") or ""), usuarios)
         return responder(200, {"url": url})
+    if path == "/escritorio" or path.startswith("/escritorio/"):
+        return rotas_do_escritorio(email, method, path, body)
     if path == "/assinatura/renovacao" and method == "POST":
         if not isinstance(body.get("manter"), bool):
             raise ValueError("Diga se a renovação continua.")

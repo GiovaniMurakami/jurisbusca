@@ -6,6 +6,7 @@ from tjsp_cjsg.casos_de_uso.assinatura.apoio import (
     periodo,
     profile,
     publicado,
+    usuarios_da_assinatura,
 )
 from tjsp_cjsg.casos_de_uso.assinatura.conceder_plano import conceder_plano
 from tjsp_cjsg.dominio.gateway.repositorio import Store
@@ -61,7 +62,7 @@ def gravar(
         item["stripeCustomerId"] = customer_id
     status = str(sub.get("status") or "")
     if status not in {"active", "trialing"}:
-        for key in ("plano", "franquia", "usadas", "periodoFim", "stripeSubscriptionId", "renova"):
+        for key in ("plano", "franquia", "usadas", "periodoFim", "stripeSubscriptionId", "renova", "usuarios"):
             item.pop(key, None)
         table.put(item)
         return
@@ -72,6 +73,7 @@ def gravar(
         subscription_id=subscription_id,
         periodo_fim=periodo(sub),
         renova=not bool(sub.get("cancel_at_period_end")),
+        usuarios=usuarios_da_assinatura(sub),
         store=table,
     )
 

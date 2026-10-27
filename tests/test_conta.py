@@ -69,7 +69,7 @@ def test_signup_without_acceptance_is_refused():
     assert recusado["statusCode"] == 400
     assert "termos" in json.loads(recusado["body"])["erro"]
     publicado = json.loads(termos["body"])
-    assert publicado["versao"] == "2026-10-25"
+    assert publicado["versao"] == "2026-10-27"
     assert "@" in publicado["contato"]
 
 

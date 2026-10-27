@@ -22,6 +22,9 @@ class ApagarConta:
         cliente = str(item.get("stripeCustomerId") or "")
         if cliente:
             self._encerrar_pagamento(cliente)
+        from tjsp_cjsg.casos_de_uso.escritorio.apoio import desfazer_escritorio
+
+        desfazer_escritorio(self.repositorio, email)
         apagar = ApagarConversa.criar(self.repositorio)
         for conversa in self.repositorio.query_pk(f"USER#{email}", "CONV#"):
             apagar.executar(email, str(conversa["id"]))
