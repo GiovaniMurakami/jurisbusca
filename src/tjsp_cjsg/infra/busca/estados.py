@@ -44,7 +44,7 @@ class EstadoClient:
     """HTTP das consultas estaduais. Vários portais recusam um agente sem cara de navegador."""
 
     def __init__(self, user_agent: str | None = None) -> None:
-        contact = os.environ.get("TJSP_CONTACT", "consulta-pontual")
+        contact = os.environ.get("TJSP_CONTACT", "https://www.jurisbusca.com.br")
         self.user_agent = user_agent or (
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:128.0) "
             f"Gecko/20100101 Firefox/128.0 tjsp-jurisprudencia/0.1 ({contact})"

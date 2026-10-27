@@ -36,7 +36,7 @@ A mensagem só segue para o agente se a conta tem assinatura vigente e o aceite 
 
 A memória do agente é o `harnessSessionId` da conversa, enviado como `runtimeSessionId`. Se a ferramenta já devolveu as decisões, a função monta a resposta e a sessão permanece. Se a ferramenta não chegou, esse id troca, a mesma pergunta é tentada mais uma vez, e a tentativa que falha não entra no histórico.
 
-A primeira página do e-SAJ sai na hora. A pausa de um segundo fica antes da página 2 e de novo antes da página 3. Se a ligação cai antes de qualquer resposta, a busca espera um segundo e tenta a mesma consulta mais uma vez. A consulta do TRT também espera um segundo. O User-Agent leva `TJSP_CONTACT`. No TRT ele segue o formato de um navegador, porque o portal recusa os outros.
+A primeira página do e-SAJ sai na hora. A pausa de um segundo fica antes da página 2 e de novo antes da página 3. Se a ligação cai antes de qualquer resposta, a busca espera um segundo e tenta a mesma consulta mais uma vez. A consulta do TRT também espera um segundo. O User-Agent leva `TJSP_CONTACT`, que o deploy lê da variável `TJSP_CONTACT` do Environment; sem ela, vai o endereço do site. No TRT ele segue o formato de um navegador, porque o portal recusa os outros. Depois de um limite, uma recusa ou uma verificação, a corte fica em pausa por 10 minutos para todas as pessoas, no item `PAUSA#` da tabela. Os TRTs pausam juntos. A função de busca só lê e grava esse item. Cada pausa conta na métrica `Bloqueios`, com o estágio, e o alarme `jurisbusca-<estágio>-bloqueio-de-tribunal` avisa no tópico `Alertas`. O e-mail do alerta é a variável `ALERTA_EMAIL` do Environment.
 
 ## Modelo e deploy
 

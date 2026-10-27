@@ -33,6 +33,8 @@ jobs:
       STRIPE_PRICE_PREMIUM: ${{ secrets.STRIPE_PRICE_PREMIUM }}
       STRIPE_PRICE_TESTE: ${{ secrets.STRIPE_PRICE_TESTE }}
       STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+      TJSP_CONTACT: ${{ vars.TJSP_CONTACT }}
+      ALERTA_EMAIL: ${{ vars.ALERTA_EMAIL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -73,4 +75,7 @@ jobs:
 
       - name: Publicar produção
         working-directory: infra
-        run: cdk deploy TjspJurisprudencia --require-approval never
+        run: |
+          cdk deploy TjspJurisprudencia --require-approval never \
+            ${TJSP_CONTACT:+--context "contact=$TJSP_CONTACT"} \
+            ${ALERTA_EMAIL:+--context "alertaEmail=$ALERTA_EMAIL"}

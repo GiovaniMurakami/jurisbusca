@@ -17,6 +17,7 @@ from tjsp_cjsg.dominio.entidade.corte import ESAJ, OUTRAS, TRTS, codigo_tribunal
 from tjsp_cjsg.dominio.erros import SearchError
 from tjsp_cjsg.infra.busca.classes import resolve_classe
 from tjsp_cjsg.infra.busca.leitura import Pagina, parse_page
+from tjsp_cjsg.infra.busca.pausa import pausada, pausar
 from tjsp_cjsg.infra.busca.sinal import registrar, tipo_da_falha
 
 CONSULTA_URL = "https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do"
@@ -73,7 +74,7 @@ class EsajClient:
     """Cliente HTTP com o cookie da sessão de busca."""
 
     def __init__(self, user_agent: str | None = None) -> None:
-        contact = os.environ.get("TJSP_CONTACT", "consulta-pontual")
+        contact = os.environ.get("TJSP_CONTACT", "https://www.jurisbusca.com.br")
         self.user_agent = user_agent or os.environ.get(
             "TJSP_USER_AGENT",
             f"tjsp-jurisprudencia/0.1 ({contact})",
@@ -108,6 +109,10 @@ class EsajClient:
                 raw = response.read()
                 charset = response.headers.get_content_charset() or "utf-8"
         except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                raise SearchError("O e-SAJ limitou as consultas deste endereço. Tente de novo mais tarde.") from exc
+            if exc.code == 403:
+                raise SearchError("O e-SAJ recusou a consulta automática.") from exc
             raise SearchError(f"O e-SAJ respondeu com HTTP {exc.code}.") from exc
         except urllib.error.URLError as exc:
             if isinstance(exc.reason, TimeoutError):
@@ -157,6 +162,10 @@ def search(
         registrar("", "erro", "tribunal")
         raise SearchError(f"tribunal aceita {tribunais_aceitos()}.") from exc
     params = _sem_codigo_local(params, codigo)
+    aviso = pausada(codigo)
+    if aviso:
+        registrar(codigo, "erro", "pausa")
+        raise SearchError(aviso)
     if codigo in TRTS:
         from tjsp_cjsg.infra.busca.trt import search_trt
 
@@ -169,7 +178,7 @@ def search(
                 sleeper=sleeper,
             )
         except SearchError as exc:
-            registrar(codigo, "erro", tipo_da_falha(str(exc)))
+            _falhou(codigo, exc)
             raise
         registrar(codigo, "ok", "ok")
         return payload
@@ -185,7 +194,7 @@ def search(
                 sleeper=sleeper,
             )
         except SearchError as exc:
-            registrar(codigo, "erro", tipo_da_falha(str(exc)))
+            _falhou(codigo, exc, pausa=not OUTRAS[codigo].mensagem)
             raise
         registrar(codigo, "ok", "ok")
         return payload
@@ -231,16 +240,23 @@ def search(
         payload = ler()
     except SearchError as exc:
         if "não respondeu" not in str(exc):
-            registrar(codigo, "erro", tipo_da_falha(str(exc)))
+            _falhou(codigo, exc)
             raise
         sleeper(1)
         try:
             payload = ler()
         except SearchError as segunda:
-            registrar(codigo, "erro", tipo_da_falha(str(segunda)))
+            _falhou(codigo, segunda)
             raise
     registrar(codigo, "ok", "ok")
     return payload
+
+
+def _falhou(codigo: str, exc: SearchError, *, pausa: bool = True) -> None:
+    tipo = tipo_da_falha(str(exc))
+    registrar(codigo, "erro", tipo)
+    if pausa:
+        pausar(codigo, tipo)
 
 
 def build_response(

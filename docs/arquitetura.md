@@ -29,6 +29,7 @@ A tabela `tjsp-jurisprudencia` usa `pk` e `sk`.
 | Conversa | `USER#email` | `CONV#uuid` | título, prévia, `harnessSessionId`, `archivedAt` e `shareToken` |
 | Mensagem | `CONV#uuid` | `MSG#` + nanossegundos | papel, texto e a marca de anexo |
 | Compartilhamento | `SHARE#token` | `SHARE` | e-mail e id da conversa. Some quando a conversa é apagada |
+| Pausa do tribunal | `PAUSA#sigla`, ou `PAUSA#TRT` para todos os TRTs | `PAUSA` | a corte que falhou, o tipo de falha e `ttl` de 10 minutos. A função de busca só lê e grava este item |
 
 O hash da senha usa scrypt com `n=2**14`, `r=8`, `p=1`. O cookie guarda o token cru. A tabela guarda o SHA-256. A tabela tem recuperação pontual. Em produção, a remoção da stack não apaga a tabela.
 
