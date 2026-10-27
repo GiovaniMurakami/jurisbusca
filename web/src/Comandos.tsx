@@ -1,6 +1,6 @@
 import { KeyboardEvent, PointerEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Atalho, ariaAtalho } from "./atalhos";
-import { useArrastar, useEstreito, useFechar, usePresenca } from "./gestos";
+import { useArrastar, useEstreito, useFechar, usePresenca, useTeclado, useToque } from "./gestos";
 import { Icon } from "./icons";
 
 type NomeIcone = Parameters<typeof Icon>[0]["nome"];
@@ -70,11 +70,15 @@ function Painel({
   onFechar: () => void;
 }) {
   const estreito = useEstreito();
+  const toque = useToque();
+  // No toque, nenhuma linha começa destacada: o destaque é do teclado.
+  const inicial = toque ? -1 : 0;
   const [busca, setBusca] = useState("");
-  const [ativo, setAtivo] = useState(0);
+  const [ativo, setAtivo] = useState(inicial);
   const [subAberto, setSubAberto] = useState<string | null>(null);
   const [subAtivo, setSubAtivo] = useState(-1);
   const [dentroDoSub, setDentroDoSub] = useState(false);
+  const fundoRef = useRef<HTMLDivElement>(null);
   const painelRef = useRef<HTMLDivElement>(null);
   const listaRef = useRef<HTMLUListElement>(null);
   const subRef = useRef<HTMLUListElement>(null);
@@ -83,9 +87,15 @@ function Painel({
   const adiado = useRef(0);
 
   useArrastar(painelRef, { eixo: "y", sentido: 1, aoDispensar: onFechar, alca: ".comandos-alca", ativo: estreito });
+  useTeclado(fundoRef, estreito);
 
   useEffect(() => {
-    entradaRef.current?.focus();
+    // No celular o teclado só sobe quando a pessoa toca na busca.
+    if (toque) {
+      painelRef.current?.focus({ preventScroll: true });
+    } else {
+      entradaRef.current?.focus();
+    }
     return () => window.clearTimeout(adiado.current);
   }, []);
 
@@ -112,11 +122,22 @@ function Painel({
   }, [busca, comandos]);
 
   const drill = estreito && subAberto !== null;
-  const pai = subAberto !== null ? visiveis.find((comando) => comando.id === subAberto) : undefined;
-  const filhos = pai?.sub ?? [];
+  const pai = subAberto !== null ? comandos.find((comando) => comando.id === subAberto) : undefined;
+  const titulo = pai ? pai.rotulo.split(" · ")[0] : "";
+  const filhos = useMemo(() => {
+    const todos = pai?.sub ?? [];
+    const termos = dobrar(busca).split(/\s+/).filter(Boolean);
+    return drill && termos.length ? todos.filter((filho) => encontra(filho, termos)) : todos;
+  }, [pai, busca, drill]);
+  const variosGrupos = new Set(filhos.map((filho) => filho.grupo)).size > 1;
 
   useEffect(() => {
-    setAtivo(0);
+    // Dentro do submenu no celular, a busca filtra o submenu e não o fecha.
+    if (drill) {
+      setSubAtivo(inicial);
+      return;
+    }
+    setAtivo(inicial);
     setSubAberto(null);
     setDentroDoSub(false);
   }, [busca]);
@@ -128,9 +149,9 @@ function Painel({
     alvo?.scrollIntoView({ block: "nearest" });
   }, [ativo, subAtivo, drill, dentroDoSub]);
 
-  function executar(comando: Comando) {
+  function executar(comando: Comando, viaTeclado = !toque) {
     if (comando.sub) {
-      abrirSub(comando, true);
+      abrirSub(comando, viaTeclado);
       return;
     }
     onFechar();
@@ -138,6 +159,9 @@ function Painel({
   }
 
   function abrirSub(comando: Comando, comTeclado: boolean) {
+    if (estreito && busca) {
+      setBusca("");
+    }
     setSubAberto(comando.id);
     const marcado = comando.sub?.findIndex((filho) => filho.marcado) ?? -1;
     setSubAtivo(comTeclado ? Math.max(0, marcado) : -1);
@@ -196,10 +220,11 @@ function Painel({
       if (!total) {
         return;
       }
+      const seguinte = (atual: number) => (atual < 0 ? (passo > 0 ? 0 : total - 1) : (atual + passo + total) % total);
       if (emSub) {
-        setSubAtivo((atual) => (atual + passo + total) % total);
+        setSubAtivo(seguinte);
       } else {
-        setAtivo((atual) => (atual + passo + total) % total);
+        setAtivo(seguinte);
         if (!estreito) {
           fecharSub();
         }
@@ -244,7 +269,7 @@ function Painel({
         event.preventDefault();
         const comando = emSub ? filhos[subAtivo] : visiveis[ativo];
         if (comando) {
-          executar(comando);
+          executar(comando, true);
         }
         return;
       }
@@ -270,13 +295,14 @@ function Painel({
     : visiveis[ativo] ? `comando-${visiveis[ativo].id}` : undefined;
 
   return (
-    <div className="comandos-fundo" data-estado={estado} role="presentation" onClick={onFechar}>
+    <div ref={fundoRef} className="comandos-fundo" data-estado={estado} role="presentation" onClick={onFechar}>
       <div
         ref={painelRef}
         className="comandos"
         role="dialog"
         aria-modal="true"
         aria-label="Comandos"
+        tabIndex={-1}
         data-estado={estado}
         onClick={(event) => event.stopPropagation()}
       >
@@ -288,7 +314,8 @@ function Painel({
             value={busca}
             onChange={(event) => setBusca(event.target.value)}
             onKeyDown={teclar}
-            placeholder={drill && pai ? `${pai.rotulo}…` : "Buscar um comando ou uma conversa"}
+            placeholder={drill && pai ? `Buscar em ${titulo}` : "Buscar um comando ou uma conversa"}
+            enterKeyHint="go"
             role="combobox"
             aria-expanded="true"
             aria-controls={drill ? "comandos-sub" : "comandos-lista"}
@@ -303,17 +330,19 @@ function Painel({
           <>
             <button type="button" className="comandos-voltar" onClick={fecharSub}>
               <Icon nome="esquerda" />
-              {pai.rotulo}
+              {titulo}
             </button>
-            <ul id="comandos-sub" ref={subRef} className="comandos-lista" role="listbox" aria-label={pai.rotulo}>
+            <ul id="comandos-sub" ref={subRef} className="comandos-lista" role="listbox" aria-label={titulo}>
+              {filhos.length === 0 ? <li className="comandos-vazio">Nada com esse nome.</li> : null}
               {filhos.map((filho, indice) => (
-                <Linha
-                  key={filho.id}
-                  comando={filho}
-                  ativo={indice === subAtivo}
-                  onAtivar={() => setSubAtivo(indice)}
-                  onExecutar={() => executar(filho)}
-                />
+                <Grupo key={filho.id} anterior={filhos[indice - 1]} comando={filho} mostrar={variosGrupos}>
+                  <Linha
+                    comando={filho}
+                    ativo={indice === subAtivo}
+                    onAtivar={() => setSubAtivo(indice)}
+                    onExecutar={() => executar(filho)}
+                  />
+                </Grupo>
               ))}
             </ul>
           </>
@@ -355,16 +384,17 @@ function Painel({
                 onPointerEnter={() => window.clearTimeout(adiado.current)}
               >
                 {filhos.map((filho, indice) => (
-                  <Linha
-                    key={filho.id}
-                    comando={filho}
-                    ativo={indice === subAtivo}
-                    onAtivar={() => {
-                      setSubAtivo(indice);
-                      setDentroDoSub(true);
-                    }}
-                    onExecutar={() => executar(filho)}
-                  />
+                  <Grupo key={filho.id} anterior={filhos[indice - 1]} comando={filho} mostrar={variosGrupos}>
+                    <Linha
+                      comando={filho}
+                      ativo={indice === subAtivo}
+                      onAtivar={() => {
+                        setSubAtivo(indice);
+                        setDentroDoSub(true);
+                      }}
+                      onExecutar={() => executar(filho)}
+                    />
+                  </Grupo>
                 ))}
               </ul>
             ) : null}
@@ -392,10 +422,20 @@ function posicaoDoSub(lista: HTMLUListElement | null, indice: number) {
   return cabe ? { top, left: "calc(100% + 8px)" } : { top, right: 8 };
 }
 
-function Grupo({ anterior, comando, children }: { anterior?: Comando; comando: Comando; children: ReactNode }) {
+function Grupo({
+  anterior,
+  comando,
+  mostrar = true,
+  children,
+}: {
+  anterior?: Comando;
+  comando: Comando;
+  mostrar?: boolean;
+  children: ReactNode;
+}) {
   return (
     <>
-      {anterior?.grupo !== comando.grupo ? (
+      {mostrar && anterior?.grupo !== comando.grupo ? (
         <li className="comandos-grupo" role="presentation">
           {comando.grupo}
         </li>

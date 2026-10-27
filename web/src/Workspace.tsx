@@ -678,7 +678,7 @@ export function Workspace({
       palavras: "corte tj trt",
       sub: TRIBUNAIS.filter((item) => item.pronto).map((item) => ({
         id: `tribunal-${item.codigo}`,
-        grupo: "Tribunal",
+        grupo: ramoTribunal(item.codigo) === "trt" ? "Tribunais do trabalho" : "Tribunais de justiça",
         rotulo: item.nome,
         palavras: item.codigo,
         marcado: item.codigo === tribunal,

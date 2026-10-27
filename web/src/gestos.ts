@@ -250,6 +250,45 @@ export function useArrastar(ref: RefObject<HTMLElement | null>, opcoes: Opcoes) 
   }, [ref, opcoes.ativo]);
 }
 
+/** Verdadeiro quando o ponteiro principal é o dedo. */
+export function useToque(): boolean {
+  const consulta = "(pointer: coarse)";
+  const [toque, setToque] = useState(() => window.matchMedia(consulta).matches);
+  useEffect(() => {
+    const midia = window.matchMedia(consulta);
+    const mudar = () => setToque(midia.matches);
+    midia.addEventListener("change", mudar);
+    return () => midia.removeEventListener("change", mudar);
+  }, []);
+  return toque;
+}
+
+/**
+ * A altura do teclado virtual, em --teclado no elemento. Uma folha presa ao fim
+ * da tela usa esse valor para subir junto com o teclado.
+ */
+export function useTeclado(ref: RefObject<HTMLElement | null>, ativo: boolean) {
+  useEffect(() => {
+    const visivel = window.visualViewport;
+    const elemento = ref.current;
+    if (!ativo || !visivel || !elemento) {
+      return;
+    }
+    const ajustar = () => {
+      const teclado = Math.max(0, window.innerHeight - visivel.height - visivel.offsetTop);
+      elemento.style.setProperty("--teclado", `${Math.round(teclado)}px`);
+    };
+    ajustar();
+    visivel.addEventListener("resize", ajustar);
+    visivel.addEventListener("scroll", ajustar);
+    return () => {
+      visivel.removeEventListener("resize", ajustar);
+      visivel.removeEventListener("scroll", ajustar);
+      elemento.style.removeProperty("--teclado");
+    };
+  }, [ref, ativo]);
+}
+
 /** Verdadeiro abaixo de 800 px, onde a lista vira gaveta e os painéis sobem de baixo. */
 export function useEstreito(): boolean {
   const consulta = "(max-width: 800px)";
