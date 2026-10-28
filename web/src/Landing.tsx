@@ -78,13 +78,13 @@ export function Landing({
         <section className="hero">
           <motion.div initial="oculto" animate="visivel" transition={{ staggerChildren: 0.12, delayChildren: 0.1 }}>
             <motion.p className="olho" variants={item}>
-              Jurisprudência de segundo grau
+              TJSP, outros tribunais e TRTs
             </motion.p>
             <BlurReveal as="h1" speedReveal={2} speedSegment={0.6}>
-              Peça o tema. A resposta cita a decisão.
+              Pesquise acórdãos de segundo grau.
             </BlurReveal>
             <motion.p className="lead" variants={item}>
-              Acórdãos do TJSP, de outros tribunais de justiça e dos TRTs, com a ementa oficial e o link.
+              Escreva o tema. A resposta traz a ementa oficial e o link do acórdão.
             </motion.p>
             <motion.div className="chamadas" variants={item}>
               {principal}
