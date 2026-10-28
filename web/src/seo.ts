@@ -53,7 +53,7 @@ function descrever(path: string): Pagina {
   if (path === "/privacidade") {
     return {
       titulo: "Política de privacidade — JurisBusca",
-      descricao: "Política de privacidade do JurisBusca: conta, conversas, quem recebe os dados e a publicidade do Google AdSense.",
+      descricao: "Política de privacidade do JurisBusca: conta, conversas, quem recebe os dados, a medição de uso e a publicidade do Google AdSense.",
       caminho: "/privacidade",
       indexar: true,
     };
