@@ -82,6 +82,11 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
         O pagamento fica com o Stripe, que recebe o e-mail e os identificadores da assinatura.
         A consulta também chega à página pública do tribunal escolhido.
       </p>
+      <h2>Medição</h2>
+      <p>
+        Em jurisbusca.com.br e em www.jurisbusca.com.br o site carrega o Google Tag Manager, contêiner <code>GTM-PGVPMXHG</code>.
+        O Google recebe o endereço da página aberta e pode gravar um cookie para medir o uso. A pergunta da pesquisa não entra nessa medição.
+      </p>
       <h2>Publicidade</h2>
       <p>
         O site carrega o Google AdSense, conta <code>ca-pub-7785538630070819</code>. O Google recebe o endereço da página aberta e pode gravar um cookie para medir a exibição e escolher o anúncio.
