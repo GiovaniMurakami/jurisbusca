@@ -154,14 +154,20 @@
   list-style: none;
 }
 
-.cobertura li {
+.cobertura-sigla {
+  margin-right: 8px;
   padding: 4px 10px;
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.04);
   color: #3a3a3c;
   font-size: 14px;
   font-weight: 590;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cobertura .marquee-scroller { animation: none; }
 }
 
 .recursos {
@@ -187,17 +193,6 @@
 
 .recursos .icone-svg { flex: none; width: 22px; height: 22px; color: #007aff; }
 
-.recursos small {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(0, 122, 255, 0.08);
-  color: #0058b9;
-  font-size: 12px;
-  font-weight: 590;
-  white-space: nowrap;
-}
-
 .faixa > h2 + .planos-lista { margin-top: 0; }
 
 .inicio .plano { background: #fff; }
@@ -208,37 +203,53 @@
   border-top: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-.perguntas details { border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.pergunta { border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 
-.perguntas summary {
+.pergunta h3 { margin: 0; font-size: inherit; font-weight: inherit; }
+
+.pergunta-botao {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
   padding: 18px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
   font-size: 17px;
   font-weight: 590;
-  list-style: none;
-  cursor: pointer;
+  text-align: left;
+  transition: color 0.2s ease;
 }
 
-.perguntas summary::-webkit-details-marker { display: none; }
+.pergunta-botao:hover { color: #007aff; }
 
-.perguntas summary::after {
-  content: "+";
+.pergunta-botao:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 4px;
+}
+
+.pergunta-sinal {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 22px;
   color: #007aff;
   font-size: 22px;
   font-weight: 400;
-  transition: transform 0.2s ease;
+  line-height: 1;
 }
 
-.perguntas details[open] summary::after { transform: rotate(45deg); }
+.pergunta-resposta { overflow: hidden; }
 
-.perguntas p {
+.pergunta-resposta p {
   max-width: 42rem;
   margin: 0;
-  padding: 0 0 18px;
+  padding: 0 32px 18px 0;
   color: #6e6e73;
 }
 
@@ -260,7 +271,7 @@
 .fechamento .chamadas { justify-content: center; margin-top: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .perguntas summary::after { transition: none; }
+  .pergunta-botao { transition: none; }
 }
 
 @media (max-width: 960px) {
@@ -306,19 +317,22 @@
 
   .cobertura,
   .perguntas,
-  .perguntas details { border-color: rgba(255, 255, 255, 0.1); }
+  .pergunta { border-color: rgba(255, 255, 255, 0.1); }
 
-  .cobertura li { background: rgba(255, 255, 255, 0.08); color: #d1d1d6; }
+  .pergunta-botao:hover,
+  .pergunta-sinal { color: #409cff; }
+
+  .pergunta-botao:focus-visible { outline-color: #409cff; }
+
+  .cobertura-sigla { background: rgba(255, 255, 255, 0.08); color: #d1d1d6; }
 
   .recursos li,
   .inicio .plano { background: #2c2c2e; }
 
-  .recursos small { background: rgba(10, 132, 255, 0.16); color: #64b5ff; }
-
   .demo-barra small,
   .demo-consulta,
   .garantias,
-  .perguntas p,
+  .pergunta-resposta p,
   .fechamento p { color: #98989d; }
 
   .fechamento { background: linear-gradient(135deg, rgba(10, 132, 255, 0.18), rgba(10, 132, 255, 0.04)); }

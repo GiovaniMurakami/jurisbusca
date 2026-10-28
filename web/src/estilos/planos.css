@@ -15,6 +15,8 @@
   border: 1px solid transparent;
 }
 
+.plano > * { min-width: 0; }
+
 .plano[aria-hidden] { grid-row: auto; grid-template-rows: none; }
 
 .plano[data-destaque] {
@@ -26,18 +28,10 @@
 
 .plano-topo .olho {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0;
-}
-
-.plano-selo {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #007aff;
-  color: #fff;
-  font-size: 11px;
-  letter-spacing: 0.02em;
 }
 
 .plano-para { margin: 0; color: #6e6e73; font-size: 14px; }
@@ -107,10 +101,6 @@
 .plano-rodape .contador button { width: 32px; height: 32px; }
 
 .plano-rodape .contador input { width: 48px; height: 32px; padding: 0; }
-
-.acao.suave { background: rgba(0, 122, 255, 0.1); color: #007aff; }
-
-.acao.suave:hover { background: rgba(0, 122, 255, 0.16); }
 
 @media (max-width: 1040px) {
   .planos-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -263,12 +253,6 @@
   .plano[data-destaque] { border-color: #0a84ff; box-shadow: none; }
 
   .planos-lista.compacta .plano { border-color: rgba(255, 255, 255, 0.12); background: transparent; }
-
-  .plano-selo { background: #0a84ff; }
-
-  .acao.suave { background: rgba(10, 132, 255, 0.18); color: #64b5ff; }
-
-  .acao.suave:hover { background: rgba(10, 132, 255, 0.26); }
 
   .contador button {
     border-color: rgba(255, 255, 255, 0.16);

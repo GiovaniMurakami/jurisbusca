@@ -170,3 +170,16 @@
   min-height: 32px;
   font-weight: 510;
 }
+
+/* Os campos do Spell UI no login: o rótulo flutua sobre a borda e os campos ficam mais juntos. */
+.campos-de-entrada {
+  display: grid;
+  gap: 18px;
+  margin: 10px 0 4px;
+}
+
+.aceite-caixa {
+  margin: 4px 0;
+  font-size: 14px;
+  line-height: 1.45;
+}

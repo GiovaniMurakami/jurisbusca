@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { badgeVariants } from "@/components/badge";
+import { cn } from "@/lib/utils";
 import { citacao, conferir, copiarTexto, lerDecisao, semCampos, type Conferencia, type Decisao } from "../citacao";
 import { Icon } from "../icons";
 import { Dica } from "./Dica";
@@ -90,7 +92,7 @@ export function Selo({
   tribunal: string;
   estatico?: boolean;
 }) {
-  const classe = conferencia.ok ? "conferencia conferencia-ok" : "conferencia conferencia-alerta";
+  const classe = cn(badgeVariants({ variant: conferencia.ok ? "green" : "amber" }), "conferencia gap-1");
   const rotulo = (
     <>
       <Icon nome={conferencia.ok ? "check" : "fechar"} />
