@@ -27,7 +27,6 @@ EXCECOES = {
     "src/tjsp_cjsg/infra/busca/pesquisa.py": 493,
     "src/tjsp_cjsg/infra/mcp/oauth.py": 482,
     "web/src/Comandos.tsx": 481,
-    "web/src/Documentos.tsx": 408,
 }
 
 
