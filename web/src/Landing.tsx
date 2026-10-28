@@ -1,10 +1,13 @@
+import { motion } from "motion/react";
 import { BlurReveal } from "@/components/blur-reveal";
 import { RichButton } from "@/components/rich-button";
 import { Wordmark } from "./brand";
 import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
 import { Demonstracao } from "./landing/Demonstracao";
-import { Cobertura, Perguntas, Recursos } from "./landing/Secoes";
+import { Revelar, item } from "./landing/Animado";
+import { Perguntas } from "./landing/Perguntas";
+import { Cobertura, Recursos } from "./landing/Secoes";
 import { ListaDePlanos, useAssinar, usePlanos } from "./Planos";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
@@ -73,42 +76,54 @@ export function Landing({
 
       <main>
         <section className="hero">
-          <div>
-            <p className="olho">Jurisprudência de segundo grau</p>
+          <motion.div initial="oculto" animate="visivel" transition={{ staggerChildren: 0.12, delayChildren: 0.1 }}>
+            <motion.p className="olho" variants={item}>
+              Jurisprudência de segundo grau
+            </motion.p>
             <BlurReveal as="h1" speedReveal={2} speedSegment={0.6}>
               Peça o tema. A resposta cita a decisão.
             </BlurReveal>
-            <p className="lead">Acórdãos do TJSP, de outros tribunais de justiça e dos TRTs, com a ementa oficial e o link.</p>
-            <div className="chamadas">
+            <motion.p className="lead" variants={item}>
+              Acórdãos do TJSP, de outros tribunais de justiça e dos TRTs, com a ementa oficial e o link.
+            </motion.p>
+            <motion.div className="chamadas" variants={item}>
               {principal}
               <a className="secundario" href="#planos">
                 Ver planos
               </a>
-            </div>
-            {dentro ? null : <p className="garantias">Grátis para começar · sem cartão</p>}
-          </div>
-          <Demonstracao />
+            </motion.div>
+            {dentro ? null : (
+              <motion.p className="garantias" variants={item}>
+                Grátis para começar · sem cartão
+              </motion.p>
+            )}
+          </motion.div>
+          <Revelar atraso={0.2}>
+            <Demonstracao />
+          </Revelar>
         </section>
 
         <Cobertura />
         <Recursos />
 
         <section id="planos" className="faixa">
-          <h2>Comece grátis.</h2>
-          <ListaDePlanos
-            planos={planos}
-            prontos={prontos}
-            assinando={assinando}
-            aviso={aviso}
-            onAssinar={escolher}
-            onGratis={dentro ? onEntrar : onCriar}
-          />
+          <Revelar>
+            <h2>Comece grátis.</h2>
+            <ListaDePlanos
+              planos={planos}
+              prontos={prontos}
+              assinando={assinando}
+              aviso={aviso}
+              onAssinar={escolher}
+              onGratis={dentro ? onEntrar : onCriar}
+            />
+          </Revelar>
         </section>
 
         <Perguntas />
 
         <section className="faixa">
-          <div className="fechamento">
+          <Revelar className="fechamento">
             <h2>Comece pela próxima pesquisa.</h2>
             <p>Pesquisa do que o tribunal publicou. Não é parecer.</p>
             <div className="chamadas">
@@ -119,7 +134,7 @@ export function Landing({
                 </button>
               ) : null}
             </div>
-          </div>
+          </Revelar>
         </section>
       </main>
 
