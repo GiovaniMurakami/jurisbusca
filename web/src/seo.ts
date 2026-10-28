@@ -2,7 +2,7 @@ const ORIGEM = "https://www.jurisbusca.com.br";
 const IMAGEM = `${ORIGEM}/og.png`;
 
 const DESCRICAO =
-  "Acórdãos do TJSP, de outros tribunais de justiça e dos TRTs, com a ementa oficial e o link. Grátis para começar, sem cartão.";
+  "Pesquise acórdãos de segundo grau no TJSP, em outros tribunais de justiça e nos TRTs. A resposta traz a ementa oficial e o link. Grátis para começar, sem cartão.";
 
 type Pagina = {
   titulo: string;
@@ -68,7 +68,7 @@ function descrever(path: string): Pagina {
   }
   if (path === "/" || path === "") {
     return {
-      titulo: "JurisBusca — Peça o tema. A resposta cita a decisão.",
+      titulo: "JurisBusca — Pesquise acórdãos de segundo grau.",
       descricao: DESCRICAO,
       caminho: "/",
       indexar: true,
