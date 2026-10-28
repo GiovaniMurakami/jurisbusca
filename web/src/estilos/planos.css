@@ -15,6 +15,8 @@
   border: 1px solid transparent;
 }
 
+.plano > * { min-width: 0; }
+
 .plano[aria-hidden] { grid-row: auto; grid-template-rows: none; }
 
 .plano[data-destaque] {
@@ -26,6 +28,7 @@
 
 .plano-topo .olho {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0;
