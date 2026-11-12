@@ -16,6 +16,7 @@ from tjsp_cjsg.casos_de_uso.apoio import epoca
 from tjsp_cjsg.casos_de_uso.conta.conexao import _url_publica
 from tjsp_cjsg.casos_de_uso.conta.cookie import cookie_header, read_cookie
 from tjsp_cjsg.casos_de_uso.conta.apoio import digest
+from tjsp_cjsg.dominio.entidade.termos import aceito
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.helpers.seguranca import cabecalhos
 from tjsp_cjsg.store import get_store
@@ -219,6 +220,8 @@ def _renovar(pedido: dict) -> dict:
     item = get_store().get(f"RFR#{digest(atual)}", "RFR") if atual else None
     if item is None or int(item.get("ttl", 0)) < epoca() or item.get("client_id") != pedido.get("client_id"):
         return _oauth_erro(400, "invalid_grant", "O refresh não vale mais.")
+    if _pede_termos(str(item["email"])):
+        return _oauth_erro(400, "invalid_grant", "Aceite os termos e a política de privacidade na autorização.")
     get_store().delete(f"RFR#{digest(atual)}", "RFR")
     chave = str(item.get("access") or "")
     if chave:
@@ -375,11 +378,7 @@ def _corpo_json(event: dict) -> dict:
 
 
 def _pede_termos(email: str) -> bool:
-    if not email:
-        return False
-    from tjsp_cjsg.dominio.entidade.termos import aceito
-
-    return not aceito(get_store().get(f"USER#{email}", "PROFILE"))
+    return bool(email) and not aceito(get_store().get(f"USER#{email}", "PROFILE"))
 
 
 def _site() -> str:

@@ -25,7 +25,7 @@ EXCECOES = {
     "src/tjsp_cjsg/infra/busca/estados.py": 517,
     "web/src/formatAnswer.ts": 503,
     "src/tjsp_cjsg/infra/busca/pesquisa.py": 493,
-    "src/tjsp_cjsg/infra/mcp/oauth.py": 482,
+    "src/tjsp_cjsg/infra/mcp/oauth.py": 481,
     "web/src/Comandos.tsx": 481,
 }
 

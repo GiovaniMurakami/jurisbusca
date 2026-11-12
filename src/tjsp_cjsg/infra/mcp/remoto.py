@@ -6,6 +6,7 @@ import json
 import uuid
 
 from tjsp_cjsg.casos_de_uso.conta.cookie import read_cookie
+from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.infra.mcp.servidor import Session, handle
 
 _SESSAO = "mcp-session-id"
@@ -24,7 +25,10 @@ def atender(event: dict, method: str, *, email_de, chamar) -> tuple[int, object,
         return 400, {"erro": "O pedido não é um JSON válido."}, {}
     if not isinstance(mensagem, dict):
         return 400, {"erro": "O pedido precisa ser um objeto."}, {}
-    email = email_de(_token(event))
+    try:
+        email = email_de(_token(event))
+    except AuthError as exc:
+        return 401, _erro(mensagem.get("id"), str(exc)), {"www-authenticate": _autenticacao()}
     if email is None:
         return (
             401,

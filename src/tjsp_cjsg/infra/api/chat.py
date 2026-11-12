@@ -144,9 +144,13 @@ def _cors_mcp() -> dict[str, str]:
 
 
 def _email_do_acesso(token: str) -> str | None:
+    """Sem o aceite vigente, a IA recebe 401 e refaz a autorização, que é onde a pessoa aceita os termos."""
     if not token:
         return None
-    return casos.identificar_sessao().executar(token) or casos.identificar_conexao().executar(token)
+    email = casos.identificar_sessao().executar(token) or casos.identificar_conexao().executar(token)
+    if email and not casos.ler_termos().executar(email)["aceito"]:
+        raise AuthError("Aceite os termos e a política de privacidade na autorização da conexão.", 401)
+    return email
 
 
 def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao: str) -> tuple[str, bool, dict | None]:
