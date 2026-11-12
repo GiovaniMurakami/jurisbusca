@@ -177,6 +177,61 @@ def test_authorize_offers_the_terms_before_returning_the_code(monkeypatch):
     assert get_store().get("USER#sem-termos@example.com", "PROFILE")["termosVersao"]
 
 
+def test_a_connection_from_before_new_terms_reopens_the_authorization(monkeypatch):
+    monkeypatch.setenv("MCP_URL", "https://homologapi.jurisbusca.com.br/mcp")
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    _conta("antiga@example.com")
+    from tjsp_cjsg.store import get_store
+
+    registro = json.loads(_chamar("POST", "/oauth/register", json.dumps({"client_name": "Claude Code", "redirect_uris": [_REDIRECT]}))["body"])
+    verifier = "b" * 48
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    pedido = {
+        "response_type": "code",
+        "client_id": registro["client_id"],
+        "redirect_uri": _REDIRECT,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "email": "antiga@example.com",
+        "password": "senha-forte",
+    }
+    autorizacao = _chamar("POST", "/oauth/authorize", _form(pedido), tipo="application/x-www-form-urlencoded")
+    codigo = parse_qs(urlparse(autorizacao["headers"]["location"]).query)["code"][0]
+    troca = json.loads(
+        _chamar(
+            "POST",
+            "/oauth/token",
+            _form({"grant_type": "authorization_code", "code": codigo, "redirect_uri": _REDIRECT, "client_id": registro["client_id"], "code_verifier": verifier}),
+            tipo="application/x-www-form-urlencoded",
+        )["body"]
+    )
+    perfil = get_store().get("USER#antiga@example.com", "PROFILE")
+    perfil["termosVersao"] = "2026-10-25"
+    get_store().put(perfil)
+
+    chamada = _chamar(
+        "POST",
+        "/mcp",
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+        headers={"authorization": f"Bearer {troca['access_token']}"},
+    )
+    renovado = json.loads(
+        _chamar(
+            "POST",
+            "/oauth/token",
+            _form({"grant_type": "refresh_token", "refresh_token": troca["refresh_token"], "client_id": registro["client_id"]}),
+            tipo="application/x-www-form-urlencoded",
+        )["body"]
+    )
+    pagina = _chamar("POST", "/oauth/authorize", _form(pedido), tipo="application/x-www-form-urlencoded")
+
+    assert chamada["statusCode"] == 401
+    assert "termos" in json.loads(chamada["body"])["error"]["message"]
+    assert "resource_metadata=" in chamada["headers"]["www-authenticate"]
+    assert renovado["error"] == "invalid_grant"
+    assert 'name="aceite"' in pagina["body"]
+
+
 def test_cursor_registers_with_its_custom_scheme_left_out(monkeypatch):
     monkeypatch.setenv("MCP_URL", "https://api.jurisbusca.com.br/mcp")
     pedidas = [
