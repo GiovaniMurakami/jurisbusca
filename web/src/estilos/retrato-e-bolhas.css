@@ -1,7 +1,58 @@
-/* Retrato: o BlurHash fica no fundo até a imagem chegar. */
+/* O avatar: um ladrilho com dois olhos. Claro no tema claro, escuro no tema escuro, como em public/perfil. */
 .perfil {
-  background-size: cover;
-  background-position: center;
+  position: relative;
+  display: inline-block;
+  touch-action: pan-y;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.perfil:active { cursor: grabbing; }
+
+.perfil-salto,
+.perfil-corpo {
+  position: absolute;
+  inset: 0;
+}
+
+.perfil-salto { transform-origin: 50% 100%; }
+
+.perfil-corpo {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.perfil-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 28%;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(11, 11, 12, 0.1), 0 1px 3px rgba(11, 11, 12, 0.12);
+  backface-visibility: hidden;
+}
+
+.perfil-verso { transform: rotateY(180deg); }
+
+.perfil-face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.perfil-olhos {
+  fill: #0b0b0c;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+:root[data-tema="escuro"] {
+  .perfil-face {
+    background: #0b0b0c;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+
+  .perfil-olhos { fill: #fff; }
 }
 
 /* Trocar entre conversas e arquivadas: a lista entra dentro do próprio recorte. */

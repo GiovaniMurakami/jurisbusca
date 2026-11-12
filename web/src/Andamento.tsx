@@ -62,7 +62,7 @@ export function Andamento({
 
   return (
     <div className="fala">
-      <Retrato />
+      <Retrato girando />
       <div className="espera andamento" role="status" aria-live="polite">
         {etapas.length > 1 ? (
           <ol className="andamento-etapas">

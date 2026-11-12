@@ -101,7 +101,7 @@ export const Fio = memo(function Fio({
         />
       ) : enviando ? (
         <div className="fala">
-          <Retrato />
+          <Retrato girando />
           <p className="espera" role="status">
             <span className="pontos" aria-hidden="true"><i /><i /><i /></span>
             {consultaEmAndamento(tribunal)}
