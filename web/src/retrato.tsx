@@ -6,21 +6,25 @@ import {
   useTransform,
   type AnimationPlaybackControls,
 } from "motion/react";
-import { useEffect, useRef, type PointerEvent as EventoDePonteiro } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent as EventoDePonteiro } from "react";
 
 const VOLTA = 360;
 const MOLA = { type: "spring", stiffness: 170, damping: 24 } as const;
 const OLHAR_LADO = 30;
 const OLHAR_ALTO = 18;
 const ALCANCE = 240;
+/** O cubo descansa visto um pouco de cima e de lado, para o topo e uma face lateral aparecerem. */
+const REPOUSO_ALTO = -18;
+const REPOUSO_LADO = -24;
 
-type Ato = "piscar" | "pular" | "olhar" | "girar";
+type Ato = "piscar" | "pular" | "olhar" | "girar" | "rolar";
 
 const ATOS: [Ato, number][] = [
-  ["piscar", 0.4],
-  ["pular", 0.25],
-  ["olhar", 0.2],
-  ["girar", 0.15],
+  ["piscar", 0.36],
+  ["pular", 0.22],
+  ["olhar", 0.18],
+  ["girar", 0.14],
+  ["rolar", 0.1],
 ];
 
 function sortearAto(): Ato {
@@ -86,7 +90,7 @@ function projetar(velocidade: number) {
   return ((velocidade / 1000) * 0.998) / (1 - 0.998);
 }
 
-/** O avatar do JurisBusca: um ladrilho com dois olhos que pisca, pula, olha em volta e gira. */
+/** O avatar do JurisBusca: um cubo com dois olhos que pisca, pula, olha em volta, gira e rola. */
 export function Retrato({
   grande = false,
   nome = false,
@@ -107,11 +111,13 @@ export function Retrato({
   const base = useRef(0);
   const olhar = useRef({ giro: 0, inclinacao: 0 });
   const girandoRef = useRef(girando);
+  const rolando = useRef(false);
   const arrasto = useRef<{ id: number; x: number; inicio: number; moveu: boolean; trilha: { x: number; t: number }[] } | null>(null);
 
   const corpo = useTransform(
     [giro, inclinacao],
-    ([g, i]: number[]) => `perspective(${lado * 4}px) rotateX(${i}deg) rotateY(${g}deg)`,
+    ([g, i]: number[]) =>
+      `perspective(${lado * 5}px) rotateX(${REPOUSO_ALTO + i}deg) rotateY(${REPOUSO_LADO + g}deg)`,
   );
   const pulo = useTransform(
     [salto, achato],
@@ -124,7 +130,7 @@ export function Retrato({
   }
 
   function agir(ato: Ato) {
-    if (reduzir || girandoRef.current || arrasto.current) return;
+    if (reduzir || girandoRef.current || arrasto.current || rolando.current) return;
     if (ato === "piscar") {
       animate(olhos, [1, 0.1, 1, 1, 0.1, 1], { duration: 0.5, times: [0, 0.12, 0.28, 0.6, 0.74, 0.9] });
     } else if (ato === "pular") {
@@ -137,6 +143,14 @@ export function Retrato({
         duration: 1.6,
         times: [0, 0.18, 0.36, 0.6, 0.8, 1],
         ease: "easeInOut",
+      });
+    } else if (ato === "rolar") {
+      rolando.current = true;
+      const inicio = inclinacao.get();
+      animate(salto, [0, -0.3, 0], { duration: 0.8, ease: "easeOut" });
+      animate(inclinacao, [inicio, inicio - VOLTA], { duration: 0.8, ease: [0.65, 0, 0.35, 1] }).then(() => {
+        inclinacao.jump(inicio);
+        rolando.current = false;
       });
     } else {
       base.current += VOLTA;
@@ -175,7 +189,7 @@ export function Retrato({
     const sair = entrarEmCena(ator);
     const fino = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     const ouvir: Ouvinte = (x, y) => {
-      if (arrasto.current || girandoRef.current) return;
+      if (arrasto.current || girandoRef.current || rolando.current) return;
       const caixa = elemento.getBoundingClientRect();
       olhar.current = {
         giro: OLHAR_LADO * Math.tanh((x - (caixa.left + caixa.width / 2)) / ALCANCE),
@@ -243,7 +257,7 @@ export function Retrato({
     <span
       ref={ref}
       className={grande ? "perfil grande" : "perfil"}
-      style={{ width: lado, height: lado }}
+      style={{ width: lado, height: lado, "--aresta": `${Math.round(lado * 0.74)}px` } as CSSProperties}
       role={nome ? "img" : undefined}
       aria-label={nome ? "JurisBusca" : undefined}
       aria-hidden={nome ? undefined : true}
@@ -254,7 +268,7 @@ export function Retrato({
     >
       <motion.span className="perfil-salto" style={{ transform: pulo }}>
         <motion.span className="perfil-corpo" style={{ transform: corpo }}>
-          <span className="perfil-face">
+          <span className="perfil-face perfil-frente">
             <svg viewBox="0 0 32 32" aria-hidden="true">
               <motion.g className="perfil-olhos" style={{ scaleY: olhos }}>
                 <rect x="8.5" y="11" width="4.5" height="7" rx="2.25" />
@@ -263,6 +277,10 @@ export function Retrato({
             </svg>
           </span>
           <span className="perfil-face perfil-verso" />
+          <span className="perfil-face perfil-direita" />
+          <span className="perfil-face perfil-esquerda" />
+          <span className="perfil-face perfil-topo" />
+          <span className="perfil-face perfil-base" />
         </motion.span>
       </motion.span>
     </span>
