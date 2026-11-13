@@ -32,6 +32,10 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
         Em jurisbusca.com.br e em www.jurisbusca.com.br o site carrega o Google Tag Manager, contêiner <code>GTM-PGVPMXHG</code>.
         O Google recebe o endereço da página aberta e pode gravar um cookie para medir o uso. A pergunta da pesquisa não entra nessa medição.
       </p>
+      <p>
+        O próprio JurisBusca conta, por dia, as visitas à página inicial e os cliques em Começar, Entrar e Planos, com o canal de origem da visita, como Google ou Instagram.
+        Essa contagem não usa cookie e não guarda IP, e-mail nem qualquer dado de quem visitou. Cada contador some depois de um ano.
+      </p>
       <h2>Publicidade</h2>
       <p>
         O site carrega o Google AdSense, conta <code>ca-pub-7785538630070819</code>. O Google recebe o endereço da página aberta e pode gravar um cookie para medir a exibição e escolher o anúncio.

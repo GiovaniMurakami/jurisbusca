@@ -204,6 +204,9 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         return responder(200, {"planos": casos.listar_planos().executar()})
     if path == "/termos" and method == "GET":
         return responder(200, casos.ler_termos().publico())
+    if path == "/eventos" and method == "POST":
+        casos.registrar_evento().executar(str(body.get("evento") or ""), str(body.get("canal") or "direto"))
+        return responder(204, "")
     share_token = token_compartilhado(path)
     if share_token and method == "GET":
         return responder(200, casos.ler_compartilhamento().executar(share_token))
@@ -226,6 +229,9 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         )
     if trocar:
         raise AuthError("Troque a senha provisória para continuar.", 403)
+    if path == "/painel" and method == "GET":
+        dias = inteiro((event.get("queryStringParameters") or {}).get("dias"), 30)
+        return responder(200, casos.resumir_painel().executar(email, dias))
     if path == "/conta/consumo" and method == "GET":
         return responder(200, {"consumo": casos.ler_consumo().executar(email)})
     if path == "/conta/termos" and method == "POST":
@@ -240,6 +246,7 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         casos.exigir_termos().executar(email)
         usuarios = inteiro(body.get("usuarios"), 1)
         url = casos.abrir_checkout().executar(email, str(body.get("plano") or ""), str(body.get("retorno") or ""), usuarios)
+        casos.registrar_evento().executar("checkout", do_site=False)
         return responder(200, {"url": url})
     if path == "/escritorio" or path.startswith("/escritorio/"):
         return rotas_do_escritorio(email, method, path, body)

@@ -1,0 +1,293 @@
+/* O painel do funil: números no alto, o funil, as séries por dia e as listas. */
+.dash {
+  min-height: 100dvh;
+  background: #f5f5f7;
+}
+
+.dash-topo {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px max(20px, calc((100% - 1180px) / 2));
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(245, 245, 247, 0.86);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+.dash-titulo {
+  color: #6e6e73;
+  font-size: 15px;
+  font-weight: 590;
+}
+
+.dash-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.dash-periodo {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.dash-periodo button,
+.dash-botao {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #1d1d1f;
+  font-size: 13px;
+  font-weight: 590;
+}
+
+.dash-periodo button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.dash-botao { background: rgba(0, 0, 0, 0.06); }
+
+.dash-botao:hover { background: rgba(0, 0, 0, 0.1); }
+
+.dash-miolo {
+  width: min(1180px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 20px 0 48px;
+}
+
+.dash-intervalo,
+.dash-nota,
+.dash-vazio {
+  margin: 0;
+  color: #6e6e73;
+  font-size: 14px;
+}
+
+.dash-barras + .dash-nota { margin-top: 14px; }
+
+.dash-erro {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 59, 48, 0.1);
+  color: #d70015;
+}
+
+.dash-numeros {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.dash-numero,
+.dash-cartao {
+  padding: 18px;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.dash-numero {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.dash-numero span { color: #6e6e73; font-size: 13px; font-weight: 590; }
+
+.dash-numero strong {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-numero small { color: #6e6e73; font-size: 12px; }
+
+.dash-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dash-largo { grid-column: 1 / -1; }
+
+.dash-cartao h2 {
+  margin: 0 0 14px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.dash-funil,
+.dash-barras {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-funil-texto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.dash-funil-texto strong { font-variant-numeric: tabular-nums; }
+
+.dash-funil-texto small { margin-left: auto; color: #6e6e73; font-size: 12px; }
+
+.dash-funil-trilho {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.dash-funil-trilho > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #007aff;
+  transition: width 400ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dash-barras li {
+  display: grid;
+  grid-template-columns: minmax(90px, 0.8fr) 2fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.dash-barras strong { font-variant-numeric: tabular-nums; text-align: right; }
+
+.dash-series {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dash-colunas { margin: 0; }
+
+.dash-colunas figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: #6e6e73;
+  font-size: 13px;
+  font-weight: 590;
+}
+
+.dash-colunas figcaption strong { color: #1d1d1f; font-variant-numeric: tabular-nums; }
+
+.dash-colunas svg { display: block; width: 100%; height: 96px; }
+
+.dash-colunas rect.cheia { fill: #007aff; }
+
+.dash-colunas rect.vazia { fill: rgba(0, 0, 0, 0.08); }
+
+.dash-eixo {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: #8e8e93;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-lista { display: grid; gap: 8px; margin: 0 0 14px; }
+
+.dash-lista div { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+
+.dash-lista dt { color: #6e6e73; }
+
+.dash-lista dd { margin: 0; font-weight: 590; font-variant-numeric: tabular-nums; }
+
+.dash-tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+.dash-tabela th {
+  padding: 0 8px 8px 0;
+  color: #6e6e73;
+  font-size: 12px;
+  font-weight: 590;
+  text-align: left;
+}
+
+.dash-tabela td {
+  padding: 8px 8px 8px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  .dash-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .dash-series { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .dash-grade { grid-template-columns: 1fr; }
+
+  .dash-acoes { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-funil-trilho > span { transition: none; }
+}
+
+:root[data-tema="escuro"] {
+  .dash { background: #1c1c1e; }
+
+  .dash-topo { background: rgba(28, 28, 30, 0.86); border-bottom-color: rgba(255, 255, 255, 0.1); }
+
+  .dash-numero,
+  .dash-cartao { background: #2c2c2e; }
+
+  .dash-periodo,
+  .dash-botao { background: rgba(255, 255, 255, 0.08); }
+
+  .dash-periodo button { background: transparent; }
+
+  .dash-periodo button,
+  .dash-botao,
+  .dash-colunas figcaption strong { color: #f5f5f7; }
+
+  .dash-periodo button[aria-pressed="true"] { background: #48484a; box-shadow: none; }
+
+  .dash-titulo,
+  .dash-intervalo,
+  .dash-nota,
+  .dash-vazio,
+  .dash-numero span,
+  .dash-numero small,
+  .dash-funil-texto small,
+  .dash-colunas figcaption,
+  .dash-lista dt,
+  .dash-tabela th { color: #98989d; }
+
+  .dash-funil-trilho,
+  .dash-colunas rect.vazia { background: rgba(255, 255, 255, 0.08); fill: rgba(255, 255, 255, 0.1); }
+
+  .dash-funil-trilho > span { background: #0a84ff; }
+
+  .dash-colunas rect.cheia { fill: #0a84ff; }
+
+  .dash-tabela td { border-top-color: rgba(255, 255, 255, 0.08); }
+}

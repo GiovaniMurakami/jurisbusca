@@ -8,6 +8,8 @@ import { Privacidade } from "./Privacidade";
 import { Confirmar, Redefinir, TrocarSenha } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
+import { medir } from "./medir";
+import { Painel } from "./painel/Painel";
 import { aplicarSeo } from "./seo";
 import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
 import { comTransicao } from "./transicao";
@@ -91,6 +93,24 @@ export function App() {
     go("/app");
   }, [go]);
 
+  if (path === "/painel" || window.location.hostname.startsWith("dashboard.")) {
+    if (estado === "carregando") {
+      return <EsqueletoEntrada />;
+    }
+    if (estado === "fora") {
+      return (
+        <Login
+          onEnter={(conta) => {
+            setEmail(conta);
+            setEstado("dentro");
+          }}
+          onHome={() => go("/")}
+          onAbrir={go}
+        />
+      );
+    }
+    return <Painel email={email} onLeave={() => void api("/logout", { method: "POST" }).catch(() => undefined).finally(() => setEstado("fora"))} />;
+  }
   if (compartilhada) {
     return <Compartilhada token={compartilhada} onHome={() => go("/")} />;
   }
@@ -118,10 +138,12 @@ export function App() {
         dentro={estado === "dentro"}
         carregandoConta={estado === "carregando"}
         onEntrar={() => {
+          if (estado !== "dentro") medir("entrar");
           setCriarConta(false);
           go(estado === "dentro" ? "/app" : "/entrar");
         }}
         onCriar={() => {
+          if (estado !== "dentro") medir("comecar");
           setCriarConta(true);
           go(estado === "dentro" ? "/app" : "/entrar");
         }}
