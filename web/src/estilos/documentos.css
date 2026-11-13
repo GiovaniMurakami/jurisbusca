@@ -11,12 +11,9 @@
   flex: none;
 }
 
-.selo > rect:first-child { fill: #1d1d1f; }
+.selo > rect:first-child { fill: #0b0b0c; }
 
-.selo rect:not(:first-child),
-.selo circle { fill: #f5f5f7; }
-
-.selo .traco { fill: #007aff; }
+.selo rect:not(:first-child) { fill: #fff; }
 
 .assinatura {
   display: inline-flex;
