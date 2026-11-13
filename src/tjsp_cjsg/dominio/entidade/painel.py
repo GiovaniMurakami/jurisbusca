@@ -2,7 +2,7 @@
 
 import os
 
-ADMINS = frozenset({"giovani.murakami07@gmail.com"})
+ADMINS = frozenset({"giovani.murakami07@gmail.com", "marcelobbernardi@hotmail.com"})
 
 # Eventos que o site manda. O cadastro, a confirmação, o checkout e o pagamento a função já sabe.
 EVENTOS = ("visita", "comecar", "entrar", "planos")
