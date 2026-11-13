@@ -25,6 +25,7 @@ ORIGENS = frozenset(
         "https://jurisbusca.com.br",
         "https://www.jurisbusca.com.br",
         "https://homolog.jurisbusca.com.br",
+        "https://dashboard.jurisbusca.com.br",
         "https://main.d34vbamn1fgnay.amplifyapp.com",
         "https://homolog.d34vbamn1fgnay.amplifyapp.com",
         "http://127.0.0.1:5173",
@@ -44,6 +45,8 @@ LIMITES = {
     "andamento": 900,
     "mutacao": 72,
     "consulta": 48,
+    # Pela borda do CloudFront muita gente divide o mesmo IP; o evento do site é só um contador.
+    "evento": 600,
 }
 MSG_TENTATIVAS = "Muitas tentativas. Tente novamente em 15 minutos."
 MSG_REQUISICOES = "Muitas requisições. Tente novamente em 15 minutos."
@@ -101,6 +104,8 @@ def regra(method: str, path: str) -> tuple[str, str] | None:
         return "auth", MSG_TENTATIVAS
     if method == "POST" and path == "/logout":
         return "conta", MSG_TENTATIVAS
+    if method == "POST" and path == "/eventos":
+        return "evento", MSG_REQUISICOES
     if method == "POST" and (path in {"", "/", "/mcp"} or path.endswith("/messages")):
         return "consulta", MSG_CONSULTAS
     if method in {"POST", "DELETE"}:
@@ -139,7 +144,7 @@ def reservar(bucket: str, chaves: list[str], *, store: Store | None = None) -> d
 def _mensagem(bucket: str) -> str:
     if bucket == "consulta":
         return MSG_CONSULTAS
-    if bucket in {"leitura", "andamento"}:
+    if bucket in {"leitura", "andamento", "evento"}:
         return MSG_REQUISICOES
     return MSG_TENTATIVAS
 

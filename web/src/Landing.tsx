@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { useEffect } from "react";
 import { BlurReveal } from "@/components/blur-reveal";
 import { RichButton } from "@/components/rich-button";
 import { Wordmark } from "./brand";
@@ -11,6 +12,7 @@ import { Cobertura, Recursos } from "./landing/Secoes";
 import { ListaDePlanos, useAssinar, usePlanos } from "./Planos";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
+import { medir } from "./medir";
 
 export function Landing({
   dentro,
@@ -27,6 +29,8 @@ export function Landing({
 }) {
   const { planos, prontos } = usePlanos();
   const { assinando, aviso, assinar } = useAssinar();
+
+  useEffect(() => medir("visita"), []);
 
   function escolher(plano: string, usuarios: number) {
     if (!dentro) {
@@ -53,7 +57,7 @@ export function Landing({
           <nav aria-label="Página inicial">
             <div className="topo-links">
               <a href="#recursos">Recursos</a>
-              <a href="#planos">Planos</a>
+              <a href="#planos" onClick={() => medir("planos")}>Planos</a>
               <a href="#perguntas">Perguntas</a>
             </div>
             {!carregandoConta && !dentro ? (
@@ -88,7 +92,7 @@ export function Landing({
             </motion.p>
             <motion.div className="chamadas" variants={item}>
               {principal}
-              <a className="secundario" href="#planos">
+              <a className="secundario" href="#planos" onClick={() => medir("planos")}>
                 Ver planos
               </a>
             </motion.div>

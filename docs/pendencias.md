@@ -10,17 +10,13 @@ O HTML inicial já traz título, descrição, canonical, Open Graph, dado estrut
 
 ## Analytics
 
-Não há medição de página, funil nem erro de produto. O CloudWatch vê a função. Não vê se a pessoa chegou na landing, criou a conta, pagou ou fez a primeira busca.
+O painel em `dashboard.jurisbusca.com.br`, ou `/painel`, mostra o funil do período: visitas à página inicial, cliques em Começar, cadastros, e-mail confirmado, primeira mensagem, checkout aberto e plano pago. Mostra também os canais da visita, as contas por plano, as mensagens por dia e por origem, a receita do Stripe e os cadastros recentes. A contagem do site é própria, sem cookie, e só o site de produção conta.
 
-O funil, sem gravar o texto da consulta:
+O que ainda falta medir:
 
-1. Vista da landing e clique em Entrar ou Começar.
-2. Cadastro enviado e e-mail confirmado.
-3. Checkout aberto e assinatura ativa. O webhook do Stripe é a fonte do pagamento. O navegador só marca que o checkout abriu.
-4. Primeira mensagem, busca com decisão, busca vazia, busca ampla e falha da consulta.
-5. Compartilhar, arquivar e a corte escolhida.
-
-Analytics sem cookie evita banner de consentimento. Se entrar o Google Analytics, a política de privacidade precisa citar a ferramenta. O texto vigente não menciona medição.
+- Busca com decisão, busca vazia, busca ampla e falha da consulta. A métrica `Consultas` do CloudWatch tem o tribunal e o resultado, mas o painel ainda não a lê.
+- Compartilhar, arquivar e a corte escolhida.
+- Erro de produto na página.
 
 ## Segurança
 

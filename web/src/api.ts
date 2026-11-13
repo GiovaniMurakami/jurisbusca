@@ -31,7 +31,7 @@ export function baseDaApi(): string {
     if (host === "homolog.jurisbusca.com.br") {
       return "https://homologapi.jurisbusca.com.br";
     }
-    if (host === "jurisbusca.com.br" || host === "www.jurisbusca.com.br") {
+    if (host === "jurisbusca.com.br" || host === "www.jurisbusca.com.br" || host === "dashboard.jurisbusca.com.br") {
       return "https://api.jurisbusca.com.br";
     }
   }

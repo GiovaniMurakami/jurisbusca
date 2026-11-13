@@ -11,6 +11,7 @@
 @import "./apresentacao.css" layer(projeto);
 @import "./planos.css" layer(projeto);
 @import "./consumo.css" layer(projeto);
+@import "./painel.css" layer(projeto);
 @import "./vitrine.css" layer(projeto);
 @import "./escuro.css" layer(projeto);
 @import "./celular.css" layer(projeto);

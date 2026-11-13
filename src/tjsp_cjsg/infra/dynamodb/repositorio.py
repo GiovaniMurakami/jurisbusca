@@ -34,6 +34,15 @@ class MemoryStore:
     def delete(self, pk: str, sk: str) -> None:
         self.rows.pop((pk, sk), None)
 
+    def somar(self, pk: str, sk: str, campo: str, quanto: int = 1, *, ttl: int | None = None) -> None:
+        item = self.rows.setdefault((pk, sk), {"pk": pk, "sk": sk})
+        item[campo] = int(item.get(campo) or 0) + quanto
+        if ttl is not None:
+            item["ttl"] = ttl
+
+    def varrer(self, sk_begins: str) -> list[dict]:
+        return [dict(item) for (_, row_sk), item in self.rows.items() if row_sk.startswith(sk_begins)]
+
 
 class DynamoStore:
     def __init__(self, table_name: str) -> None:
@@ -73,6 +82,35 @@ class DynamoStore:
 
     def delete(self, pk: str, sk: str) -> None:
         self._table.delete_item(Key={"pk": pk, "sk": sk})
+
+    def somar(self, pk: str, sk: str, campo: str, quanto: int = 1, *, ttl: int | None = None) -> None:
+        expressao = "ADD #c :q"
+        nomes = {"#c": campo}
+        valores: dict = {":q": quanto}
+        if ttl is not None:
+            expressao += " SET #t = :t"
+            nomes["#t"] = "ttl"
+            valores[":t"] = ttl
+        self._table.update_item(
+            Key={"pk": pk, "sk": sk},
+            UpdateExpression=expressao,
+            ExpressionAttributeNames=nomes,
+            ExpressionAttributeValues=valores,
+        )
+
+    def varrer(self, sk_begins: str) -> list[dict]:
+        """Lê a tabela inteira atrás de um tipo de item. Serve ao painel, que roda pouco."""
+        argumentos: dict = {
+            "FilterExpression": "begins_with(sk, :sk)",
+            "ExpressionAttributeValues": {":sk": sk_begins},
+        }
+        achados: list[dict] = []
+        while True:
+            resposta = self._table.scan(**argumentos)
+            achados.extend(resposta.get("Items", []))
+            if "LastEvaluatedKey" not in resposta:
+                return achados
+            argumentos["ExclusiveStartKey"] = resposta["LastEvaluatedKey"]
 
 
 _store: Store | None = None
