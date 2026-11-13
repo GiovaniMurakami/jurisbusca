@@ -9,6 +9,7 @@ import { Confirmar, Redefinir, TrocarSenha } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
 import { medir } from "./medir";
+import { EntrarNoPainel } from "./painel/Entrar";
 import { Painel } from "./painel/Painel";
 import { aplicarSeo } from "./seo";
 import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
@@ -97,19 +98,22 @@ export function App() {
     if (estado === "carregando") {
       return <EsqueletoEntrada />;
     }
+    const sairDoPainel = () => void api("/logout", { method: "POST" }).catch(() => undefined).finally(() => setEstado("fora"));
     if (estado === "fora") {
       return (
-        <Login
-          onEnter={(conta) => {
+        <EntrarNoPainel
+          onEnter={(conta, trocar) => {
             setEmail(conta);
+            setTrocarSenha(trocar);
             setEstado("dentro");
           }}
-          onHome={() => go("/")}
-          onAbrir={go}
         />
       );
     }
-    return <Painel email={email} onLeave={() => void api("/logout", { method: "POST" }).catch(() => undefined).finally(() => setEstado("fora"))} />;
+    if (trocarSenha) {
+      return <TrocarSenha email={email} onTrocada={() => setTrocarSenha(false)} onLeave={sairDoPainel} />;
+    }
+    return <Painel email={email} onLeave={sairDoPainel} />;
   }
   if (compartilhada) {
     return <Compartilhada token={compartilhada} onHome={() => go("/")} />;
