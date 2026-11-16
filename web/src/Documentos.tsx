@@ -1,6 +1,7 @@
 import { FormEvent, ReactNode, useState } from "react";
 import { api, enderecoDoMcp } from "./api";
 import { Wordmark } from "./brand";
+import { abrirPreferenciasCookies } from "./consentimento";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
 import { PainelApagar } from "./PainelApagar";
@@ -345,6 +346,9 @@ function Links({ onAbrir }: { onAbrir: (path: string) => void }) {
       <a href="/mcp" onClick={(event) => abrir(event, "/mcp", onAbrir)}>Conectar</a>
       <a href="/termos" onClick={(event) => abrir(event, "/termos", onAbrir)}>Termos</a>
       <a href="/privacidade" onClick={(event) => abrir(event, "/privacidade", onAbrir)}>Privacidade</a>
+      <button type="button" onClick={abrirPreferenciasCookies}>
+        Cookies
+      </button>
     </nav>
   );
 }

@@ -27,7 +27,35 @@
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         window.gtag = gtag;
+        gtag("consent", "default", {
+          analytics_storage: "denied",
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+          wait_for_update: 500
+        });
         gtag("js", new Date());
+        try {
+          var bruto = localStorage.getItem("jurisbusca-cookies");
+          if (bruto) {
+            var preferencia = JSON.parse(bruto);
+            var medicao = preferencia.medicao === true ? "granted" : "denied";
+            var publicidade = preferencia.publicidade === true ? "granted" : "denied";
+            gtag("consent", "update", {
+              analytics_storage: medicao,
+              ad_storage: publicidade,
+              ad_user_data: publicidade,
+              ad_personalization: publicidade
+            });
+            if (preferencia.publicidade === true) {
+              var ads = document.createElement("script");
+              ads.async = true;
+              ads.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7785538630070819";
+              ads.crossOrigin = "anonymous";
+              document.head.appendChild(ads);
+            }
+          }
+        } catch (e) {}
         var s = document.createElement("script");
         s.async = true;
         s.src = "https://www.googletagmanager.com/gtm.js?id=GTM-PGVPMXHG";
@@ -78,8 +106,6 @@
         "description": "Pesquise acórdãos de segundo grau no TJSP, em outros tribunais de justiça e nos TRTs. A resposta traz a ementa oficial e o link. Grátis para começar, sem cartão."
       }
     </script>
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7785538630070819"
-      crossorigin="anonymous"></script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { guardarConvite } from "./billing";
 import { limparCache } from "./cache";
 import { Compartilhada } from "./Compartilhada";
+import { Cookies } from "./Cookies";
 import { Aceite, Conexao, Termos } from "./Documentos";
 import { Privacidade } from "./Privacidade";
 import { Confirmar, Redefinir, TrocarSenha } from "./Email";
@@ -94,50 +95,45 @@ export function App() {
     go("/app");
   }, [go]);
 
+  let pagina: ReactNode;
+
   if (path === "/painel" || window.location.hostname.startsWith("dashboard.")) {
     if (estado === "carregando") {
-      return <EsqueletoEntrada />;
+      pagina = <EsqueletoEntrada />;
+    } else {
+      const sairDoPainel = () => void api("/logout", { method: "POST" }).catch(() => undefined).finally(() => setEstado("fora"));
+      if (estado === "fora") {
+        pagina = (
+          <EntrarNoPainel
+            onEnter={(conta, trocar) => {
+              setEmail(conta);
+              setTrocarSenha(trocar);
+              setEstado("dentro");
+            }}
+          />
+        );
+      } else if (trocarSenha) {
+        pagina = <TrocarSenha email={email} onTrocada={() => setTrocarSenha(false)} onLeave={sairDoPainel} />;
+      } else {
+        pagina = <Painel email={email} onLeave={sairDoPainel} />;
+      }
     }
-    const sairDoPainel = () => void api("/logout", { method: "POST" }).catch(() => undefined).finally(() => setEstado("fora"));
-    if (estado === "fora") {
-      return (
-        <EntrarNoPainel
-          onEnter={(conta, trocar) => {
-            setEmail(conta);
-            setTrocarSenha(trocar);
-            setEstado("dentro");
-          }}
-        />
-      );
-    }
-    if (trocarSenha) {
-      return <TrocarSenha email={email} onTrocada={() => setTrocarSenha(false)} onLeave={sairDoPainel} />;
-    }
-    return <Painel email={email} onLeave={sairDoPainel} />;
-  }
-  if (compartilhada) {
-    return <Compartilhada token={compartilhada} onHome={() => go("/")} />;
-  }
-  if (path === "/confirmar") {
-    return <Confirmar onEnter={entrar} onHome={() => go("/")} />;
-  }
-  if (path === "/redefinir") {
-    return <Redefinir onEnter={entrar} onHome={() => go("/")} />;
-  }
-  if (path === "/convite") {
-    return <Convite onSeguir={() => go("/app")} />;
-  }
-  if (path === "/mcp") {
-    return <Conexao onHome={() => go("/")} onAbrir={go} />;
-  }
-  if (path === "/termos") {
-    return <Termos onHome={() => go("/")} onAbrir={go} />;
-  }
-  if (path === "/privacidade") {
-    return <Privacidade onHome={() => go("/")} onAbrir={go} />;
-  }
-  if (!aplicativo) {
-    return (
+  } else if (compartilhada) {
+    pagina = <Compartilhada token={compartilhada} onHome={() => go("/")} />;
+  } else if (path === "/confirmar") {
+    pagina = <Confirmar onEnter={entrar} onHome={() => go("/")} />;
+  } else if (path === "/redefinir") {
+    pagina = <Redefinir onEnter={entrar} onHome={() => go("/")} />;
+  } else if (path === "/convite") {
+    pagina = <Convite onSeguir={() => go("/app")} />;
+  } else if (path === "/mcp") {
+    pagina = <Conexao onHome={() => go("/")} onAbrir={go} />;
+  } else if (path === "/termos") {
+    pagina = <Termos onHome={() => go("/")} onAbrir={go} />;
+  } else if (path === "/privacidade") {
+    pagina = <Privacidade onHome={() => go("/")} onAbrir={go} />;
+  } else if (!aplicativo) {
+    pagina = (
       <Landing
         dentro={estado === "dentro"}
         carregandoConta={estado === "carregando"}
@@ -154,15 +150,12 @@ export function App() {
         onAbrir={go}
       />
     );
-  }
-  if (estado === "carregando") {
-    return path === "/app" ? <EsqueletoAplicacao /> : <EsqueletoEntrada />;
-  }
-  if (estado === "fora") {
-    return <Login criar={criarConta} onEnter={entrar} onHome={() => go("/")} onAbrir={go} />;
-  }
-  if (trocarSenha) {
-    return (
+  } else if (estado === "carregando") {
+    pagina = path === "/app" ? <EsqueletoAplicacao /> : <EsqueletoEntrada />;
+  } else if (estado === "fora") {
+    pagina = <Login criar={criarConta} onEnter={entrar} onHome={() => go("/")} onAbrir={go} />;
+  } else if (trocarSenha) {
+    pagina = (
       <TrocarSenha
         email={email}
         onTrocada={(aceito) => {
@@ -172,11 +165,18 @@ export function App() {
         onLeave={() => void api("/logout", { method: "POST" }).catch(() => undefined).finally(sair)}
       />
     );
+  } else if (!termosAceitos) {
+    pagina = <Aceite onAceito={() => setTermosAceitos(true)} onLeave={sair} onAbrir={go} />;
+  } else {
+    pagina = <Workspace email={email} onLeave={sair} onUnauthorized={exigirEntrada} />;
   }
-  if (!termosAceitos) {
-    return <Aceite onAceito={() => setTermosAceitos(true)} onLeave={sair} onAbrir={go} />;
-  }
-  return <Workspace email={email} onLeave={sair} onUnauthorized={exigirEntrada} />;
+
+  return (
+    <>
+      <Cookies />
+      {pagina}
+    </>
+  );
 }
 
 /** O link do convite guarda o token e leva à aplicação; o convite é aceito quando a conta entra. */

@@ -100,7 +100,7 @@ A preferência de som pode ficar no `localStorage`. A corte escolhida no composi
 
 `/` é a apresentação. `/entrar` cria a conta ou entra. `/app` é o chat. `/mcp` explica a conexão de uma IA. `/termos` e `/privacidade` são públicos. Uma conversa compartilhada abre em `/c/{token}`, sem conta.
 
-O HTML inicial leva título, descrição, canonical e Open Graph da apresentação. A página troca esses campos em `/termos`, `/privacidade` e `/mcp`. `/entrar`, `/app`, `/c/{token}`, a confirmação e a redefinição ficam com `noindex`. Homologação também. `robots.txt` recusa esses caminhos e aponta o sitemap das quatro páginas públicas. O preview usa `og.png`. O Google AdSense entra no documento, com a conta em `ads.txt` e na política de privacidade.
+O HTML inicial leva título, descrição, canonical e Open Graph da apresentação. A página troca esses campos em `/termos`, `/privacidade` e `/mcp`. `/entrar`, `/app`, `/c/{token}`, a confirmação e a redefinição ficam com `noindex`. Homologação também. `robots.txt` recusa esses caminhos e aponta o sitemap das quatro páginas públicas. O preview usa `og.png`. Em produção o Google Consent Mode começa com medição e publicidade negadas; o banner oferece Aceitar, Recusar e Personalizar, e a escolha fica em `jurisbusca-cookies`. O AdSense só sobe com publicidade aceita, com a conta em `ads.txt` e na política de privacidade.
 
 No topo da apresentação ficam o nome, o link Planos e um único botão de conta: Entrar, ou Abrir conversas quando a pessoa já está na conta. O retrato do JurisBusca é o assistente robô. A página usa a versão de 144 px, com o BlurHash do retrato no fundo até a imagem chegar.
 
