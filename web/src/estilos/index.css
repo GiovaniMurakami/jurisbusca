@@ -17,6 +17,7 @@
 @import "./celular.css" layer(projeto);
 @import "./retrato-e-bolhas.css" layer(projeto);
 @import "./atalhos-e-avisos.css" layer(projeto);
+@import "./cookies.css" layer(projeto);
 @import "./comandos.css" layer(projeto);
 @import "./painel-e-toque.css" layer(projeto);
 @import "./transicoes.css" layer(projeto);

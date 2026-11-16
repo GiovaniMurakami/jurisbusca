@@ -29,8 +29,10 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
       </p>
       <h2>Medição</h2>
       <p>
-        Em jurisbusca.com.br e em www.jurisbusca.com.br o site carrega o Google Tag Manager, contêiner <code>GTM-PGVPMXHG</code>.
-        O Google recebe o endereço da página aberta e pode gravar um cookie para medir o uso. A pergunta da pesquisa não entra nessa medição.
+        Em jurisbusca.com.br e em www.jurisbusca.com.br o site usa o Google Consent Mode. Medição e publicidade começam negadas.
+        Só depois de Aceitar, ou de ligar Medição em Personalizar, o Google Tag Manager, contêiner <code>GTM-PGVPMXHG</code>, mede o uso e pode gravar um cookie.
+        O Google recebe o endereço da página aberta. A pergunta da pesquisa não entra nessa medição. Recusar, ou deixar Medição desligada, mantém essa medição bloqueada.
+        A escolha fica no navegador e pode ser mudada pelo link Cookies no rodapé.
       </p>
       <p>
         O próprio JurisBusca conta, por dia, as visitas à página inicial e os cliques em Começar, Entrar e Planos, com o canal de origem da visita, como Google ou Instagram.
@@ -38,8 +40,9 @@ export function Privacidade({ onHome, onAbrir }: { onHome: () => void; onAbrir: 
       </p>
       <h2>Publicidade</h2>
       <p>
-        O site carrega o Google AdSense, conta <code>ca-pub-7785538630070819</code>. O Google recebe o endereço da página aberta e pode gravar um cookie para medir a exibição e escolher o anúncio.
-        O arquivo <code>ads.txt</code> na raiz publica essa conta.
+        O Google AdSense, conta <code>ca-pub-7785538630070819</code>, só carrega depois de Aceitar, ou de ligar Publicidade em Personalizar.
+        O Google recebe o endereço da página aberta e pode gravar um cookie para medir a exibição e escolher o anúncio.
+        O arquivo <code>ads.txt</code> na raiz publica essa conta. Recusar, ou deixar Publicidade desligada, não carrega o AdSense.
       </p>
       <p>
         Essa guarda nos Estados Unidos é transferência internacional. Os contratos da AWS e do Stripe cobrem o tratamento feito por eles.
