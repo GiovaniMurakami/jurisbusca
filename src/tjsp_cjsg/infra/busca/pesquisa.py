@@ -19,7 +19,7 @@ from tjsp_cjsg.infra.busca.classes import resolve_classe
 from tjsp_cjsg.infra.busca.classes_da_corte import classe_filtra
 from tjsp_cjsg.infra.busca.leitura import Pagina, parse_page
 from tjsp_cjsg.infra.busca.pausa import pausada, pausar
-from tjsp_cjsg.infra.busca.sinal import registrar, tipo_da_falha
+from tjsp_cjsg.infra.busca.sinal import causa_da_falha, registrar, tipo_da_falha
 
 CONSULTA_URL = "https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do"
 _DATE = "%d/%m/%Y"
@@ -106,7 +106,7 @@ class EsajClient:
 
     def _read(self, request: urllib.request.Request) -> str:
         try:
-            with self._opener.open(request, timeout=_TIMEOUT_SECONDS) as response:
+            with causa_da_falha(request), self._opener.open(request, timeout=_TIMEOUT_SECONDS) as response:
                 raw = response.read()
                 charset = response.headers.get_content_charset() or "utf-8"
         except urllib.error.HTTPError as exc:
