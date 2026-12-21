@@ -353,3 +353,10 @@ button.texto .esqueleto-no-botao,
 .quem strong { font-weight: 590; }
 
 .quem small { font-size: 12px; }
+
+.conta-acoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}

@@ -21,6 +21,7 @@ type Contexto = {
   abrir: (id: string) => void;
   mostrarLista: (arquivada: boolean) => void;
   abrirPlano: () => void;
+  abrirFeedback: () => void;
   sair: () => void;
 };
 
@@ -90,6 +91,14 @@ export function comandosDoWorkspace(c: Contexto): Comando[] {
       ],
     },
     { id: "plano", grupo: "Conta", rotulo: "Gerenciar plano", icone: "pessoa", fazer: c.abrirPlano },
+    {
+      id: "feedback",
+      grupo: "Conta",
+      rotulo: "Enviar feedback ou pedir tribunal",
+      icone: "mensagem",
+      palavras: "duvida sugestao faltou corte problema suporte",
+      fazer: c.abrirFeedback,
+    },
     {
       id: "conectar",
       grupo: "Conta",

@@ -6,6 +6,7 @@ import { PilhaDeAvisos, useAvisos } from "./Avisos";
 import { lerCache, revalidar } from "./cache";
 import { baixar, conversaEmMarkdown, conversaEmWord, nomeDoArquivo } from "./citacao";
 import { MenuDeComandos } from "./Comandos";
+import { Feedback } from "./Feedback";
 import { PainelApagar } from "./PainelApagar";
 import { useArrastar, useEstreito, useFechar } from "./gestos";
 import { useDitado } from "./speech";
@@ -50,6 +51,7 @@ export function Workspace({
   const [comandos, setComandos] = useState(false);
   const [novaPronta, setNovaPronta] = useState(false);
   const [painel, setPainel] = useState(false);
+  const [feedback, setFeedback] = useState(false);
   const [apagandoConta, setApagandoConta] = useState(false);
   const [tribunal, setTribunal] = useState<CodigoTribunal>(tribunalSalvo);
   const perguntaRef = useRef<HTMLTextAreaElement>(null);
@@ -213,7 +215,7 @@ export function Workspace({
       "/": () => perguntaRef.current?.focus(),
       "mod+z": (event) => (emCampo(event.target) ? false : avisos.desfazerUltimo()),
     },
-    !painel && !apagandoConta,
+    !painel && !feedback && !apagandoConta,
   );
 
   const mensagens = useMemo(
@@ -241,6 +243,7 @@ export function Workspace({
     abrir: (id) => void abrir(id),
     mostrarLista: lista.mostrarLista,
     abrirPlano: () => setPainel(true),
+    abrirFeedback: () => setFeedback(true),
     sair: () => void acoes.sair(),
   });
 
@@ -267,6 +270,10 @@ export function Workspace({
         email={email}
         assinatura={assinatura}
         onPlano={() => setPainel(true)}
+        onFeedback={() => {
+          setMenu(false);
+          setFeedback(true);
+        }}
         onSair={() => void acoes.sair()}
       />
       <Plano
@@ -287,6 +294,16 @@ export function Workspace({
           onApagada={() => {
             setApagandoConta(false);
             onLeave();
+          }}
+        />
+      ) : null}
+      {feedback ? (
+        <Feedback
+          tribunal={tribunal}
+          onFechar={() => setFeedback(false)}
+          onEnviado={() => {
+            setFeedback(false);
+            avisos.mostrar({ texto: "Obrigado! Seu feedback já apareceu no nosso painel." });
           }}
         />
       ) : null}

@@ -9,7 +9,7 @@ import { Privacidade } from "./Privacidade";
 import { Confirmar, Redefinir, TrocarSenha } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
-import { medir } from "./medir";
+import { capturarOrigem, medir } from "./medir";
 import { aplicarSeo } from "./seo";
 import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
 import { comTransicao } from "./transicao";
@@ -56,6 +56,7 @@ export function App() {
   const compartilhada = path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : "";
 
   useEffect(() => {
+    capturarOrigem();
     aplicarSeo(path);
   }, [path]);
 

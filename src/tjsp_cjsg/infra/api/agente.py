@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-from tjsp_cjsg.casos_de_uso.consulta.contexto import _consulta, _estruturado, anotar_filtros
+from tjsp_cjsg.casos_de_uso.consulta.contexto import _consulta, _corte, _estruturado, anotar_desfecho, anotar_filtros
 from tjsp_cjsg.casos_de_uso.consulta.resposta import (
     _estouro,
     _limite_de_geracao,
@@ -16,6 +16,7 @@ from tjsp_cjsg.casos_de_uso.consulta.resultado import ultima_consulta, ultimos_f
 from tjsp_cjsg.dominio.entidade.ferramenta import instrucao_da_corte
 from tjsp_cjsg.infra.api.andamento import registrar_etapa
 from tjsp_cjsg.infra.api.leitura import primeira_pagina
+from tjsp_cjsg.infra.busca.sinal import tipo_da_falha
 
 
 def com_tribunal(pergunta: str, tribunal: str) -> str:
@@ -99,6 +100,7 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
     anotar_filtros(ultimos_filtros(tool_blocks, tool_json))
     consulta = primeira_pagina(pergunta, ultima_consulta(tool_blocks, tool_json))
     anotar_filtros(consulta.get("filtros") or {})
+    _anotar_busca_do_agente(consulta, tool_blocks, tool_json)
     if estourou and not consulta["decisoes"]:
         raise RuntimeError("maximum token")
     # Com decisões, a resposta sai da ferramenta. O texto do modelo não entra.
@@ -115,6 +117,20 @@ def perguntar(pergunta: str, sessao: str, documento: str = "", client=None) -> s
         filtros=consulta["filtros"],
         ampla=consulta["busca_ampla"],
     )
+
+
+def _anotar_busca_do_agente(consulta: dict, tool_blocks: dict[int, list[str]], tool_json: list[object]) -> None:
+    filtros = consulta.get("filtros") or {}
+    corte = str(filtros.get("tribunal") or _corte.get() or "TJSP")
+    classe = str(filtros.get("classe_nome") or filtros.get("classe") or "")
+    total = consulta.get("total")
+    if consulta.get("decisoes") or (isinstance(total, int) and total > 0):
+        anotar_desfecho(corte, "ok", total=int(total or len(consulta.get("decisoes") or [])), classe=classe, ampla=bool(consulta.get("busca_ampla")))
+    elif total == 0:
+        anotar_desfecho(corte, "vazia", total=0, classe=classe)
+    elif tool_blocks or tool_json:
+        bruto = " ".join("".join(partes) for partes in tool_blocks.values()) or str(tool_json[-1])
+        anotar_desfecho(corte, "erro", erro=tipo_da_falha(bruto), classe=classe)
 
 
 def erro_publico(exc: Exception) -> str:

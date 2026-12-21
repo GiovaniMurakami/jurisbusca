@@ -37,7 +37,7 @@ from tjsp_cjsg.composicao.escritorio import (
     remover_membro,
     sair_do_escritorio,
 )
-from tjsp_cjsg.composicao.painel import registrar_evento
+from tjsp_cjsg.composicao.painel import registrar_evento, registrar_feedback
 from tjsp_cjsg.composicao.conversa import (
     apagar_conversa,
     arquivar_conversa,
@@ -90,6 +90,7 @@ __all__ = [
     "reenviar_confirmacao",
     "registrar_andamento",
     "registrar_evento",
+    "registrar_feedback",
     "registrar_mensagem",
     "registrar_troca",
     "resumir_assinatura",
