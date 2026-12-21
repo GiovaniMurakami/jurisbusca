@@ -77,7 +77,7 @@ export function Andamento({
         <div className="andamento-atual">
           <Spinner size="sm" className="text-primary" />
           <ShimmerText duration={1.2} delay={0}>{atual}</ShimmerText>
-          <span className="andamento-tempo" aria-label={`${segundos} segundos`}>{segundos}s</span>
+          <span className="andamento-tempo" aria-hidden="true">{segundos}s</span>
         </div>
         <button type="button" className="andamento-cancelar" onClick={onCancelar}>
           Cancelar

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { FormEvent, RefObject } from "react";
 import { Atalho } from "../atalhos";
 import type { Assinatura } from "../billing";
@@ -5,6 +6,9 @@ import { Icon } from "../icons";
 import { Esqueleto } from "../Skeleton";
 import { podeRepetir } from "./apoio";
 import type { Anexo } from "./useAnexo";
+
+/** Sem `field-sizing`, a caixa cresce pela altura do texto; com ele, o CSS faz isso. */
+const CRESCE_PELO_CSS = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
 /** A caixa da pergunta, o ditado, o anexo e o Enviar. */
 export function Compositor({
@@ -34,6 +38,14 @@ export function Compositor({
   semPeticao: boolean;
   onEnviar: (event: FormEvent) => void;
 }) {
+  useEffect(() => {
+    const campo = perguntaRef.current;
+    if (!campo || CRESCE_PELO_CSS) {
+      return;
+    }
+    campo.style.height = "auto";
+    campo.style.height = `${Math.min(campo.scrollHeight + 2, window.innerHeight * 0.4)}px`;
+  }, [pergunta, perguntaRef]);
   const ocupado = enviando || anexo.extraindo;
   const podeEnviar = pergunta.trim().length > 0 || anexo.documento.length > 0;
   return (
@@ -72,7 +84,7 @@ export function Compositor({
           }
         }}
         disabled={enviando}
-        placeholder="Tema e período, como danos morais em 2024"
+        placeholder="Tema e período: danos morais em 2024"
         aria-invalid={erro ? true : undefined}
         aria-errormessage={erro ? "erro-envio" : undefined}
         aria-keyshortcuts="/"
@@ -90,7 +102,7 @@ export function Compositor({
             onClick={onDitar}
           >
             <Icon nome="microfone" />
-            {ouvindo ? "Ouvindo" : "Ditar"}
+            <span className="rotulo-curto">{ouvindo ? "Ouvindo" : "Ditar"}</span>
           </button>
           <label
             className={semPeticao ? "anexo desligado" : "anexo"}
