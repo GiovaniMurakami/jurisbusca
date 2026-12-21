@@ -107,17 +107,26 @@
   font-weight: 590;
 }
 
-.demo-total { font-size: 14px; font-weight: 590; }
-
-.demo-dados { color: #3a3a3c; font-size: 13px; }
+.demo-dados { color: #6e6e73; font-size: 13px; }
 
 .ficha .demo-ementa {
   margin-top: 4px;
   color: #1d1d1f;
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.45;
   text-wrap: pretty;
 }
+
+.ficha .demo-ementa-curta {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.demo-acoes .demo-expandir { color: #6e6e73; font-weight: 510; }
+
+.demo-acoes .demo-expandir:hover { color: #1d1d1f; }
 
 .demo-acoes {
   display: flex;
@@ -340,6 +349,10 @@
   .demo-dados { color: #c7c7cc; }
 
   .demo-ementa { color: #f5f5f7; }
+
+  .demo-acoes .demo-expandir { color: #98989d; }
+
+  .demo-acoes .demo-expandir:hover { color: #f5f5f7; }
 
   .cobertura,
   .perguntas,

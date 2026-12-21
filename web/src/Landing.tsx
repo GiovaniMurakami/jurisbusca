@@ -85,8 +85,7 @@ export function Landing({
               Da pergunta à citação, em segundos.
             </BlurReveal>
             <motion.p className="lead" variants={item}>
-              Jurisprudência do TJSP, de outros tribunais de justiça e dos 24 TRTs. Escreva o tema e o período e receba a
-              ementa oficial inteira, com o link do acórdão.
+              Jurisprudência do TJSP, outros TJs e 24 TRTs, com a ementa oficial inteira e o link do acórdão.
             </motion.p>
             <motion.div className="chamadas" variants={item}>
               {principal}

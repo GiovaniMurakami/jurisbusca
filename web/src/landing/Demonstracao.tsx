@@ -6,30 +6,31 @@ import { Retrato } from "../brand";
 import { citacao } from "../citacao";
 import { Icon } from "../icons";
 
-const ACORDAO = "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=21201569&cdForo=0&casChecked=true";
+const ACORDAO = "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=21180153&cdForo=0&casChecked=true";
 const EMENTA =
-  "AÇÃO DECLARATÓRIA DE INEXIGIBILIDADE DE DÉBITO C.C. INDENIZAÇÃO DE DANO MORAL. MORAIS. Inscrição do nome da autora em órgão de proteção ao crédito. Sentença de parcial procedência que condenou o banco réu ao pagamento de indenização por dano moral arbitrada em R$ 3.000,00. Insurgência das partes. Ré que não demonstrou a existência de relação jurídica entre as partes, limitando-se a apresentar notas fiscais unilaterais. DANO MORAL. Negativação indevida que configura dano moral. Orientação consolidada do STJ. Indenização fixada em R$ 3.000,00 que, no caso concreto, atende os princípios da razoabilidade e proporcionalidade. Juros de mora a partir do evento danoso, nos termos da Súmula 54 do STJ. Recurso da ré desprovido. Recurso da autora parcialmente provido.";
+  "Transporte aéreo. Ação indenizatória. Contexto dos autos que revela a falha na prestação dos serviços pela ré. Atraso no voo que acarretou a chegada ao destino final com atraso de mais de 12 horas. Danos morais caracterizados. Indenização devida. Sentença mantida. RECURSO NÃO PROVIDO.";
 const CITACAO = citacao(
   {
-    processo: "1052895-75.2024.8.26.0002",
+    processo: "1016147-06.2025.8.26.0068",
     classe: "Apelação Cível",
-    relator: "Cristina Di Giaimo Caboclo",
-    orgao: "11ª Câmara de Direito Privado",
-    data: "28/11/2026",
+    relator: "Luis Carlos de Barros",
+    orgao: "20ª Câmara de Direito Privado",
+    data: "17/11/2026",
     ementa: EMENTA,
     link: ACORDAO,
   },
   "TJSP",
 );
-const ESPERA_MS = 1600;
+const ESPERA_MS = 1400;
 const SUAVE = [0.22, 1, 0.36, 1] as const;
 
-/** Uma consulta real, desenhada como a aplicação: a pergunta, a espera curta e a decisão com a ementa inteira. */
+/** Uma consulta real, desenhada como a aplicação: a pergunta, a espera curta e a decisão citada. */
 export function Demonstracao() {
   const quadro = useRef<HTMLElement>(null);
   const naTela = useInView(quadro, { once: true, amount: 0.4 });
   const reduzir = useReducedMotion();
   const [pronta, setPronta] = useState(false);
+  const [aberta, setAberta] = useState(false);
   const [copiada, setCopiada] = useState(false);
   const mostrar = pronta || reduzir;
 
@@ -58,7 +59,7 @@ export function Demonstracao() {
         <small>jurisbusca.com.br/app</small>
       </div>
       <div className="demo-corpo">
-        <p className="eu">Negativação indevida e dano moral, de setembro a novembro de 2026.</p>
+        <p className="eu">Atraso de voo e dano moral em 2026.</p>
         <div className="fala">
           <Retrato nome />
           <div className="demo-resposta">
@@ -74,17 +75,16 @@ export function Demonstracao() {
               animate={mostrar ? { opacity: 1, y: 0, filter: "blur(0px)" } : { opacity: 0, y: 8, filter: "blur(6px)" }}
               transition={{ duration: 0.5, ease: SUAVE }}
             >
-              <p className="demo-consulta">TJSP · negativação indevida dano moral · 01/09 a 30/11/2026</p>
-              <p className="demo-total">836 julgados encontrados</p>
+              <p className="demo-consulta">TJSP · 115 julgados</p>
               <p className="demo-processo">
-                <strong>1052895-75.2024.8.26.0002</strong>
+                <strong>1016147-06.2025.8.26.0068</strong>
                 <Badge variant="green" className="conferencia gap-1">
                   <Icon nome="check" />
                   Conferida
                 </Badge>
               </p>
-              <p className="demo-dados">Apelação Cível · 11ª Câmara de Direito Privado · Cristina Di Giaimo Caboclo · 28/11/2026</p>
-              <p className="demo-ementa">{EMENTA}</p>
+              <p className="demo-dados">Apelação Cível · 20ª Câmara de Direito Privado · 17/11/2026</p>
+              <p className={aberta ? "demo-ementa" : "demo-ementa demo-ementa-curta"}>{EMENTA}</p>
               <div className="demo-acoes">
                 <a href={ACORDAO} target="_blank" rel="noreferrer" tabIndex={mostrar ? undefined : -1}>
                   Abrir acórdão
@@ -93,6 +93,15 @@ export function Demonstracao() {
                 <button type="button" onClick={copiar} aria-live="polite" tabIndex={mostrar ? undefined : -1}>
                   <Icon nome={copiada ? "check" : "copiar"} />
                   {copiada ? "Citação copiada" : "Copiar citação"}
+                </button>
+                <button
+                  type="button"
+                  className="demo-expandir"
+                  aria-expanded={aberta}
+                  onClick={() => setAberta((atual) => !atual)}
+                  tabIndex={mostrar ? undefined : -1}
+                >
+                  {aberta ? "Recolher" : "Ver ementa"}
                 </button>
               </div>
             </motion.div>
