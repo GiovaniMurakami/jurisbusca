@@ -1,7 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect } from "react";
 import { BlurReveal } from "@/components/blur-reveal";
-import { RichButton } from "@/components/rich-button";
 import { Wordmark } from "./brand";
 import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
@@ -56,12 +55,13 @@ export function Landing({
       <header className="topo">
         <div className="topo-miolo">
           <Wordmark />
-          <nav aria-label="Página inicial">
-            <div className="topo-links">
-              <a href="#recursos">Recursos</a>
-              <a href="#planos" onClick={() => medir("planos")}>Planos</a>
-              <a href="#perguntas">Perguntas</a>
-            </div>
+          <nav className="topo-links" aria-label="Seções da página">
+            <a href="#recursos">Recursos</a>
+            <a href="#planos" onClick={() => medir("planos")}>Planos</a>
+            <a href="#perguntas">Perguntas</a>
+          </nav>
+          <div className="topo-acoes">
+            <BotaoTema />
             {!carregandoConta && !dentro ? (
               <button type="button" className="texto topo-entrar" onClick={onEntrar}>
                 Entrar
@@ -70,13 +70,11 @@ export function Landing({
             {carregandoConta ? (
               <Esqueleto className="esqueleto-botao" />
             ) : (
-              <RichButton color="blue" className="topo-cta rounded-full px-4" onClick={dentro ? onEntrar : onCriar}>
-                {dentro ? "Abrir conversas" : <>Pesquisar<span className="longo"> grátis</span></>}
-                <Icon nome="seta" />
-              </RichButton>
+              <button type="button" className="topo-criar" onClick={dentro ? onEntrar : onCriar}>
+                {dentro ? "Abrir conversas" : "Criar conta"}
+              </button>
             )}
-            <BotaoTema />
-          </nav>
+          </div>
         </div>
       </header>
 

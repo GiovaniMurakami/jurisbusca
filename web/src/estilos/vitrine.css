@@ -1,12 +1,16 @@
 /* A página pública: chamadas, demonstração, cobertura, passos, recursos, perguntas e fechamento. */
-.topo-links { display: flex; gap: 2px; }
-
 .topo .topo-entrar {
-  min-height: 44px;
-  padding: 0 12px;
+  flex: none;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 980px;
   color: #1d1d1f;
+  font-size: 14.5px;
   font-weight: 590;
+  white-space: nowrap;
 }
+
+.topo .topo-entrar:hover { background: rgba(0, 0, 0, 0.05); text-decoration: none; }
 
 .inicio .secundario {
   display: inline-flex;
@@ -321,7 +325,7 @@
 }
 
 @media (max-width: 800px) {
-  .topo-links { display: none; }
+  .topo .topo-links { display: none; }
 
   .recursos { grid-template-columns: 1fr; }
 
@@ -331,14 +335,16 @@
 }
 
 @media (max-width: 480px) {
-  .topo .topo-miolo { gap: 6px; }
+  .topo .topo-miolo,
+  .topo-acoes { gap: 4px; }
 
-  .topo .topo-miolo nav { gap: 2px; }
+  .topo .topo-entrar { padding: 0 8px; font-size: 14px; }
 
-  .topo .topo-entrar { padding: 0 6px; }
+  .topo-criar { padding: 0 13px; font-size: 13.5px; }
+}
 
-  .topo-cta .longo,
-  .topo-cta .icone-svg { display: none; }
+@media (max-width: 370px) {
+  .inicio .topo button.tema { display: none; }
 }
 
 :root[data-tema="escuro"] {
