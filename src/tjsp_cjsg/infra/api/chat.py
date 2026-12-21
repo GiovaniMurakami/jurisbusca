@@ -229,9 +229,6 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         )
     if trocar:
         raise AuthError("Troque a senha provisória para continuar.", 403)
-    if path == "/painel" and method == "GET":
-        dias = inteiro((event.get("queryStringParameters") or {}).get("dias"), 30)
-        return responder(200, casos.resumir_painel().executar(email, dias))
     if path == "/conta/consumo" and method == "GET":
         return responder(200, {"consumo": casos.ler_consumo().executar(email)})
     if path == "/conta/termos" and method == "POST":

@@ -275,20 +275,6 @@ paths:
       responses:
         "204": { description: Contado. }
         "400": { description: Evento fora da lista. }
-  /painel:
-    get:
-      tags: [painel]
-      summary: Resume o funil, os acessos, os planos e a receita do período
-      description: Só para os e-mails de administrador. Os acessos contam só o site de produção.
-      operationId: resumirPainel
-      parameters:
-        - name: dias
-          in: query
-          schema: { type: integer, enum: [7, 30, 90], default: 30 }
-      responses:
-        "200": { description: Série por dia, canais, funil, totais, planos, receita do Stripe e cadastros recentes. }
-        "401": { description: Sem sessão. }
-        "403": { description: A conta não administra o JurisBusca. }
   /conta/consumo:
     get:
       tags: [conta]

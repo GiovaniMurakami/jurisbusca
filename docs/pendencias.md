@@ -10,7 +10,7 @@ O HTML inicial já traz título, descrição, canonical, Open Graph, dado estrut
 
 ## Analytics
 
-O painel em `dashboard.jurisbusca.com.br`, ou `/painel`, mostra o funil do período: visitas à página inicial, cliques em Começar, cadastros, e-mail confirmado, primeira mensagem, checkout aberto e plano pago. Mostra também os canais da visita, as contas por plano, as mensagens por dia e por origem, a receita do Stripe e os cadastros recentes. A contagem do site é própria, sem cookie, e só o site de produção conta.
+O painel em `dashboard.jurisbusca.com.br` (repositório `jurisbusca-dashboard`) mostra o funil do período: visitas à página inicial, cliques em Começar, cadastros, e-mail confirmado, primeira mensagem, checkout aberto e plano pago. Mostra também os canais da visita, as contas por plano, as mensagens por dia e por origem, a receita do Stripe e os cadastros recentes. A contagem do site é própria, sem cookie, e só o site de produção conta.
 
 O que ainda falta medir:
 

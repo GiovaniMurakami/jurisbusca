@@ -114,18 +114,6 @@ class StripePagamento:
             return
         _stripe("DELETE", f"/customers/{urllib.parse.quote(customer_id)}", ausente_ok=True)
 
-    def assinaturas(self, status: str) -> list[dict]:
-        """Todas as assinaturas naquela situação, página por página."""
-        achadas: list[dict] = []
-        consulta = {"status": status, "limit": "100"}
-        while True:
-            pagina = _stripe("GET", "/subscriptions?" + urllib.parse.urlencode(consulta))
-            dados = [item for item in pagina.get("data") or [] if isinstance(item, dict)]
-            achadas.extend(dados)
-            if not pagina.get("has_more") or not dados:
-                return achadas
-            consulta["starting_after"] = str(dados[-1].get("id") or "")
-
 
 _pagamento: Pagamento | None = None
 

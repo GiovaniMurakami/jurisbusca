@@ -25,7 +25,6 @@ ORIGENS = frozenset(
         "https://jurisbusca.com.br",
         "https://www.jurisbusca.com.br",
         "https://homolog.jurisbusca.com.br",
-        "https://dashboard.jurisbusca.com.br",
         "https://main.d34vbamn1fgnay.amplifyapp.com",
         "https://homolog.d34vbamn1fgnay.amplifyapp.com",
         "http://127.0.0.1:5173",

@@ -10,8 +10,6 @@ import { Confirmar, Redefinir, TrocarSenha } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
 import { medir } from "./medir";
-import { EntrarNoPainel } from "./painel/Entrar";
-import { Painel } from "./painel/Painel";
 import { aplicarSeo } from "./seo";
 import { EsqueletoAplicacao, EsqueletoEntrada } from "./Skeleton";
 import { comTransicao } from "./transicao";
@@ -97,28 +95,7 @@ export function App() {
 
   let pagina: ReactNode;
 
-  if (path === "/painel" || window.location.hostname.startsWith("dashboard.")) {
-    if (estado === "carregando") {
-      pagina = <EsqueletoEntrada />;
-    } else {
-      const sairDoPainel = () => void api("/logout", { method: "POST" }).catch(() => undefined).finally(() => setEstado("fora"));
-      if (estado === "fora") {
-        pagina = (
-          <EntrarNoPainel
-            onEnter={(conta, trocar) => {
-              setEmail(conta);
-              setTrocarSenha(trocar);
-              setEstado("dentro");
-            }}
-          />
-        );
-      } else if (trocarSenha) {
-        pagina = <TrocarSenha email={email} onTrocada={() => setTrocarSenha(false)} onLeave={sairDoPainel} />;
-      } else {
-        pagina = <Painel email={email} onLeave={sairDoPainel} />;
-      }
-    }
-  } else if (compartilhada) {
+  if (compartilhada) {
     pagina = <Compartilhada token={compartilhada} onHome={() => go("/")} />;
   } else if (path === "/confirmar") {
     pagina = <Confirmar onEnter={entrar} onHome={() => go("/")} />;
