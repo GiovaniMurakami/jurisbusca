@@ -28,6 +28,7 @@ export function Lateral({
   email,
   assinatura,
   onPlano,
+  onFeedback,
   onSair,
 }: {
   ladoRef: RefObject<HTMLElement | null>;
@@ -50,6 +51,7 @@ export function Lateral({
   email: string;
   assinatura: Assinatura | null | undefined;
   onPlano: () => void;
+  onFeedback: () => void;
   onSair: () => void;
 }) {
   return (
@@ -161,10 +163,16 @@ export function Lateral({
               </small>
             </span>
           </button>
-          <button type="button" className="texto" onClick={onSair}>
-            <Icon nome="sair" />
-            Sair
-          </button>
+          <div className="conta-acoes">
+            <button type="button" className="texto" title="Enviar dúvida ou pedir um tribunal" onClick={onFeedback}>
+              <Icon nome="mensagem" />
+              Feedback
+            </button>
+            <button type="button" className="texto" onClick={onSair}>
+              <Icon nome="sair" />
+              Sair
+            </button>
+          </div>
         </footer>
       </aside>
     </>

@@ -15,6 +15,8 @@ _corte: ContextVar[str] = ContextVar("corte", default="")
 _andamento: ContextVar[str | None] = ContextVar("andamento", default=None)
 # As decisões da última consulta, para a interface do MCP desenhar os cartões.
 _estruturado: ContextVar[dict | None] = ContextVar("estruturado", default=None)
+# O desfecho da busca desta mensagem (tribunal, ramo, status e eventual tipo de erro), para o painel.
+_desfecho: ContextVar[dict | None] = ContextVar("desfecho", default=None)
 
 # O TJDFT publica a data do julgamento como um dia. Um intervalo não entra.
 _SO_DIA = {"TJDFT"}
@@ -40,6 +42,44 @@ FILTROS = (
 def anotar_filtros(bruto: dict) -> None:
     """Guarda os filtros da ferramenta desta chamada, para o recorte seguinte."""
     _consulta.set(limpar_filtros(bruto))
+
+
+def montar_desfecho(
+    tribunal: str,
+    status: str,
+    *,
+    total: int | None = None,
+    erro: str = "",
+    classe: str = "",
+    ampla: bool = False,
+) -> dict:
+    corte = (tribunal or "TJSP").strip().upper()[:16]
+    dados: dict = {
+        "tribunal": corte,
+        "ramo": "trabalhista" if corte in TRTS else "estadual",
+        "status": status,
+    }
+    if total is not None:
+        dados["total"] = int(total)
+    if erro:
+        dados["erro"] = erro[:40]
+    if classe.strip():
+        dados["classe"] = classe.strip()[:80]
+    if ampla:
+        dados["ampla"] = True
+    return dados
+
+
+def anotar_desfecho(
+    tribunal: str,
+    status: str,
+    *,
+    total: int | None = None,
+    erro: str = "",
+    classe: str = "",
+    ampla: bool = False,
+) -> None:
+    _desfecho.set(montar_desfecho(tribunal, status, total=total, erro=erro, classe=classe, ampla=ampla))
 
 
 def limpar_filtros(bruto: dict) -> dict[str, str]:

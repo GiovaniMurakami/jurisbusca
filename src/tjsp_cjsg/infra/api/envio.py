@@ -9,6 +9,9 @@ from tjsp_cjsg.casos_de_uso.consulta.contexto import (
     _consulta,
     _continuidade,
     _corte,
+    _desfecho,
+    anotar_desfecho,
+    montar_desfecho,
 )
 from tjsp_cjsg.casos_de_uso.consulta.recorte import aplicar_recorte, recorte_informado
 from tjsp_cjsg.composicao import casos
@@ -75,6 +78,7 @@ def enviar(email: str, conversation_id: str, body: dict) -> dict:
     ):
         modo = "filtro"
     _consulta.set({})
+    token_desfecho = _desfecho.set(None)
     token_andamento = _andamento.set(conversation_id)
     registrar_etapa("Pedido recebido", reiniciar=True, envio=str(body.get("andamento") or "")[:40])
     try:
@@ -97,6 +101,7 @@ def enviar(email: str, conversation_id: str, body: dict) -> dict:
         _anterior_ementa.reset(token_anterior)
         _avisos.reset(token_avisos)
         _corte.reset(token_corte)
+        _desfecho.reset(token_desfecho)
         _andamento.reset(token_andamento)
 
 
@@ -132,6 +137,7 @@ def _enviar_mensagem(
     if modo == "filtro":
         leitura_card = leitura or completar_leitura(pergunta, filtros, tribunal or "TJSP")
         filtros_card = filtros_gravados(leitura_card, filtros)
+        anotar_desfecho(tribunal, "filtro", classe=filtros_card.get("classe", ""))
         return _gravar_troca(
             email,
             conversation_id,
@@ -146,6 +152,7 @@ def _enviar_mensagem(
         resposta = perguntar_ao_agente(com_tribunal(pedido, tribunal), sessao, documento)
     except Exception as exc:
         if "longa demais" not in erro_publico(exc):
+            casos.registrar_mensagem().falhou(email, tribunal, "agente")
             raise
         casos.trocar_sessao_do_agente().executar(email, conversation_id)
         sessao = casos.sessao_do_agente().executar(email, conversation_id)
@@ -154,6 +161,7 @@ def _enviar_mensagem(
         except Exception as segunda:
             if "longa demais" in erro_publico(segunda):
                 casos.trocar_sessao_do_agente().executar(email, conversation_id)
+            casos.registrar_mensagem().falhou(email, tribunal, "longa" if "longa demais" in erro_publico(segunda) else "agente")
             raise segunda
     return _gravar_troca(
         email,
@@ -188,5 +196,5 @@ def _gravar_troca(
         filtros=filtros,
         etapa=etapa,
     )
-    casos.registrar_mensagem().executar(email)
+    casos.registrar_mensagem().executar(email, busca=_desfecho.get() or montar_desfecho(tribunal, "conversa"))
     return responder(200, saved)

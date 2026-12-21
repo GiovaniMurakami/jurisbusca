@@ -1,6 +1,6 @@
 """Entrada na conta já cadastrada."""
 
-from tjsp_cjsg.casos_de_uso.apoio import tabela
+from tjsp_cjsg.casos_de_uso.apoio import agora, tabela
 from tjsp_cjsg.casos_de_uso.conta.apoio import abrir_sessao, email_valido, senha_confere, senha_valida
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.dominio.gateway.repositorio import Store
@@ -22,6 +22,8 @@ class Entrar:
             raise AuthError("E-mail ou senha incorretos.", 401)
         if profile.get("emailVerificado") is False:
             raise AuthError("Confirme o e-mail antes de entrar.", 403)
+        profile["ultimaAtividadeEm"] = agora()
+        self.repositorio.put(profile)
         return abrir_sessao(self.repositorio, address)
 
 

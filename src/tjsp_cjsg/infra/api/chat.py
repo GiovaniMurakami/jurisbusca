@@ -6,7 +6,7 @@ import os
 import uuid
 
 from tjsp_cjsg.casos_de_uso.conta.cookie import clear_cookie, cookie_header, read_cookie
-from tjsp_cjsg.casos_de_uso.consulta.contexto import _estruturado
+from tjsp_cjsg.casos_de_uso.consulta.contexto import _desfecho, _estruturado, montar_desfecho
 from tjsp_cjsg.composicao import casos
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.helpers.seguranca import (
@@ -103,6 +103,7 @@ def _legacy(event) -> dict:
     email = casos.identificar_sessao().executar(read_cookie(event))
     if email is None:
         return responder(401, {"erro": "Entre para continuar."})
+    tribunal = ""
     try:
         casos.exigir_senha_nova().executar(email)
         casos.exigir_termos().executar(email)
@@ -110,13 +111,15 @@ def _legacy(event) -> dict:
         casos.exigir_recurso().executar(email, "mcp")
         pergunta, documento, sessao, tribunal = parse_body(event)
         _estruturado.set(None)
+        _desfecho.set(None)
         resposta = perguntar_ao_agente(com_tribunal(pergunta, tribunal), sessao, documento)
-        casos.registrar_mensagem().executar(email, "ia")
+        casos.registrar_mensagem().executar(email, "ia", busca=_desfecho.get() or montar_desfecho(tribunal or "TJSP", "conversa"))
     except AuthError as exc:
         return responder(exc.status, {"erro": str(exc)})
     except ValueError as exc:
         return responder(400, {"erro": str(exc)})
     except Exception as exc:
+        casos.registrar_mensagem().falhou(email, tribunal or "TJSP", "agente")
         return responder(502, {"erro": erro_publico(exc)})
     corpo = {"resposta": resposta, "sessao": sessao}
     if _estruturado.get():
@@ -154,6 +157,7 @@ def _email_do_acesso(token: str) -> str | None:
 
 
 def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao: str) -> tuple[str, bool, dict | None]:
+    corte = ""
     try:
         corte = tribunal_informado(tribunal) if str(tribunal).strip() else ""
         casos.exigir_senha_nova().executar(email)
@@ -161,13 +165,15 @@ def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao
         casos.exigir_mensagem().executar(email)
         casos.exigir_recurso().executar(email, "mcp")
         _estruturado.set(None)
+        _desfecho.set(None)
         resposta = perguntar_ao_agente(com_tribunal(pergunta, corte), sessao, documento)
-        casos.registrar_mensagem().executar(email, "ia")
+        casos.registrar_mensagem().executar(email, "ia", busca=_desfecho.get() or montar_desfecho(corte or "TJSP", "conversa"))
     except AuthError as exc:
         return str(exc), True, None
     except ValueError as exc:
         return str(exc), True, None
     except Exception as exc:
+        casos.registrar_mensagem().falhou(email, corte or "TJSP", "agente")
         return erro_publico(exc), True, None
     return resposta, False, _estruturado.get()
 
@@ -178,7 +184,7 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         if os.environ.get("CADASTRO_ABERTO", "true") == "false":
             return responder(403, {"erro": "O cadastro está fechado no momento."})
         email = str(body.get("email") or "").strip().lower()
-        casos.cadastrar_conta().executar(email, str(body.get("password") or ""), body.get("aceite") is True)
+        casos.cadastrar_conta().executar(email, str(body.get("password") or ""), body.get("aceite") is True, body.get("origem"))
         return responder(201, {"email": email, "confirmacao": "enviada"})
     if path == "/confirmar" and method == "POST":
         email, token = casos.confirmar_email().executar(str(body.get("token") or ""))
@@ -229,6 +235,15 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         )
     if trocar:
         raise AuthError("Troque a senha provisória para continuar.", 403)
+    if path == "/feedback" and method == "POST":
+        corte = tribunal_informado(body.get("tribunal")) if str(body.get("tribunal") or "").strip() else ""
+        criado = casos.registrar_feedback().executar(
+            email,
+            str(body.get("mensagem") or ""),
+            tipo=str(body.get("tipo") or "sugestao"),
+            tribunal=corte,
+        )
+        return responder(201, criado)
     if path == "/conta/consumo" and method == "GET":
         return responder(200, {"consumo": casos.ler_consumo().executar(email)})
     if path == "/conta/termos" and method == "POST":

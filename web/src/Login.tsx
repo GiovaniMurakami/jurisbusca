@@ -4,6 +4,7 @@ import { LabelInput } from "@/components/label-input";
 import { api } from "./api";
 import { Wordmark } from "./brand";
 import { Icon } from "./icons";
+import { origemDoCadastro } from "./medir";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
 
@@ -43,7 +44,7 @@ export function Login({
         return;
       }
       if (criar) {
-        await api("/signup", { method: "POST", body: JSON.stringify({ email, password, aceite }) });
+        await api("/signup", { method: "POST", body: JSON.stringify({ email, password, aceite, origem: origemDoCadastro() }) });
         setAviso(`Enviamos um link de confirmação para ${email}. Abra esse e-mail para entrar.`);
         return;
       }

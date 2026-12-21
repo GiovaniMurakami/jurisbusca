@@ -163,6 +163,18 @@
     color: #f5f5f7;
   }
 
+  .feedback-tipos button {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f5f5f7;
+  }
+
+  .feedback-tipos button[aria-pressed="true"] {
+    background: #f5f5f7;
+    color: #1d1d1f;
+  }
+
+  .feedback-cartao textarea { border-color: rgba(255, 255, 255, 0.16); }
+
   .painel-acoes .perigo { color: #ff453a; }
 
   .plano .preco span { color: #98989d; }

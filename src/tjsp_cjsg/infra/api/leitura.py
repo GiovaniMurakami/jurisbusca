@@ -5,12 +5,13 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from tjsp_cjsg.casos_de_uso.consulta.contexto import _JUNTADA, _SO_DIA, _avisos, _consulta, anotar_filtros
+from tjsp_cjsg.casos_de_uso.consulta.contexto import _JUNTADA, _SO_DIA, _avisos, _consulta, anotar_desfecho, anotar_filtros
 from tjsp_cjsg.casos_de_uso.consulta.resposta import _milhar, _texto_da_consulta, incluir_ementas
 from tjsp_cjsg.dominio.erros import SearchError
 from tjsp_cjsg.infra.api.andamento import registrar_etapa
 from tjsp_cjsg.infra.busca.classes_da_corte import classe_filtra
 from tjsp_cjsg.infra.busca.pesquisa import SearchParams, search
+from tjsp_cjsg.infra.busca.sinal import tipo_da_falha
 
 
 def buscar_leitura(leitura: dict[str, str], tribunal: str) -> str:
@@ -34,8 +35,18 @@ def buscar_leitura(leitura: dict[str, str], tribunal: str) -> str:
     try:
         consulta = _buscar_sem_classe(pedido, excluir) if excluir else search(pedido)
     except SearchError as exc:
+        anotar_desfecho(tribunal, "erro", erro=tipo_da_falha(str(exc)), classe=pedida.get("classe", ""))
         registrar_etapa("O tribunal não respondeu à consulta")
         return str(exc)
+    total = consulta.get("total")
+    tem_decisao = bool(consulta.get("decisoes")) or (isinstance(total, int) and total > 0)
+    anotar_desfecho(
+        tribunal,
+        "ok" if tem_decisao else "vazia",
+        total=int(total) if isinstance(total, int) else len(consulta.get("decisoes") or []),
+        classe=pedida.get("classe", ""),
+        ampla=bool(consulta.get("busca_ampla")),
+    )
     registrar_etapa(_respondeu(consulta))
     anotar_filtros(consulta.get("filtros") or {})
     _guardar_tema_e_classe(pedida, tribunal)

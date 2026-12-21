@@ -1,5 +1,6 @@
 """Confirma o e-mail e abre a sessão."""
 
+from tjsp_cjsg.casos_de_uso.apoio import agora
 from tjsp_cjsg.casos_de_uso.conta.apoio import abrir_sessao
 from tjsp_cjsg.casos_de_uso.conta.link import consumir_link
 from tjsp_cjsg.dominio.erros import AuthError
@@ -20,5 +21,6 @@ class ConfirmarEmail:
         if profile is None:
             raise AuthError("Este link não vale mais. Peça outro.")
         profile["emailVerificado"] = True
+        profile["ultimaAtividadeEm"] = agora()
         self.repositorio.put(profile)
         return address, abrir_sessao(self.repositorio, address)

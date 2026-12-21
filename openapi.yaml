@@ -271,10 +271,30 @@ paths:
               required: [evento]
               properties:
                 evento: { type: string, enum: [visita, comecar, entrar, planos] }
-                canal: { type: string, enum: [direto, google, bing, instagram, facebook, linkedin, whatsapp, x, youtube, chatgpt, outro] }
+                canal: { type: string, enum: [direto, google, bing, instagram, facebook, linkedin, whatsapp, x, youtube, chatgpt, email, outro] }
       responses:
         "204": { description: Contado. }
         "400": { description: Evento fora da lista. }
+  /feedback:
+    post:
+      tags: [painel]
+      summary: Registra uma dúvida, sugestão ou pedido de tribunal enviado dentro da aplicação
+      operationId: registrarFeedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mensagem]
+              properties:
+                tipo: { type: string, enum: [tribunal, duvida, problema, sugestao] }
+                mensagem: { type: string, minLength: 3, maxLength: 1000 }
+                tribunal: { type: string }
+      responses:
+        "201": { description: Feedback gravado. }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/SemSessao" }
   /conta/consumo:
     get:
       tags: [conta]

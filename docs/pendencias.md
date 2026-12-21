@@ -10,13 +10,12 @@ O HTML inicial já traz título, descrição, canonical, Open Graph, dado estrut
 
 ## Analytics
 
-O painel em `dashboard.jurisbusca.com.br` (repositório `jurisbusca-dashboard`) mostra o funil do período: visitas à página inicial, cliques em Começar, cadastros, e-mail confirmado, primeira mensagem, checkout aberto e plano pago. Mostra também os canais da visita, as contas por plano, as mensagens por dia e por origem, a receita do Stripe e os cadastros recentes. A contagem do site é própria, sem cookie, e só o site de produção conta.
+O painel em `dashboard.jurisbusca.com.br` (repositório `jurisbusca-dashboard`) mostra o funil do período (com filtro para excluir contas internas e de teste), os canais de visita e de cadastro (`utm_source`, `utm_campaign`, `referrer`), as contas por plano vigente, as mensagens por dia e por origem, os tribunais pesquisados e eventuais erros na 1ª busca, os feedbacks enviados no app (`docs/feedbacks.md`), a receita do Stripe e os cadastros com uso, última atividade e saldo de créditos. A contagem de visitas do site é própria, sem cookie, e só o site de produção conta.
 
 O que ainda falta medir:
 
-- Busca com decisão, busca vazia, busca ampla e falha da consulta. A métrica `Consultas` do CloudWatch tem o tribunal e o resultado, mas o painel ainda não a lê.
-- Compartilhar, arquivar e a corte escolhida.
-- Erro de produto na página.
+- Compartilhar e arquivar conversa.
+- Erro de interface no navegador.
 
 ## Segurança
 
