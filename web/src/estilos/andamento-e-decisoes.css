@@ -13,6 +13,12 @@
   margin: 0;
 }
 
+/* O tempo da etapa atual fica junto do texto, não colado na borda da bolha. */
+.andamento-atual .andamento-tempo {
+  margin-left: 0;
+  padding-left: 0;
+}
+
 .andamento-etapas {
   display: grid;
   gap: 4px;
@@ -39,6 +45,7 @@
 .andamento-tempo {
   margin-left: auto;
   padding-left: 12px;
+  white-space: nowrap;
   color: #8e8e93;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -242,6 +249,7 @@ button.conferencia:focus-visible {
 
 .amostra-item > summary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   padding: 10px 28px 10px 8px;
   margin: 0 -8px;
@@ -271,15 +279,28 @@ button.conferencia:focus-visible {
 .amostra-item > summary:focus-visible { outline: 2px solid #007aff; outline-offset: -2px; }
 
 .amostra-cabeca {
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0 8px;
   font-variant-numeric: tabular-nums;
 }
 
-.amostra-cabeca strong { font-size: 15px; font-weight: 600; }
+.amostra-cabeca strong {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 
-.amostra-data { margin-left: auto; color: #8e8e93; font-size: 13px; }
+/* O número e a data não quebram no meio, mesmo com overflow-wrap: anywhere da resposta no celular. */
+.amostra-data {
+  flex: none;
+  margin-left: auto;
+  color: #8e8e93;
+  font-size: 13px;
+  white-space: nowrap;
+}
 
 .amostra-alerta { display: inline-flex; color: #b25000; }
 

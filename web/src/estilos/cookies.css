@@ -210,3 +210,26 @@
 :root[data-tema="escuro"] .cookies-marca {
   background: #0a84ff;
 }
+
+/* No celular o banner não cobre o Enviar nem o Entrar: dentro do app e do login ele sobe para o topo e fica mais compacto. */
+@media (max-width: 800px) {
+  .cookies {
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 16px;
+  }
+
+  .cookies-texto { gap: 4px; }
+
+  .cookies-texto strong { font-size: 15px; }
+
+  .cookies-texto p { font-size: 13px; line-height: 1.35; }
+
+  .cookies-acoes .acao,
+  .cookies-acoes .secundario { min-height: 36px; padding: 0 14px; font-size: 14px; }
+
+  body:has(.aplicacao, .entrada) .cookies {
+    top: max(8px, env(safe-area-inset-top));
+    bottom: auto;
+  }
+}
