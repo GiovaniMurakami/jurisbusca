@@ -136,6 +136,13 @@ const TRACOS: Record<string, ReactNode> = {
       <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
     </>
   ),
+  instagram: (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M17.2 6.8h.01" />
+    </>
+  ),
   baixar: (
     <>
       <path d="M12 4v11M7 10.5l5 5 5-5" />

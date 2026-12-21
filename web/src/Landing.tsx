@@ -1,7 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect } from "react";
 import { BlurReveal } from "@/components/blur-reveal";
-import { RichButton } from "@/components/rich-button";
 import { Wordmark } from "./brand";
 import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
@@ -41,12 +40,14 @@ export function Landing({
   }
 
   const principal = carregandoConta ? (
-    <Esqueleto className="esqueleto-botao" />
+    <Esqueleto className="esqueleto-botao esqueleto-cta" />
   ) : (
-    <RichButton color="blue" size="lg" className="rounded-full px-5" onClick={dentro ? onEntrar : onCriar}>
-      {dentro ? "Abrir conversas" : "Começar grátis"}
-      <Icon nome="seta" />
-    </RichButton>
+    <button type="button" className="cta-principal" onClick={dentro ? onEntrar : onCriar}>
+      <span>{dentro ? "Abrir conversas" : "Pesquisar grátis"}</span>
+      <span className="cta-seta" aria-hidden="true">
+        <Icon nome="seta" />
+      </span>
+    </button>
   );
 
   return (
@@ -54,12 +55,13 @@ export function Landing({
       <header className="topo">
         <div className="topo-miolo">
           <Wordmark />
-          <nav aria-label="Página inicial">
-            <div className="topo-links">
-              <a href="#recursos">Recursos</a>
-              <a href="#planos" onClick={() => medir("planos")}>Planos</a>
-              <a href="#perguntas">Perguntas</a>
-            </div>
+          <nav className="topo-links" aria-label="Seções da página">
+            <a href="#recursos">Recursos</a>
+            <a href="#planos" onClick={() => medir("planos")}>Planos</a>
+            <a href="#perguntas">Perguntas</a>
+          </nav>
+          <div className="topo-acoes">
+            <BotaoTema />
             {!carregandoConta && !dentro ? (
               <button type="button" className="texto topo-entrar" onClick={onEntrar}>
                 Entrar
@@ -68,38 +70,37 @@ export function Landing({
             {carregandoConta ? (
               <Esqueleto className="esqueleto-botao" />
             ) : (
-              <RichButton color="blue" className="topo-cta rounded-full px-4" onClick={dentro ? onEntrar : onCriar}>
-                {dentro ? "Abrir conversas" : <>Começar<span className="longo"> grátis</span></>}
-                <Icon nome="seta" />
-              </RichButton>
+              <button type="button" className="topo-criar" onClick={dentro ? onEntrar : onCriar}>
+                {dentro ? "Abrir conversas" : "Criar conta"}
+              </button>
             )}
-            <BotaoTema />
-          </nav>
+          </div>
         </div>
       </header>
 
       <main>
         <section className="hero">
           <motion.div initial="oculto" animate="visivel" transition={{ staggerChildren: 0.12, delayChildren: 0.1 }}>
-            <motion.p className="olho" variants={item}>
-              TJSP, outros tribunais e TRTs
-            </motion.p>
             <BlurReveal as="h1" speedReveal={2} speedSegment={0.6}>
-              Pesquise acórdãos de segundo grau.
+              Da pergunta à citação, em segundos.
             </BlurReveal>
             <motion.p className="lead" variants={item}>
-              Escreva o tema. A resposta traz a ementa oficial e o link do acórdão.
+              Jurisprudência do TJSP, outros TJs e 24 TRTs, com a ementa oficial inteira e o link do acórdão.
             </motion.p>
             <motion.div className="chamadas" variants={item}>
               {principal}
-              <a className="secundario" href="#planos" onClick={() => medir("planos")}>
-                Ver planos
-              </a>
             </motion.div>
             {dentro ? null : (
-              <motion.p className="garantias" variants={item}>
-                Grátis para começar · sem cartão
-              </motion.p>
+              <motion.ul className="garantias" variants={item}>
+                <li>
+                  <Icon nome="check" />
+                  10 pesquisas grátis por mês
+                </li>
+                <li>
+                  <Icon nome="check" />
+                  Sem cartão
+                </li>
+              </motion.ul>
             )}
           </motion.div>
           <Revelar atraso={0.2}>

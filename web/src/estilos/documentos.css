@@ -62,6 +62,14 @@
   cursor: pointer;
 }
 
+.rodape .rodape-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rodape-social .icone-svg { width: 16px; height: 16px; }
+
 .marca-botao {
   border: 0;
   background: transparent;

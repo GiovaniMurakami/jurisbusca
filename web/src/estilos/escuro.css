@@ -131,16 +131,27 @@
     border-bottom-color: rgba(255, 255, 255, 0.1);
   }
 
-  .topo nav a { color: #f5f5f7; }
+  .topo nav a { color: #c7c7cc; }
 
-  .topo nav a:hover { background: rgba(255, 255, 255, 0.08); }
+  .topo nav a:hover { color: #f5f5f7; background: rgba(255, 255, 255, 0.08); }
+
+  .topo .topo-links {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .topo .topo-entrar:hover { background: rgba(255, 255, 255, 0.08); }
+
+  .topo-criar { background: #0a84ff; }
+
+  .topo-criar:hover { background: #409cff; }
 
   .topo button.tema {
     background: transparent;
-    color: #f5f5f7;
+    color: #c7c7cc;
   }
 
-  .topo button.tema:hover { background: rgba(255, 255, 255, 0.08); }
+  .topo button.tema:hover { color: #f5f5f7; background: rgba(255, 255, 255, 0.08); }
 
   .lead, .passos span, .limite p, .rodape p { color: #98989d; }
 

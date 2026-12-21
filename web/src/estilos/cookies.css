@@ -211,6 +211,28 @@
   background: #0a84ff;
 }
 
+/* Na página pública, o aviso vira uma faixa baixa na base da tela e não cobre a demonstração da hero. */
+@media (min-width: 720px) {
+  body:has(.inicio) .cookies-aviso {
+    left: max(24px, env(safe-area-inset-left));
+    right: max(24px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: auto;
+    max-width: 1080px;
+    margin-inline: auto;
+    padding: 12px 12px 12px 20px;
+    border-radius: 16px;
+  }
+
+  body:has(.inicio) .cookies-aviso .cookies-texto strong { display: none; }
+
+  body:has(.inicio) .cookies-aviso .cookies-acoes { flex: none; flex-wrap: nowrap; }
+}
+
 /* No celular o banner não cobre o Enviar nem o Entrar: dentro do app e do login ele sobe para o topo e fica mais compacto. */
 @media (max-width: 800px) {
   .cookies {
