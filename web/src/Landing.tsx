@@ -44,7 +44,7 @@ export function Landing({
     <Esqueleto className="esqueleto-botao" />
   ) : (
     <RichButton color="blue" size="lg" className="rounded-full px-5" onClick={dentro ? onEntrar : onCriar}>
-      {dentro ? "Abrir conversas" : "Começar grátis"}
+      {dentro ? "Abrir conversas" : "Pesquisar grátis"}
       <Icon nome="seta" />
     </RichButton>
   );
@@ -69,7 +69,7 @@ export function Landing({
               <Esqueleto className="esqueleto-botao" />
             ) : (
               <RichButton color="blue" className="topo-cta rounded-full px-4" onClick={dentro ? onEntrar : onCriar}>
-                {dentro ? "Abrir conversas" : <>Começar<span className="longo"> grátis</span></>}
+                {dentro ? "Abrir conversas" : <>Pesquisar<span className="longo"> grátis</span></>}
                 <Icon nome="seta" />
               </RichButton>
             )}
@@ -81,14 +81,12 @@ export function Landing({
       <main>
         <section className="hero">
           <motion.div initial="oculto" animate="visivel" transition={{ staggerChildren: 0.12, delayChildren: 0.1 }}>
-            <motion.p className="olho" variants={item}>
-              TJSP, outros tribunais e TRTs
-            </motion.p>
             <BlurReveal as="h1" speedReveal={2} speedSegment={0.6}>
-              Pesquise acórdãos de segundo grau.
+              Da pergunta à citação, em segundos.
             </BlurReveal>
             <motion.p className="lead" variants={item}>
-              Escreva o tema. A resposta traz a ementa oficial e o link do acórdão.
+              Jurisprudência do TJSP, de outros tribunais de justiça e dos 24 TRTs. Escreva o tema e o período e receba a
+              ementa oficial inteira, com o link do acórdão.
             </motion.p>
             <motion.div className="chamadas" variants={item}>
               {principal}
@@ -98,7 +96,7 @@ export function Landing({
             </motion.div>
             {dentro ? null : (
               <motion.p className="garantias" variants={item}>
-                Grátis para começar · sem cartão
+                10 pesquisas grátis por mês, sem cartão
               </motion.p>
             )}
           </motion.div>

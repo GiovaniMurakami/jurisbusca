@@ -43,7 +43,12 @@ export function Cookies() {
   }
 
   return (
-    <div className="cookies" role="dialog" aria-labelledby="cookies-titulo" aria-modal="false">
+    <div
+      className={vista === "banner" ? "cookies cookies-aviso" : "cookies"}
+      role="dialog"
+      aria-labelledby="cookies-titulo"
+      aria-modal="false"
+    >
       {vista === "banner" ? (
         <>
           <div className="cookies-texto">

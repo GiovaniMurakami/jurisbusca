@@ -95,7 +95,29 @@
   gap: 6px 8px;
 }
 
-.demo-ementa { font-weight: 590; }
+.hero h1 { text-wrap: balance; }
+
+.demo-resposta { position: relative; flex: 1; min-width: 0; }
+
+.demo-espera {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  font-size: 15px;
+  font-weight: 590;
+}
+
+.demo-total { font-size: 14px; font-weight: 590; }
+
+.demo-dados { color: #3a3a3c; font-size: 13px; }
+
+.ficha .demo-ementa {
+  margin-top: 4px;
+  color: #1d1d1f;
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
 
 .demo-acoes {
   display: flex;
@@ -314,6 +336,10 @@
   .demo-barra span { background: rgba(255, 255, 255, 0.16); }
 
   .demo-sugestoes span { border-color: rgba(255, 255, 255, 0.14); color: #d1d1d6; }
+
+  .demo-dados { color: #c7c7cc; }
+
+  .demo-ementa { color: #f5f5f7; }
 
   .cobertura,
   .perguntas,

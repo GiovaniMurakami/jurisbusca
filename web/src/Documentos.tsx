@@ -2,12 +2,14 @@ import { FormEvent, ReactNode, useState } from "react";
 import { api, enderecoDoMcp } from "./api";
 import { Wordmark } from "./brand";
 import { abrirPreferenciasCookies } from "./consentimento";
+import { Icon } from "./icons";
 import { Esqueleto } from "./Skeleton";
 import { BotaoTema } from "./modo";
 import { PainelApagar } from "./PainelApagar";
 
 export const VERSAO_TERMOS = "2026-10-27";
 export const CONTATO = "giovani.murakami@outlook.com";
+export const INSTAGRAM = "https://www.instagram.com/jurisbusca/";
 
 export function Termos({ onHome, onAbrir }: { onHome: () => void; onAbrir: (path: string) => void }) {
   return (
@@ -349,6 +351,10 @@ function Links({ onAbrir }: { onAbrir: (path: string) => void }) {
       <button type="button" onClick={abrirPreferenciasCookies}>
         Cookies
       </button>
+      <a className="rodape-social" href={INSTAGRAM} target="_blank" rel="noopener noreferrer">
+        <Icon nome="instagram" />
+        Instagram
+      </a>
     </nav>
   );
 }
