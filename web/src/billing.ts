@@ -61,7 +61,7 @@ export type Consumo = {
 /** O catálogo quando a API não responde: a página de planos não fica vazia. */
 export const PLANOS_PADRAO: Plano[] = [
   { id: "gratis", nome: "Grátis", preco: "R$ 0,00", centavos: 0, intervalo: "mês", ilimitado: false, mensagens: 10, mcp: false, peticao: false, gratuito: true },
-  { id: "entrada", nome: "Entrada", preco: "R$ 39,00", centavos: 3900, intervalo: "mês", ilimitado: false, mensagens: 100, mcp: false, peticao: false },
+  { id: "entrada", nome: "Entrada", preco: "R$ 39,00", centavos: 3900, intervalo: "mês", ilimitado: false, mensagens: 100, mcp: true, peticao: false },
   { id: "profissional", nome: "Profissional", preco: "R$ 99,00", centavos: 9900, intervalo: "mês", ilimitado: false, mensagens: 400, mcp: true, peticao: true },
   {
     id: "escritorio",

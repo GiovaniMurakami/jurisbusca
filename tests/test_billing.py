@@ -66,7 +66,7 @@ def test_the_catalog_is_gratis_entrada_profissional_and_escritorio():
     assert [item["mensagens"] for item in planos] == [10, 100, 400, 350]
     assert [item["gratuito"] for item in planos] == [True, False, False, False]
     assert planos[0]["mcp"] is False and planos[0]["peticao"] is False
-    assert planos[1]["mcp"] is False and planos[1]["peticao"] is False
+    assert planos[1]["mcp"] is True and planos[1]["peticao"] is False
     assert planos[3]["por_usuario"] is True and planos[3]["minimo_usuarios"] == 3
     assert PLANOS["pro"].venda is False and PLANOS["pro"].publicado is True
     assert PLANOS["premium"].venda is False and PLANOS["premium"].mensagens is None

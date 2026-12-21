@@ -5,7 +5,7 @@ from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.dominio.gateway.repositorio import Store
 
 _MENSAGENS = {
-    "mcp": "O plano {nome} não inclui a conexão com uma IA. O Profissional e o Escritório incluem.",
+    "mcp": "O plano {nome} não inclui a conexão com uma IA. O Entrada, o Profissional e o Escritório incluem.",
     "peticao": "O plano {nome} não inclui anexar petição. O Profissional e o Escritório incluem.",
 }
 
