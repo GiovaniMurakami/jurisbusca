@@ -77,9 +77,6 @@ function descrever(path: string): Pagina {
   if (path === "/entrar") {
     return { titulo: "Entrar — JurisBusca", descricao: DESCRICAO, caminho: "/entrar", indexar: false };
   }
-  if (path === "/painel") {
-    return { titulo: "Painel — JurisBusca", descricao: DESCRICAO, caminho: "/painel", indexar: false };
-  }
   if (path === "/app") {
     return { titulo: "Conversas — JurisBusca", descricao: DESCRICAO, caminho: "/app", indexar: false };
   }
