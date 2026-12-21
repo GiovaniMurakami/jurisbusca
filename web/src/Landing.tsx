@@ -41,12 +41,14 @@ export function Landing({
   }
 
   const principal = carregandoConta ? (
-    <Esqueleto className="esqueleto-botao" />
+    <Esqueleto className="esqueleto-botao esqueleto-cta" />
   ) : (
-    <RichButton color="blue" size="lg" className="rounded-full px-5" onClick={dentro ? onEntrar : onCriar}>
-      {dentro ? "Abrir conversas" : "Pesquisar grátis"}
-      <Icon nome="seta" />
-    </RichButton>
+    <button type="button" className="cta-principal" onClick={dentro ? onEntrar : onCriar}>
+      <span>{dentro ? "Abrir conversas" : "Pesquisar grátis"}</span>
+      <span className="cta-seta" aria-hidden="true">
+        <Icon nome="seta" />
+      </span>
+    </button>
   );
 
   return (
@@ -89,14 +91,18 @@ export function Landing({
             </motion.p>
             <motion.div className="chamadas" variants={item}>
               {principal}
-              <a className="secundario" href="#planos" onClick={() => medir("planos")}>
-                Ver planos
-              </a>
             </motion.div>
             {dentro ? null : (
-              <motion.p className="garantias" variants={item}>
-                10 pesquisas grátis por mês, sem cartão
-              </motion.p>
+              <motion.ul className="garantias" variants={item}>
+                <li>
+                  <Icon nome="check" />
+                  10 pesquisas grátis por mês
+                </li>
+                <li>
+                  <Icon nome="check" />
+                  Sem cartão
+                </li>
+              </motion.ul>
             )}
           </motion.div>
           <Revelar atraso={0.2}>
