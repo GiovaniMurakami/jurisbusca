@@ -244,8 +244,8 @@ def test_deleting_the_holder_account_releases_the_members():
     assert _assinatura(membro)["id"] == "gratis"
 
 
-def test_the_entry_plan_has_no_ai_connection_and_no_petition(monkeypatch):
-    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda *_args, **_kwargs: "o modelo não deveria entrar")
+def test_the_entry_plan_has_the_ai_connection_but_no_petition(monkeypatch):
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda *_args, **_kwargs: "achei o julgado")
     token = _conta("entrada@example.com")
     conceder_plano("entrada@example.com", "entrada", customer_id="cus", subscription_id="sub", periodo_fim=FIM)
     conversa = json.loads(pedir("POST", "/conversations", cookie=token)["body"])["id"]
@@ -259,8 +259,20 @@ def test_the_entry_plan_has_no_ai_connection_and_no_petition(monkeypatch):
     )
     assinatura = _assinatura(token)
 
-    assert mcp["statusCode"] == 402
-    assert "conexão com uma IA" in json.loads(mcp["body"])["erro"]
+    assert mcp["statusCode"] == 200
+    assert json.loads(mcp["body"])["resposta"] == "achei o julgado"
     assert peticao["statusCode"] == 402
     assert "petição" in json.loads(peticao["body"])["erro"]
-    assert assinatura["mcp"] is False and assinatura["peticao"] is False
+    assert assinatura["mcp"] is True and assinatura["peticao"] is False
+
+
+def test_the_free_plan_has_no_ai_connection(monkeypatch):
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda *_args, **_kwargs: "o modelo não deveria entrar")
+    token = _conta("gratis@example.com")
+
+    mcp = pedir("POST", "/", {"pergunta": "dano moral", "sessao": "s" * 36}, cookie=token)
+
+    assert mcp["statusCode"] == 402
+    erro = json.loads(mcp["body"])["erro"]
+    assert "conexão com uma IA" in erro and "O Entrada, o Profissional e o Escritório incluem." in erro
+    assert _assinatura(token)["mcp"] is False

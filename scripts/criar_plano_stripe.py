@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cria Entrada, Profissional e Escritório na conta Stripe e arquiva Pro, Premium e Teste.
 
-Entrada: R$ 39 por mês, 100 mensagens. Profissional: R$ 99 por mês, 400 mensagens.
+Entrada: R$ 39 por mês, 100 mensagens e conexão com uma IA. Profissional: R$ 99 por mês, 400 mensagens.
 Escritório: R$ 89 por usuário por mês, a quantidade é a de usuários.
 Lê STRIPE_SECRET_KEY do ambiente ou de um arquivo .env na raiz. Imprime só
 os ids dos preços. A chave não aparece na saída. Quem já assinou um preço
@@ -23,7 +23,7 @@ OFERTA = (
     {
         "lookup": "jurisbusca_entrada",
         "nome": "JurisBusca — Entrada",
-        "descricao": "100 mensagens por mês para pesquisar jurisprudência de segundo grau.",
+        "descricao": "100 mensagens por mês e conexão com uma IA para pesquisar jurisprudência de segundo grau.",
         "plano": "entrada",
         "centavos": "3900",
         "apelido": "Entrada",

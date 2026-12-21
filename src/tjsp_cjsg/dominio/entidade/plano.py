@@ -41,7 +41,6 @@ PLANOS = {
         centavos=3900,
         mensagens=100,
         lookup_key="jurisbusca_entrada",
-        mcp=False,
         peticao=False,
     ),
     "profissional": Plano(
