@@ -184,7 +184,9 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         if os.environ.get("CADASTRO_ABERTO", "true") == "false":
             return responder(403, {"erro": "O cadastro está fechado no momento."})
         email = str(body.get("email") or "").strip().lower()
-        casos.cadastrar_conta().executar(email, str(body.get("password") or ""), body.get("aceite") is True, body.get("origem"))
+        casos.cadastrar_conta().executar(
+            email, str(body.get("password") or ""), body.get("aceite") is True, body.get("origem"), body.get("cortesia")
+        )
         return responder(201, {"email": email, "confirmacao": "enviada"})
     if path == "/confirmar" and method == "POST":
         email, token = casos.confirmar_email().executar(str(body.get("token") or ""))
@@ -208,6 +210,11 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
         return responder(204, "", [clear_cookie(secure=secure)])
     if path == "/planos" and method == "GET":
         return responder(200, {"planos": casos.listar_planos().executar()})
+    if path == "/cortesia" and method == "GET":
+        link = casos.ler_cortesia().executar((event.get("queryStringParameters") or {}).get("token"))
+        if link is None:
+            return responder(404, {"erro": "Este link de cortesia não vale mais."})
+        return responder(200, {"mensagens": link["mensagens"], "validade": link["validade"]})
     if path == "/termos" and method == "GET":
         return responder(200, casos.ler_termos().publico())
     if path == "/eventos" and method == "POST":

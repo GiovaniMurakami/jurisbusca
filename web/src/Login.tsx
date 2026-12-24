@@ -1,8 +1,9 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { AnimatedCheckbox } from "@/components/animated-checkbox";
 import { LabelInput } from "@/components/label-input";
 import { api } from "./api";
 import { Wordmark } from "./brand";
+import { cortesiaGuardada, esquecerCortesia, mensagensDaCortesia } from "./cortesia";
 import { Icon } from "./icons";
 import { origemDoCadastro } from "./medir";
 import { Esqueleto } from "./Skeleton";
@@ -27,6 +28,14 @@ export function Login({
   const [password, setPassword] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [cortesia] = useState(cortesiaGuardada);
+  const [presente, setPresente] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (cortesia) {
+      void mensagensDaCortesia(cortesia).then(setPresente);
+    }
+  }, [cortesia]);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -44,7 +53,11 @@ export function Login({
         return;
       }
       if (criar) {
-        await api("/signup", { method: "POST", body: JSON.stringify({ email, password, aceite, origem: origemDoCadastro() }) });
+        const extra = presente ? { cortesia } : {};
+        await api("/signup", { method: "POST", body: JSON.stringify({ email, password, aceite, origem: origemDoCadastro(), ...extra }) });
+        if (presente) {
+          esquecerCortesia();
+        }
         setAviso(`Enviamos um link de confirmação para ${email}. Abra esse e-mail para entrar.`);
         return;
       }
@@ -84,6 +97,12 @@ export function Login({
             ? "Enviamos um link se este e-mail tiver conta."
             : "JurisBusca. A conversa fica na sua conta."}
         </p>
+        {criar && !esqueci && presente ? (
+          <p className="cortesia-aviso">
+            <Icon nome="presente" />
+            Seu convite dá {presente} mensagens grátis no primeiro mês.
+          </p>
+        ) : null}
         <div className="campos-de-entrada">
           <LabelInput
             id="email"

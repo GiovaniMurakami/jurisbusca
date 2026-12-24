@@ -2,6 +2,7 @@
 
 from tjsp_cjsg.casos_de_uso.apoio import agora, tabela
 from tjsp_cjsg.casos_de_uso.conta.apoio import email_valido, hash_senha, senha_valida
+from tjsp_cjsg.casos_de_uso.conta.ler_cortesia import PK as PK_CORTESIA, LerCortesia
 from tjsp_cjsg.casos_de_uso.conta.link import apagar_link, gravar_link
 from tjsp_cjsg.casos_de_uso.conta.mensagem import html_confirmacao, pagina, texto_confirmacao
 from tjsp_cjsg.dominio.entidade.painel import limpar_origem
@@ -22,7 +23,7 @@ class CadastrarConta:
 
         return CadastrarConta(repositorio, correio or obter())
 
-    def executar(self, email: str, senha: str, aceite: bool = False, origem: object = None) -> str:
+    def executar(self, email: str, senha: str, aceite: bool = False, origem: object = None, cortesia: object = None) -> str:
         if aceite is not True:
             raise AuthError("Aceite os termos e a política de privacidade para criar a conta.")
         address = email_valido(email)
@@ -43,9 +44,15 @@ class CadastrarConta:
         origem_limpa = limpar_origem(origem)
         if origem_limpa:
             perfil["origem"] = origem_limpa
+        link = LerCortesia(self.repositorio).executar(cortesia)
+        if link:
+            perfil["cortesia"] = link["token"]
+            perfil["franquiaInicial"] = link["mensagens"]
         saved = self.repositorio.put(perfil, if_absent=True)
         if not saved:
             raise AuthError("Já existe uma conta com este e-mail.", 409)
+        if link:
+            self.repositorio.somar(PK_CORTESIA, link["token"], "cadastros")
         token = gravar_link(self.repositorio, address, "confirmacao")
         link = pagina("/confirmar", token)
         try:
@@ -62,5 +69,7 @@ class CadastrarConta:
         return address
 
 
-def signup(email: str, password: str, store: Store | None = None, *, aceite: bool = False, origem: object = None) -> str:
-    return CadastrarConta.criar(tabela(store)).executar(email, password, aceite, origem)
+def signup(
+    email: str, password: str, store: Store | None = None, *, aceite: bool = False, origem: object = None, cortesia: object = None
+) -> str:
+    return CadastrarConta.criar(tabela(store)).executar(email, password, aceite, origem, cortesia)

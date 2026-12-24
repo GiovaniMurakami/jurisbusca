@@ -9,6 +9,7 @@ from tjsp_cjsg.casos_de_uso.conta.entrar import Entrar
 from tjsp_cjsg.casos_de_uso.conta.exigir_senha_nova import ExigirSenhaNova
 from tjsp_cjsg.casos_de_uso.conta.exigir_termos import ExigirTermos
 from tjsp_cjsg.casos_de_uso.conta.identificar_sessao import IdentificarSessao
+from tjsp_cjsg.casos_de_uso.conta.ler_cortesia import LerCortesia
 from tjsp_cjsg.casos_de_uso.conta.ler_termos import LerTermos
 from tjsp_cjsg.casos_de_uso.conta.pedir_redefinicao import PedirRedefinicao
 from tjsp_cjsg.casos_de_uso.conta.redefinir_senha import RedefinirSenha
@@ -20,6 +21,10 @@ from tjsp_cjsg.composicao.repositorios import obter
 
 def cadastrar_conta() -> CadastrarConta:
     return CadastrarConta.criar(obter())
+
+
+def ler_cortesia() -> LerCortesia:
+    return LerCortesia.criar(obter())
 
 
 def entrar() -> Entrar:

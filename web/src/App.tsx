@@ -6,6 +6,7 @@ import { Compartilhada } from "./Compartilhada";
 import { Cookies } from "./Cookies";
 import { Aceite, Conexao, Termos } from "./Documentos";
 import { Privacidade } from "./Privacidade";
+import { guardarCortesia } from "./cortesia";
 import { Confirmar, Redefinir, TrocarSenha } from "./Email";
 import { Landing } from "./Landing";
 import { Login } from "./Login";
@@ -104,6 +105,15 @@ export function App() {
     pagina = <Redefinir onEnter={entrar} onHome={() => go("/")} />;
   } else if (path === "/convite") {
     pagina = <Convite onSeguir={() => go("/app")} />;
+  } else if (path === "/cortesia") {
+    pagina = (
+      <Cortesia
+        onSeguir={() => {
+          setCriarConta(estado !== "dentro");
+          go(estado === "dentro" ? "/app" : "/entrar");
+        }}
+      />
+    );
   } else if (path === "/mcp") {
     pagina = <Conexao onHome={() => go("/")} onAbrir={go} />;
   } else if (path === "/termos") {
@@ -163,6 +173,18 @@ function Convite({ onSeguir }: { onSeguir: () => void }) {
     const token = new URLSearchParams(window.location.search).get("token");
     if (token) {
       guardarConvite(token);
+    }
+    onSeguir();
+  }, [onSeguir]);
+  return <EsqueletoEntrada />;
+}
+
+/** O link de cortesia do painel guarda o token e abre o cadastro; o token segue no POST /signup. */
+function Cortesia({ onSeguir }: { onSeguir: () => void }) {
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("token");
+    if (token) {
+      guardarCortesia(token);
     }
     onSeguir();
   }, [onSeguir]);

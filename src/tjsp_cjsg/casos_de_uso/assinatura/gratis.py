@@ -16,14 +16,19 @@ def mes_seguinte(data: datetime) -> datetime:
 
 
 def conceder_gratis(table: Store, item: dict) -> dict:
-    """Abre o mês grátis. Quem já estava no grátis segue no mesmo dia de renovação."""
+    """Abre o mês grátis. Quem já estava no grátis segue no mesmo dia de renovação.
+
+    A conta cadastrada por um link de cortesia abre o primeiro mês com a franquia do link, uma vez só.
+    """
     agora = datetime.now(timezone.utc).replace(microsecond=0)
     anterior = fim_do_periodo(item) if item.get("plano") == GRATIS else None
     fim = anterior or agora
     while fim <= agora:
         fim = mes_seguinte(fim)
+    inicial = int(item.pop("franquiaInicial", 0) or 0) if not item.get("plano") else 0
+    item.pop("franquiaInicial", None)
     item["plano"] = GRATIS
-    item["franquia"] = franquia_de(PLANOS[GRATIS])
+    item["franquia"] = inicial or franquia_de(PLANOS[GRATIS])
     item["usadas"] = 0
     item["periodoFim"] = fim.isoformat(timespec="seconds")
     item["renova"] = True

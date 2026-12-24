@@ -85,6 +85,26 @@ h1 {
 
 .cartao .linha { margin: 0 0 16px; }
 
+.cartao .cortesia-aviso {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -6px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 122, 255, 0.08);
+  color: #0a4fa8;
+  font-size: 14px;
+  font-weight: 590;
+}
+
+.cartao .cortesia-aviso svg { flex: none; width: 18px; height: 18px; }
+
+:root[data-tema="escuro"] .cartao .cortesia-aviso {
+  background: rgba(10, 132, 255, 0.16);
+  color: #8cc4ff;
+}
+
 label {
   margin-top: 8px;
   font-size: 13px;

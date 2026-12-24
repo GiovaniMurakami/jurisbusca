@@ -255,6 +255,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TermosPublicos"
+  /cortesia:
+    get:
+      tags: [conta]
+      summary: Informa quantas mensagens um link de cortesia dá
+      operationId: lerCortesia
+      security: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        "200":
+          description: O link vale. A página mostra as mensagens no cadastro.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mensagens, validade]
+                properties:
+                  mensagens:
+                    type: integer
+                  validade:
+                    type: string
+                    description: Fim da validade do link, ou vazio sem prazo.
+        "404":
+          description: Link inexistente, vencido, desativado ou esgotado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
   /eventos:
     post:
       tags: [painel]
@@ -1064,6 +1097,12 @@ components:
             aceite:
               type: boolean
               description: Aceite da versão vigente dos termos e da política de privacidade.
+            cortesia:
+              type: string
+              maxLength: 64
+              description: >-
+                Token de um link de cortesia criado no painel. Se o link vale, o primeiro mês do Grátis
+                abre com as mensagens do link, uma vez só. Link vencido, desativado ou esgotado é ignorado.
     TermosPublicos:
       type: object
       required: [versao, contato]
