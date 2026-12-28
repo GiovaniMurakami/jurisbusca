@@ -1,4 +1,4 @@
-"""Rota pública da 1ª busca sem login."""
+"""Rota pública da busca sem login, até 10 pesquisas por dia."""
 
 from __future__ import annotations
 

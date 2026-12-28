@@ -107,7 +107,7 @@ export function Landing({
                 <ul className="garantias">
                   <li>
                     <Icon nome="check" />
-                    1 busca grátis sem conta
+                    10 buscas grátis por dia, sem conta
                   </li>
                   <li>
                     <Icon nome="check" />
