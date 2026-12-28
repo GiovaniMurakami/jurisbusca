@@ -1,0 +1,131 @@
+/* Busca gratuita na home, sem conta. */
+.busca-gratis {
+  display: grid;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.busca-gratis-barra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: stretch;
+  padding: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+}
+
+.busca-gratis-barra input {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  font-size: 16px;
+}
+
+.busca-gratis-barra input:focus { outline: none; }
+
+.busca-gratis-barra .cta-principal {
+  min-height: 48px;
+  padding: 0 18px;
+}
+
+.busca-gratis-exemplos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.busca-gratis-exemplos button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(29, 78, 216, 0.18);
+  border-radius: 980px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.busca-gratis-exemplos button:hover { background: #eff6ff; }
+
+.busca-gratis-resultado,
+.busca-gratis-cta,
+.busca-gratis-modal {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 18px;
+  background: #fff;
+}
+
+.busca-gratis-resumo {
+  margin: 0;
+  color: #6e6e73;
+  font-size: 14px;
+  font-weight: 590;
+}
+
+.busca-gratis-texto,
+.busca-gratis-aviso,
+.busca-gratis-cta p,
+.busca-gratis-modal p {
+  margin: 0;
+  color: #515154;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.busca-gratis-decisao {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.busca-gratis-decisao:first-of-type { border-top: 0; padding-top: 0; }
+
+.busca-gratis-cta h3,
+.busca-gratis-modal h3 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+
+:root[data-tema="escuro"] {
+  .busca-gratis-barra {
+    background: #1c1c1e;
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .busca-gratis-barra input { color: #f5f5f7; }
+
+  .busca-gratis-exemplos button,
+  .busca-gratis-resultado,
+  .busca-gratis-decisao,
+  .busca-gratis-cta,
+  .busca-gratis-modal {
+    background: #2c2c2e;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #f5f5f7;
+  }
+
+  .busca-gratis-exemplos button:hover { background: #3a3a3c; }
+
+  .busca-gratis-resumo,
+  .busca-gratis-aviso,
+  .busca-gratis-cta p,
+  .busca-gratis-modal p { color: #c7c7cc; }
+}

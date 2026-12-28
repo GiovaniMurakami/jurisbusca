@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from tjsp_cjsg.casos_de_uso.consulta.busca_real import eh_busca_real
 from tjsp_cjsg.casos_de_uso.consulta.contexto import (
     _andamento,
     _anterior_ementa,
@@ -186,6 +187,8 @@ def _gravar_troca(
     filtros: dict | None,
     etapa: str,
 ) -> dict:
+    busca = _desfecho.get() or montar_desfecho(tribunal, "conversa")
+    consumiu = eh_busca_real(busca)
     saved = casos.registrar_troca().executar(
         email,
         conversation_id,
@@ -196,5 +199,6 @@ def _gravar_troca(
         filtros=filtros,
         etapa=etapa,
     )
-    casos.registrar_mensagem().executar(email, busca=_desfecho.get() or montar_desfecho(tribunal, "conversa"))
-    return responder(200, saved)
+    if consumiu:
+        casos.registrar_mensagem().executar(email, busca=busca)
+    return responder(200, {**saved, "consumiuBusca": consumiu})

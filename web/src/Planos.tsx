@@ -102,7 +102,23 @@ function notaDoPreco(plano: Plano, minimo: number) {
   if (plano.gratuito) {
     return "sem cartão";
   }
+  if (plano.descontoPrimeiroMes && plano.primeiroMesCentavos != null) {
+    const cheio = plano.por_usuario
+      ? `${reais(plano.centavos)} por usuário/mês a partir do 2º · mín. ${minimo}`
+      : `${reais(plano.centavos)}/mês a partir do 2º`;
+    return `1º mês com ${plano.descontoPrimeiroMes}% OFF · ${cheio}`;
+  }
   return plano.por_usuario ? `por usuário/mês · mín. ${minimo}` : "por mês";
+}
+
+function precoEmDestaque(plano: Plano, usuarios: number) {
+  if (plano.gratuito) {
+    return reais(0);
+  }
+  if (plano.primeiroMesCentavos != null) {
+    return reais(plano.primeiroMesCentavos * (plano.por_usuario ? usuarios : 1));
+  }
+  return reais(plano.centavos * (plano.por_usuario ? usuarios : 1));
 }
 
 /** Quatro faixas em todo cartão: o nome, o preço, os recursos e a ação. Na página, elas se alinham entre os cartões. */
@@ -138,7 +154,12 @@ function CartaoDePlano({
         </p>
       </div>
       <div className="plano-preco">
-        <p className="preco">{reais(plano.centavos)}</p>
+        <p className="preco">{precoEmDestaque(plano, usuarios)}</p>
+        {plano.descontoPrimeiroMes && !plano.gratuito ? (
+          <p className="plano-riscado" aria-label={`Preço regular ${reais(plano.centavos)}`}>
+            de {reais(plano.centavos)}
+          </p>
+        ) : null}
         <p className="plano-nota">{notaDoPreco(plano, minimo)}</p>
       </div>
       <ul className="plano-recursos">
@@ -174,7 +195,11 @@ function CartaoDePlano({
               </button>
             </div>
             <p className="plano-total">
-              {reais(plano.centavos * usuarios)}/mês · {((plano.mensagens ?? 0) * usuarios).toLocaleString("pt-BR")} mensagens
+              {plano.primeiroMesCentavos != null
+                ? `${reais(plano.primeiroMesCentavos * usuarios)} no 1º mês · depois ${reais(plano.centavos * usuarios)}/mês`
+                : `${reais(plano.centavos * usuarios)}/mês`}
+              {" · "}
+              {((plano.mensagens ?? 0) * usuarios).toLocaleString("pt-BR")} mensagens
             </p>
           </div>
         ) : null}
@@ -197,7 +222,7 @@ function CartaoDePlano({
               <Esqueleto className="esqueleto-no-botao" />
             ) : (
               <>
-                Assinar
+                {plano.descontoPrimeiroMes ? `Assinar com ${plano.descontoPrimeiroMes}% OFF` : "Assinar"}
                 <Icon nome="seta" />
               </>
             )}
