@@ -15,7 +15,7 @@ class _Stripe:
         self.quantidades: list[int] = []
         self.quantidade = 3
 
-    def checkout(self, *, email: str, plano, retorno: str, customer_id: str, quantidade: int = 1) -> str:
+    def checkout(self, *, email: str, plano, retorno: str, customer_id: str, quantidade: int = 1, cupom: str | None = None) -> str:
         self.quantidades.append(quantidade)
         return "https://checkout.stripe.com/c/pay/cs_escritorio"
 

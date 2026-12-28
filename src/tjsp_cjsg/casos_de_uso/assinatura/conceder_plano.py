@@ -40,4 +40,6 @@ def conceder_plano(
         item.pop("usuarios", None)
     if not mesmo:
         item["usadas"] = 0
+    if not plano.gratuito and plano.id != "bypass":
+        item["teveAssinaturaPaga"] = True
     table.put(item)

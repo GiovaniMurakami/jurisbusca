@@ -46,10 +46,13 @@ LIMITES = {
     "consulta": 48,
     # Pela borda do CloudFront muita gente divide o mesmo IP; o evento do site é só um contador.
     "evento": 600,
+    # A 1ª busca sem login: rajada curta por IP, além do teto de 1 busca real no caso de uso.
+    "anonima": 20,
 }
 MSG_TENTATIVAS = "Muitas tentativas. Tente novamente em 15 minutos."
 MSG_REQUISICOES = "Muitas requisições. Tente novamente em 15 minutos."
 MSG_CONSULTAS = "Muitas consultas. Tente novamente em 15 minutos."
+MSG_ANONIMA = "Muitas buscas anônimas. Tente novamente em 15 minutos."
 
 _CABECALHOS = {
     "content-security-policy": (
@@ -105,6 +108,8 @@ def regra(method: str, path: str) -> tuple[str, str] | None:
         return "conta", MSG_TENTATIVAS
     if method == "POST" and path == "/eventos":
         return "evento", MSG_REQUISICOES
+    if method == "POST" and path == "/busca-anonima":
+        return "anonima", MSG_ANONIMA
     if method == "POST" and (path in {"", "/", "/mcp"} or path.endswith("/messages")):
         return "consulta", MSG_CONSULTAS
     if method in {"POST", "DELETE"}:
@@ -143,6 +148,8 @@ def reservar(bucket: str, chaves: list[str], *, store: Store | None = None) -> d
 def _mensagem(bucket: str) -> str:
     if bucket == "consulta":
         return MSG_CONSULTAS
+    if bucket == "anonima":
+        return MSG_ANONIMA
     if bucket in {"leitura", "andamento", "evento"}:
         return MSG_REQUISICOES
     return MSG_TENTATIVAS

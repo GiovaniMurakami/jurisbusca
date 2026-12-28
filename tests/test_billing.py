@@ -19,8 +19,9 @@ class _Stripe:
     def __init__(self) -> None:
         self.checkout_email = ""
 
-    def checkout(self, *, email: str, plano, retorno: str, customer_id: str, quantidade: int = 1) -> str:
+    def checkout(self, *, email: str, plano, retorno: str, customer_id: str, quantidade: int = 1, cupom: str | None = None) -> str:
         self.checkout_email = email
+        self.cupom = cupom
         assert plano.id == "profissional"
         assert quantidade == 1
         assert retorno.startswith("https://")
@@ -284,7 +285,23 @@ def test_an_unlimited_grant_lasts_until_the_period_changes():
 
 
 def test_a_finite_allowance_stops_the_next_message(monkeypatch):
-    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda pergunta, sessao, documento="": "resposta")
+    def busca(params, **_kwargs):
+        return {
+            "total": 1,
+            "busca_ampla": False,
+            "filtros": {"ementa": params.ementa},
+            "decisoes": [
+                {
+                    "processo": "1000000-00.2024.8.26.0100",
+                    "classe": "Apelação Cível",
+                    "ementa": "DANO MORAL.",
+                    "link": "https://esaj.tjsp.jus.br/cjsg/getArquivo.do?cdAcordao=1&cdForo=0",
+                }
+            ],
+        }
+
+    monkeypatch.setattr("tjsp_cjsg.chat.perguntar", lambda *a, **k: "não deveria ir ao modelo")
+    monkeypatch.setattr("tjsp_cjsg.infra.api.leitura.search", busca)
     token = _conta()
     conceder_plano(
         "ana@example.com",
@@ -295,10 +312,21 @@ def test_a_finite_allowance_stops_the_next_message(monkeypatch):
         franquia=1,
     )
     conversation_id = json.loads(_request("POST", "/conversations", cookie=token)["body"])["id"]
-    first = _request("POST", f"/conversations/{conversation_id}/messages", {"pergunta": "uma"}, cookie=token)
-    second = _request("POST", f"/conversations/{conversation_id}/messages", {"pergunta": "duas"}, cookie=token)
+    first = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "danos morais em 2024"},
+        cookie=token,
+    )
+    second = _request(
+        "POST",
+        f"/conversations/{conversation_id}/messages",
+        {"pergunta": "erro médico em 2024"},
+        cookie=token,
+    )
 
     assert first["statusCode"] == 200
+    assert json.loads(first["body"])["consumiuBusca"] is True
     assert second["statusCode"] == 402
     assert "acabaram" in json.loads(second["body"])["erro"]
 

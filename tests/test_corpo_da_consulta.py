@@ -40,7 +40,9 @@ def test_chat_keeps_a_long_enough_session(monkeypatch):
 
     body = json.loads(response["body"])
     assert response["statusCode"] == 200
-    assert body == {"resposta": "ok:erro médico", "sessao": sessao}
+    assert body["resposta"] == "ok:erro médico"
+    assert body["sessao"] == sessao
+    assert body["consumiuBusca"] is False
 
 
 def test_chat_accepts_a_document_without_a_question(monkeypatch):

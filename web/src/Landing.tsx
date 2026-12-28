@@ -4,7 +4,7 @@ import { BlurReveal } from "@/components/blur-reveal";
 import { Wordmark } from "./brand";
 import { Rodape } from "./Documentos";
 import { Icon } from "./icons";
-import { Demonstracao } from "./landing/Demonstracao";
+import { BuscaGratis } from "./landing/BuscaGratis";
 import { Revelar, item } from "./landing/Animado";
 import { Perguntas } from "./landing/Perguntas";
 import { Cobertura, Recursos } from "./landing/Secoes";
@@ -87,25 +87,36 @@ export function Landing({
             <motion.p className="lead" variants={item}>
               Jurisprudência do TJSP, outros TJs e 24 TRTs, com a ementa oficial inteira e o link do acórdão.
             </motion.p>
-            <motion.div className="chamadas" variants={item}>
-              {principal}
-            </motion.div>
-            {dentro ? null : (
-              <motion.ul className="garantias" variants={item}>
-                <li>
-                  <Icon nome="check" />
-                  10 pesquisas grátis por mês
-                </li>
-                <li>
-                  <Icon nome="check" />
-                  Sem cartão
-                </li>
-              </motion.ul>
+            {dentro ? (
+              <motion.div className="chamadas" variants={item}>
+                {principal}
+              </motion.div>
+            ) : (
+              <motion.div variants={item}>
+                <BuscaGratis
+                  onCriar={onCriar}
+                  onAssinar={() => {
+                    medir("planos");
+                    document.getElementById("planos")?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                />
+                <ul className="garantias">
+                  <li>
+                    <Icon nome="check" />
+                    1 busca grátis sem conta
+                  </li>
+                  <li>
+                    <Icon nome="check" />
+                    Depois, 10 por mês sem cartão
+                  </li>
+                  <li>
+                    <Icon nome="check" />
+                    1º mês com 90% OFF
+                  </li>
+                </ul>
+              </motion.div>
             )}
           </motion.div>
-          <Revelar atraso={0.2}>
-            <Demonstracao />
-          </Revelar>
         </section>
 
         <Cobertura />

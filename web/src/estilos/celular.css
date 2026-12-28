@@ -129,6 +129,12 @@
   .limite { align-items: flex-start; }
 
   .faixa { padding-top: 48px; }
+
+  .busca-gratis-barra {
+    grid-template-columns: 1fr;
+  }
+
+  .busca-gratis-barra .cta-principal { width: 100%; justify-content: center; }
 }
 
 /* Em telas estreitas o Ditar vira só o ícone, para o Enviar não descer para outra linha. */

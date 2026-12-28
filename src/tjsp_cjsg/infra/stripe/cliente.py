@@ -19,7 +19,14 @@ _TOLERANCIA = 300
 
 class StripePagamento:
     def checkout(
-        self, *, email: str, plano: Plano, retorno: str, customer_id: str, quantidade: int = 1
+        self,
+        *,
+        email: str,
+        plano: Plano,
+        retorno: str,
+        customer_id: str,
+        quantidade: int = 1,
+        cupom: str | None = None,
     ) -> str:
         price = os.environ.get(f"STRIPE_PRICE_{plano.id.upper()}") or _price_id(plano)
         form = {
@@ -39,6 +46,9 @@ class StripePagamento:
             form["customer"] = customer_id
         else:
             form["customer_email"] = email
+        # No Checkout, discounts e allow_promotion_codes são mutuamente exclusivos.
+        if cupom:
+            form["discounts[0][coupon]"] = cupom
         session = _stripe("POST", "/checkout/sessions", form)
         url = str(session.get("url") or "")
         if not url:
