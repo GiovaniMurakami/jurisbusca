@@ -1,8 +1,16 @@
 /* Busca gratuita na home, sem conta. */
+.hero-busca,
+.hero-cta {
+  margin-top: 28px;
+  width: 100%;
+  max-width: 44rem;
+}
+
 .busca-gratis {
   display: grid;
-  gap: 14px;
-  margin-top: 8px;
+  gap: 20px;
+  margin-top: 0;
+  width: 100%;
 }
 
 .busca-gratis-barra {
@@ -37,23 +45,32 @@
 }
 
 .busca-gratis-exemplos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.busca-gratis-exemplos li { min-width: 0; }
+
 .busca-gratis-exemplos button {
-  min-height: 36px;
-  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 1px solid rgba(29, 78, 216, 0.18);
   border-radius: 980px;
   background: #f8fafc;
   color: #0f172a;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
   cursor: pointer;
 }
 
@@ -103,6 +120,24 @@
   letter-spacing: -0.02em;
 }
 
+@media (max-width: 800px) {
+  .busca-gratis { gap: 14px; }
+
+  .busca-gratis-exemplos {
+    grid-template-columns: 1fr;
+  }
+
+  .busca-gratis-exemplos button {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+
+@media (min-width: 801px) and (max-width: 960px) {
+  .busca-gratis-exemplos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  .busca-gratis-exemplos button { font-size: 12.5px; padding: 8px 10px; }
+}
 
 :root[data-tema="escuro"] {
   .busca-gratis-barra {

@@ -87,12 +87,16 @@ export function Landing({
             <motion.p className="lead" variants={item}>
               Jurisprudência do TJSP, outros TJs e 24 TRTs, com a ementa oficial inteira e o link do acórdão.
             </motion.p>
-            {dentro ? (
-              <motion.div className="chamadas" variants={item}>
+            {carregandoConta ? (
+              <motion.div className="chamadas hero-cta" variants={item}>
+                {principal}
+              </motion.div>
+            ) : dentro ? (
+              <motion.div className="chamadas hero-cta" variants={item}>
                 {principal}
               </motion.div>
             ) : (
-              <motion.div variants={item}>
+              <motion.div className="hero-busca" variants={item}>
                 <BuscaGratis
                   onCriar={onCriar}
                   onAssinar={() => {

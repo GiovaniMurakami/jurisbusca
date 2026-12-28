@@ -211,6 +211,11 @@
   background: #0a84ff;
 }
 
+/* Com o banner visível, o rodapé da página pública ganha folga para não ficar coberto. */
+body:has(.cookies) .inicio {
+  padding-bottom: calc(200px + env(safe-area-inset-bottom));
+}
+
 /* Na página pública, o aviso vira uma faixa baixa na base da tela e não cobre a demonstração da hero. */
 @media (min-width: 720px) {
   body:has(.inicio) .cookies-aviso {
@@ -231,6 +236,10 @@
   body:has(.inicio) .cookies-aviso .cookies-texto strong { display: none; }
 
   body:has(.inicio) .cookies-aviso .cookies-acoes { flex: none; flex-wrap: nowrap; }
+
+  body:has(.cookies-aviso) .inicio {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
 }
 
 /* No celular o banner não cobre o Enviar nem o Entrar: dentro do app e do login ele sobe para o topo e fica mais compacto. */
