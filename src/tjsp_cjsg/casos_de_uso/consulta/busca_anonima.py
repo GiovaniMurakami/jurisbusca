@@ -1,4 +1,4 @@
-"""Uma busca pública sem login: 1 consulta real concluída por IP/sessão na janela."""
+"""Busca pública sem login: até 10 consultas reais por IP/sessão no dia."""
 
 from __future__ import annotations
 
@@ -17,12 +17,17 @@ from tjsp_cjsg.infra.api.leitura import resposta_lida
 from tjsp_cjsg.infra.busca.pesquisa import SearchParams, search
 from tjsp_cjsg.infra.busca.sinal import tipo_da_falha
 
-# Uma busca real por dia; o TTL cobre a janela.
+# Dez buscas reais por dia; o TTL cobre a janela.
 JANELA = 24 * 60 * 60
-LIMITE_TENTATIVAS = 12
+LIMITE_DIARIO = 10
+LIMITE_TENTATIVAS = 40
 _PREFIXO_CORTE = re.compile(
     r"^\s*(TJ[A-Z]{2}|TRT-?\d{1,2}|TRT\s*\d{1,2})\s*[—\-–:]\s*",
     re.IGNORECASE,
+)
+_MSG_ESGOTADA = (
+    "As 10 pesquisas de hoje sem conta acabaram. "
+    "Crie uma conta grátis ou ative o 1º mês com 90% OFF."
 )
 
 
@@ -37,43 +42,70 @@ class BuscaAnonima:
     def executar(self, pergunta: str, *, tribunal: str, ip: str, sessao: str) -> dict:
         chave = self._chave(ip, sessao)
         self._reservar_tentativa(chave)
-        if self._ja_consumiu(chave):
-            raise AuthError(
-                "Você já usou a busca gratuita sem conta. Crie uma conta grátis ou ative o 1º mês com 90% OFF.",
-                402,
-            )
+        usadas = self._usadas(chave)
+        if usadas >= LIMITE_DIARIO:
+            raise AuthError(_MSG_ESGOTADA, 402)
         corte, tema = self._cortar(pergunta, tribunal)
         leitura = ler_pergunta(tema, {}, corte) or {}
         if not tem_busca(leitura) and self._tem_tema(tema):
             leitura = {"ementa": self._ementa_curta(tema)}
         if not tem_busca(leitura) or not self._tem_tema(" ".join(leitura.values())):
-            return {
-                "consumiu": False,
-                "precisaRefinar": True,
-                "tribunal": corte,
-                "texto": (
+            return self._resposta(
+                consumiu=False,
+                precisa_refinar=True,
+                tribunal=corte,
+                texto=(
                     "Para pesquisar sem conta, diga o tema com algumas palavras "
                     "(por exemplo: dano moral atraso de voo). "
                     f"{AVISO_SEM_COBRANCA}"
                 ),
-                "decisoes": [],
-                "total": 0,
-            }
+                decisoes=[],
+                total=0,
+                usadas=usadas,
+            )
         busca, texto, decisoes = self._consultar(leitura, corte)
         consumiu = eh_busca_real(busca)
         if consumiu:
-            self._marcar_consumo(chave)
+            usadas = self._marcar_consumo(chave)
         if not consumiu:
             texto = f"{texto}\n\n{AVISO_SEM_COBRANCA}".strip()
-        return {
+        return self._resposta(
+            consumiu=consumiu,
+            precisa_refinar=not consumiu,
+            tribunal=corte,
+            texto=texto,
+            decisoes=decisoes[:3],
+            total=int(busca.get("total") or len(decisoes) or 0),
+            usadas=usadas,
+            status=str(busca.get("status") or ""),
+        )
+
+    def _resposta(
+        self,
+        *,
+        consumiu: bool,
+        precisa_refinar: bool,
+        tribunal: str,
+        texto: str,
+        decisoes: list[dict],
+        total: int,
+        usadas: int,
+        status: str = "",
+    ) -> dict:
+        corpo = {
             "consumiu": consumiu,
-            "precisaRefinar": not consumiu,
-            "tribunal": corte,
+            "precisaRefinar": precisa_refinar,
+            "tribunal": tribunal,
             "texto": texto,
-            "decisoes": decisoes[:3],
-            "total": int(busca.get("total") or len(decisoes) or 0),
-            "status": str(busca.get("status") or ""),
+            "decisoes": decisoes,
+            "total": total,
+            "usadas": usadas,
+            "restantes": max(LIMITE_DIARIO - usadas, 0),
+            "limite": LIMITE_DIARIO,
         }
+        if status:
+            corpo["status"] = status
+        return corpo
 
     def _consultar(self, leitura: dict[str, str], corte: str) -> tuple[dict, str, list[dict]]:
         pedido = SearchParams(
@@ -141,21 +173,36 @@ class BuscaAnonima:
         base = f"{(ip or 'desconhecido').strip().lower()}|{(sessao or '').strip().lower()}"
         return hashlib.sha256(base.encode()).hexdigest()[:40]
 
-    def _ja_consumiu(self, chave: str) -> bool:
+    def _item_vigente(self, chave: str) -> dict | None:
         item = self.repositorio.get(f"ANON#{chave}", "BUSCA")
-        if item is None:
-            return False
-        return int(item.get("expira") or 0) > int(time.time())
+        if item is None or int(item.get("expira") or 0) <= int(time.time()):
+            return None
+        return item
 
-    def _marcar_consumo(self, chave: str) -> None:
+    def _usadas(self, chave: str) -> int:
+        item = self._item_vigente(chave)
+        if item is None:
+            return 0
+        if "hits" in item:
+            return int(item.get("hits") or 0)
+        return 1
+
+    def _marcar_consumo(self, chave: str) -> int:
         agora = int(time.time())
-        expira = agora + JANELA
+        item = self._item_vigente(chave)
+        if item is None:
+            usadas = 1
+            expira = agora + JANELA
+        else:
+            usadas = self._usadas(chave) + 1
+            expira = int(item["expira"])
         self.repositorio.put(
-            {"pk": f"ANON#{chave}", "sk": "BUSCA", "expira": expira, "ttl": expira, "em": agora}
+            {"pk": f"ANON#{chave}", "sk": "BUSCA", "hits": usadas, "expira": expira, "ttl": expira, "em": agora}
         )
+        return usadas
 
     def _reservar_tentativa(self, chave: str) -> None:
-        """Corta rajadas automatizadas mesmo antes da 1ª busca concluir."""
+        """Corta rajadas automatizadas mesmo antes da busca concluir."""
         agora = int(time.time())
         pk = f"ANON#{chave}"
         item = self.repositorio.get(pk, "TENTATIVA")

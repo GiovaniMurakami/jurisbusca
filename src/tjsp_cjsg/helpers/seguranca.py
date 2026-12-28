@@ -46,7 +46,7 @@ LIMITES = {
     "consulta": 48,
     # Pela borda do CloudFront muita gente divide o mesmo IP; o evento do site é só um contador.
     "evento": 600,
-    # A 1ª busca sem login: rajada curta por IP, além do teto de 1 busca real no caso de uso.
+    # A busca sem login: rajada curta por IP, além do teto de 10 buscas reais por dia.
     "anonima": 20,
 }
 MSG_TENTATIVAS = "Muitas tentativas. Tente novamente em 15 minutos."

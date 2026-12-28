@@ -12,6 +12,9 @@ const EXEMPLOS = [
 ] as const;
 
 const SESSAO_CHAVE = "jurisbusca-busca-anonima";
+const COTA_CHAVE = `${SESSAO_CHAVE}:cota`;
+const LIMITE_DIARIO = 10;
+const JANELA_MS = 24 * 60 * 60 * 1000;
 
 type DecisaoAnonima = {
   processo: string;
@@ -30,18 +33,50 @@ type Resultado = {
   texto: string;
   decisoes: DecisaoAnonima[];
   total: number;
+  usadas?: number;
+  restantes?: number;
+  limite?: number;
 };
 
 function sessaoAnonima() {
   try {
-    const atual = sessionStorage.getItem(SESSAO_CHAVE);
-    if (atual) return atual;
+    const atual = localStorage.getItem(SESSAO_CHAVE) || sessionStorage.getItem(SESSAO_CHAVE);
+    if (atual) {
+      localStorage.setItem(SESSAO_CHAVE, atual);
+      return atual;
+    }
     const nova = crypto.randomUUID();
-    sessionStorage.setItem(SESSAO_CHAVE, nova);
+    localStorage.setItem(SESSAO_CHAVE, nova);
     return nova;
   } catch {
     return crypto.randomUUID();
   }
+}
+
+function lerRestantes(): number | null {
+  try {
+    const bruto = localStorage.getItem(COTA_CHAVE);
+    if (!bruto) return null;
+    const cota = JSON.parse(bruto) as { restantes?: number; ate?: number };
+    if (!cota.ate || cota.ate <= Date.now()) return null;
+    return typeof cota.restantes === "number" ? cota.restantes : null;
+  } catch {
+    return null;
+  }
+}
+
+function gravarRestantes(restantes: number) {
+  try {
+    localStorage.setItem(COTA_CHAVE, JSON.stringify({ restantes, ate: Date.now() + JANELA_MS }));
+  } catch {
+    /* a cota do servidor continua valendo */
+  }
+}
+
+function textoRestantes(restantes: number) {
+  if (restantes <= 0) return "As 10 pesquisas de hoje sem conta acabaram.";
+  if (restantes === 1) return "Resta 1 pesquisa hoje sem conta.";
+  return `Restam ${restantes} pesquisas hoje sem conta.`;
 }
 
 function precoPrimeiroMes(centavos: number) {
@@ -71,22 +106,23 @@ export function BuscaGratis({
   const [pergunta, setPergunta] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [restantes, setRestantes] = useState(LIMITE_DIARIO);
   const [bloqueado, setBloqueado] = useState(false);
   const [erro, setErro] = useState("");
   const entrada = PLANOS_PADRAO.find((plano) => plano.id === "entrada") ?? PLANOS_PADRAO[1];
 
   useEffect(() => {
-    if (sessionStorage.getItem(`${SESSAO_CHAVE}:esgotada`) === "1") {
-      setBloqueado(true);
-    }
+    const guardado = lerRestantes();
+    if (guardado === null) return;
+    setRestantes(guardado);
+    if (guardado <= 0) setBloqueado(true);
   }, []);
 
   async function pesquisar(texto: string, tribunal = "") {
     const tema = texto.trim();
-    if (!tema || carregando) return;
+    if (!tema || carregando || bloqueado) return;
     setCarregando(true);
     setErro("");
-    setBloqueado(false);
     try {
       const payload = await api<Resultado>("/busca-anonima", {
         method: "POST",
@@ -94,14 +130,16 @@ export function BuscaGratis({
       });
       setResultado(payload);
       setPergunta(tema);
-      if (payload.consumiu) {
-        sessionStorage.setItem(`${SESSAO_CHAVE}:esgotada`, "1");
+      if (typeof payload.restantes === "number") {
+        setRestantes(payload.restantes);
+        gravarRestantes(payload.restantes);
+        if (payload.restantes <= 0) setBloqueado(true);
       }
     } catch (falha) {
       if (falha instanceof ApiError && falha.status === 402) {
         setBloqueado(true);
-        setResultado(null);
-        sessionStorage.setItem(`${SESSAO_CHAVE}:esgotada`, "1");
+        setRestantes(0);
+        gravarRestantes(0);
         return;
       }
       setErro(falha instanceof Error ? falha.message : "Não foi possível pesquisar.");
@@ -127,17 +165,21 @@ export function BuscaGratis({
           value={pergunta}
           onChange={(event) => setPergunta(event.target.value)}
           placeholder="Pesquise jurisprudência sem criar conta"
-          disabled={carregando}
+          disabled={carregando || bloqueado}
           autoComplete="off"
         />
-        <button type="submit" className="cta-principal" disabled={carregando || !pergunta.trim()}>
+        <button type="submit" className="cta-principal" disabled={carregando || bloqueado || !pergunta.trim()}>
           <span>{carregando ? "Consultando…" : "Pesquisar"}</span>
         </button>
       </form>
       <ul className="busca-gratis-exemplos" aria-label="Exemplos de pesquisa">
         {EXEMPLOS.map((exemplo) => (
           <li key={exemplo.rotulo}>
-            <button type="button" disabled={carregando} onClick={() => void pesquisar(exemplo.pergunta, exemplo.tribunal)}>
+            <button
+              type="button"
+              disabled={carregando || bloqueado}
+              onClick={() => void pesquisar(exemplo.pergunta, exemplo.tribunal)}
+            >
               {exemplo.rotulo}
             </button>
           </li>
@@ -149,8 +191,15 @@ export function BuscaGratis({
         </p>
       ) : null}
       {bloqueado ? <ConviteConta onCriar={onCriar} onAssinar={onAssinar} entrada={entrada} /> : null}
-      {resultado && !bloqueado ? (
-        <ResultadoAnonimo resultado={resultado} onCriar={onCriar} onAssinar={onAssinar} entrada={entrada} />
+      {resultado ? (
+        <ResultadoAnonimo
+          resultado={resultado}
+          restantes={restantes}
+          bloqueado={bloqueado}
+          onCriar={onCriar}
+          onAssinar={onAssinar}
+          entrada={entrada}
+        />
       ) : null}
     </div>
   );
@@ -158,11 +207,15 @@ export function BuscaGratis({
 
 function ResultadoAnonimo({
   resultado,
+  restantes,
+  bloqueado,
   onCriar,
   onAssinar,
   entrada,
 }: {
   resultado: Resultado;
+  restantes: number;
+  bloqueado: boolean;
   onCriar: () => void;
   onAssinar: () => void;
   entrada: (typeof PLANOS_PADRAO)[number];
@@ -180,8 +233,13 @@ function ResultadoAnonimo({
       ) : (
         <p className="busca-gratis-texto">{resultado.texto}</p>
       )}
-      {resultado.consumiu ? <ConviteConta onCriar={onCriar} onAssinar={onAssinar} entrada={entrada} destaque /> : null}
-      {!resultado.consumiu ? <p className="busca-gratis-aviso">{resultado.texto.includes("não consumiu") ? "Esta interação não consumiu sua busca." : null}</p> : null}
+      <p className="busca-gratis-aviso">{textoRestantes(restantes)}</p>
+      {resultado.consumiu && !bloqueado ? (
+        <ConviteConta onCriar={onCriar} onAssinar={onAssinar} entrada={entrada} destaque />
+      ) : null}
+      {!resultado.consumiu ? (
+        <p className="busca-gratis-aviso">{resultado.texto.includes("não consumiu") ? "Esta interação não consumiu sua busca." : null}</p>
+      ) : null}
     </div>
   );
 }
@@ -239,8 +297,8 @@ function ConviteConta({
   destaque?: boolean;
 }) {
   return (
-    <aside className={destaque ? "busca-gratis-cta" : "busca-gratis-modal"} role="dialog" aria-label="Continuar no JurisBusca">
-      <h3>{destaque ? "Gostou do resultado?" : "Busca gratuita usada"}</h3>
+    <div className={destaque ? "busca-gratis-cta" : "busca-gratis-modal"} role="dialog" aria-label="Continuar no JurisBusca">
+      <h3>{destaque ? "Gostou do resultado?" : "As 10 pesquisas de hoje acabaram"}</h3>
       <p>
         Crie uma conta grátis — 10 mensagens por mês, sem cartão — ou assine o 1º mês com 90% OFF
         ({precoPrimeiroMes(entrada.centavos)} no Entrada; depois {precoCheio(entrada.centavos)}/mês).
@@ -253,6 +311,6 @@ function ConviteConta({
           1º mês com 90% OFF
         </button>
       </div>
-    </aside>
+    </div>
   );
 }
