@@ -104,21 +104,27 @@ function notaDoPreco(plano: Plano, minimo: number) {
   }
   if (plano.descontoPrimeiroMes && plano.primeiroMesCentavos != null) {
     const cheio = plano.por_usuario
-      ? `${reais(plano.centavos)} por usuário/mês a partir do 2º · mín. ${minimo}`
+      ? `${reais(plano.centavos)}/usuário a partir do 2º · mín. ${minimo}`
       : `${reais(plano.centavos)}/mês a partir do 2º`;
     return `1º mês com ${plano.descontoPrimeiroMes}% OFF · ${cheio}`;
   }
   return plano.por_usuario ? `por usuário/mês · mín. ${minimo}` : "por mês";
 }
 
-function precoEmDestaque(plano: Plano, usuarios: number) {
+/** Preço do cartão: sempre na mesma base do riscado (por usuário no Escritório). */
+function precoEmDestaque(plano: Plano) {
   if (plano.gratuito) {
     return reais(0);
   }
   if (plano.primeiroMesCentavos != null) {
-    return reais(plano.primeiroMesCentavos * (plano.por_usuario ? usuarios : 1));
+    return reais(plano.primeiroMesCentavos);
   }
-  return reais(plano.centavos * (plano.por_usuario ? usuarios : 1));
+  return reais(plano.centavos);
+}
+
+function sufixoDoPreco(plano: Plano) {
+  if (plano.gratuito) return "";
+  return plano.por_usuario ? "/usuário" : "";
 }
 
 /** Quatro faixas em todo cartão: o nome, o preço, os recursos e a ação. Na página, elas se alinham entre os cartões. */
@@ -150,16 +156,24 @@ function CartaoDePlano({
       <div className="plano-topo">
         <p className="olho">
           {plano.nome}
-          {destaque ? <Badge variant="blue">Recomendado</Badge> : null}
+          {destaque ? <Badge variant="blue">Recomendado</Badge> : <span className="plano-selo-espaco" aria-hidden="true" />}
         </p>
       </div>
       <div className="plano-preco">
-        <p className="preco">{precoEmDestaque(plano, usuarios)}</p>
+        <p className="preco">
+          {precoEmDestaque(plano)}
+          {sufixoDoPreco(plano) ? <span className="plano-unidade">{sufixoDoPreco(plano)}</span> : null}
+        </p>
         {plano.descontoPrimeiroMes && !plano.gratuito ? (
-          <p className="plano-riscado" aria-label={`Preço regular ${reais(plano.centavos)}`}>
+          <p className="plano-riscado" aria-label={`Preço regular ${reais(plano.centavos)}${sufixoDoPreco(plano)}`}>
             de {reais(plano.centavos)}
+            {sufixoDoPreco(plano)}
           </p>
-        ) : null}
+        ) : (
+          <p className="plano-riscado plano-riscado-vazio" aria-hidden="true">
+            &nbsp;
+          </p>
+        )}
         <p className="plano-nota">{notaDoPreco(plano, minimo)}</p>
       </div>
       <ul className="plano-recursos">
@@ -176,23 +190,25 @@ function CartaoDePlano({
       <div className="plano-rodape">
         {plano.por_usuario ? (
           <div className="plano-usuarios">
-            <label htmlFor={`usuarios-${plano.id}`}>Usuários</label>
-            <div className="contador">
-              <button type="button" aria-label="Menos um usuário" disabled={usuarios <= minimo} onClick={() => mudar(usuarios - 1)}>
-                −
-              </button>
-              <input
-                id={`usuarios-${plano.id}`}
-                type="number"
-                inputMode="numeric"
-                min={minimo}
-                max={MAXIMO_USUARIOS}
-                value={usuarios}
-                onChange={(event) => mudar(Number(event.target.value))}
-              />
-              <button type="button" aria-label="Mais um usuário" disabled={usuarios >= MAXIMO_USUARIOS} onClick={() => mudar(usuarios + 1)}>
-                +
-              </button>
+            <div className="plano-usuarios-linha">
+              <label htmlFor={`usuarios-${plano.id}`}>Usuários</label>
+              <div className="contador">
+                <button type="button" aria-label="Menos um usuário" disabled={usuarios <= minimo} onClick={() => mudar(usuarios - 1)}>
+                  −
+                </button>
+                <input
+                  id={`usuarios-${plano.id}`}
+                  type="number"
+                  inputMode="numeric"
+                  min={minimo}
+                  max={MAXIMO_USUARIOS}
+                  value={usuarios}
+                  onChange={(event) => mudar(Number(event.target.value))}
+                />
+                <button type="button" aria-label="Mais um usuário" disabled={usuarios >= MAXIMO_USUARIOS} onClick={() => mudar(usuarios + 1)}>
+                  +
+                </button>
+              </div>
             </div>
             <p className="plano-total">
               {plano.primeiroMesCentavos != null
@@ -205,7 +221,7 @@ function CartaoDePlano({
         ) : null}
         {aviso ? <p className="erro" role="alert">{aviso}</p> : null}
         {plano.gratuito ? (
-          <RichButton color={cor} size="lg" className="w-full rounded-full" onClick={onGratis}>
+          <RichButton color={cor} size="lg" className="plano-cta w-full min-w-0 max-w-full rounded-full !px-3 !text-sm sm:!px-4 sm:!text-base" onClick={onGratis}>
             Começar grátis
             <Icon nome="seta" />
           </RichButton>
@@ -213,7 +229,7 @@ function CartaoDePlano({
           <RichButton
             color={cor}
             size="lg"
-            className="w-full rounded-full"
+            className="plano-cta w-full min-w-0 max-w-full rounded-full !px-3 !text-sm sm:!px-4 sm:!text-base"
             disabled={assinando}
             aria-busy={assinando}
             onClick={() => onAssinar(plano.id, plano.por_usuario ? usuarios : 1)}
@@ -222,7 +238,7 @@ function CartaoDePlano({
               <Esqueleto className="esqueleto-no-botao" />
             ) : (
               <>
-                {plano.descontoPrimeiroMes ? `Assinar com ${plano.descontoPrimeiroMes}% OFF` : "Assinar"}
+                {plano.descontoPrimeiroMes ? `Assinar · ${plano.descontoPrimeiroMes}% OFF` : "Assinar"}
                 <Icon nome="seta" />
               </>
             )}
