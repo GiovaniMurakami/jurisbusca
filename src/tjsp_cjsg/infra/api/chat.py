@@ -6,6 +6,7 @@ import os
 import uuid
 
 from tjsp_cjsg.casos_de_uso.conta.cookie import clear_cookie, cookie_header, read_cookie
+from tjsp_cjsg.casos_de_uso.consulta.busca_real import eh_busca_real
 from tjsp_cjsg.casos_de_uso.consulta.contexto import _desfecho, _estruturado, montar_desfecho
 from tjsp_cjsg.composicao import casos
 from tjsp_cjsg.dominio.erros import AuthError
@@ -18,6 +19,7 @@ from tjsp_cjsg.helpers.seguranca import (
     reservar,
 )
 from tjsp_cjsg.infra.api.agente import com_tribunal, erro_publico, perguntar_ao_agente
+from tjsp_cjsg.infra.api.anonima import atender_busca_anonima
 from tjsp_cjsg.infra.api.envio import enviar
 from tjsp_cjsg.infra.api.escritorio import inteiro, rotas_do_escritorio
 from tjsp_cjsg.infra.api.http import (
@@ -113,7 +115,9 @@ def _legacy(event) -> dict:
         _estruturado.set(None)
         _desfecho.set(None)
         resposta = perguntar_ao_agente(com_tribunal(pergunta, tribunal), sessao, documento)
-        casos.registrar_mensagem().executar(email, "ia", busca=_desfecho.get() or montar_desfecho(tribunal or "TJSP", "conversa"))
+        busca = _desfecho.get() or montar_desfecho(tribunal or "TJSP", "conversa")
+        if eh_busca_real(busca):
+            casos.registrar_mensagem().executar(email, "ia", busca=busca)
     except AuthError as exc:
         return responder(exc.status, {"erro": str(exc)})
     except ValueError as exc:
@@ -121,7 +125,11 @@ def _legacy(event) -> dict:
     except Exception as exc:
         casos.registrar_mensagem().falhou(email, tribunal or "TJSP", "agente")
         return responder(502, {"erro": erro_publico(exc)})
-    corpo = {"resposta": resposta, "sessao": sessao}
+    corpo = {
+        "resposta": resposta,
+        "sessao": sessao,
+        "consumiuBusca": eh_busca_real(_desfecho.get() or montar_desfecho(tribunal or "TJSP", "conversa")),
+    }
     if _estruturado.get():
         corpo["estruturado"] = _estruturado.get()
     return responder(200, corpo)
@@ -167,7 +175,9 @@ def _chamar_mcp(email: str, pergunta: str, documento: str, tribunal: str, sessao
         _estruturado.set(None)
         _desfecho.set(None)
         resposta = perguntar_ao_agente(com_tribunal(pergunta, corte), sessao, documento)
-        casos.registrar_mensagem().executar(email, "ia", busca=_desfecho.get() or montar_desfecho(corte or "TJSP", "conversa"))
+        busca = _desfecho.get() or montar_desfecho(corte or "TJSP", "conversa")
+        if eh_busca_real(busca):
+            casos.registrar_mensagem().executar(email, "ia", busca=busca)
     except AuthError as exc:
         return str(exc), True, None
     except ValueError as exc:
@@ -220,6 +230,8 @@ def _route(event: dict, method: str, path: str, body: dict) -> dict:
     if path == "/eventos" and method == "POST":
         casos.registrar_evento().executar(str(body.get("evento") or ""), str(body.get("canal") or "direto"))
         return responder(204, "")
+    if path == "/busca-anonima" and method == "POST":
+        return atender_busca_anonima(event, body)
     share_token = token_compartilhado(path)
     if share_token and method == "GET":
         return responder(200, casos.ler_compartilhamento().executar(share_token))

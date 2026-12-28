@@ -3,6 +3,9 @@
 from tjsp_cjsg.casos_de_uso.assinatura.apoio import reais
 from tjsp_cjsg.dominio.entidade.plano import PLANOS
 
+# Desconto de lançamento no 1º mês (percent_off 90, duration once), refletido na UI.
+DESCONTO_PRIMEIRO_MES = 90
+
 
 class ListarPlanos:
     @staticmethod
@@ -25,6 +28,15 @@ class ListarPlanos:
                 "mcp": plano.mcp,
                 "peticao": plano.peticao,
                 "gratuito": plano.gratuito,
+                **(
+                    {
+                        "primeiroMesCentavos": max(plano.centavos * (100 - DESCONTO_PRIMEIRO_MES) // 100, 0),
+                        "primeiroMesPreco": reais(max(plano.centavos * (100 - DESCONTO_PRIMEIRO_MES) // 100, 0)),
+                        "descontoPrimeiroMes": DESCONTO_PRIMEIRO_MES,
+                    }
+                    if not plano.gratuito
+                    else {}
+                ),
             }
             for plano in PLANOS.values()
             if (plano.publicado and plano.venda) or plano.gratuito

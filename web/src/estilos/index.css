@@ -12,6 +12,7 @@
 @import "./planos.css" layer(projeto);
 @import "./consumo.css" layer(projeto);
 @import "./vitrine.css" layer(projeto);
+@import "./busca-gratis.css" layer(projeto);
 @import "./escuro.css" layer(projeto);
 @import "./celular.css" layer(projeto);
 @import "./retrato-e-bolhas.css" layer(projeto);

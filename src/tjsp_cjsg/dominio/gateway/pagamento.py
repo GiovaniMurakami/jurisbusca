@@ -7,7 +7,14 @@ from tjsp_cjsg.dominio.entidade.plano import Plano
 
 class Pagamento(Protocol):
     def checkout(
-        self, *, email: str, plano: Plano, retorno: str, customer_id: str, quantidade: int = 1
+        self,
+        *,
+        email: str,
+        plano: Plano,
+        retorno: str,
+        customer_id: str,
+        quantidade: int = 1,
+        cupom: str | None = None,
     ) -> str: ...
 
     def evento(self, payload: bytes, signature: str) -> dict: ...

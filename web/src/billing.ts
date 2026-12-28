@@ -31,6 +31,9 @@ export type Plano = {
   mcp?: boolean;
   peticao?: boolean;
   gratuito?: boolean;
+  primeiroMesCentavos?: number;
+  primeiroMesPreco?: string;
+  descontoPrimeiroMes?: number;
 };
 
 export type Escritorio = {
@@ -61,8 +64,34 @@ export type Consumo = {
 /** O catálogo quando a API não responde: a página de planos não fica vazia. */
 export const PLANOS_PADRAO: Plano[] = [
   { id: "gratis", nome: "Grátis", preco: "R$ 0,00", centavos: 0, intervalo: "mês", ilimitado: false, mensagens: 10, mcp: false, peticao: false, gratuito: true },
-  { id: "entrada", nome: "Entrada", preco: "R$ 39,00", centavos: 3900, intervalo: "mês", ilimitado: false, mensagens: 100, mcp: true, peticao: false },
-  { id: "profissional", nome: "Profissional", preco: "R$ 99,00", centavos: 9900, intervalo: "mês", ilimitado: false, mensagens: 400, mcp: true, peticao: true },
+  {
+    id: "entrada",
+    nome: "Entrada",
+    preco: "R$ 39,00",
+    centavos: 3900,
+    intervalo: "mês",
+    ilimitado: false,
+    mensagens: 100,
+    mcp: true,
+    peticao: false,
+    primeiroMesCentavos: 390,
+    primeiroMesPreco: "R$ 3,90",
+    descontoPrimeiroMes: 90,
+  },
+  {
+    id: "profissional",
+    nome: "Profissional",
+    preco: "R$ 99,00",
+    centavos: 9900,
+    intervalo: "mês",
+    ilimitado: false,
+    mensagens: 400,
+    mcp: true,
+    peticao: true,
+    primeiroMesCentavos: 990,
+    primeiroMesPreco: "R$ 9,90",
+    descontoPrimeiroMes: 90,
+  },
   {
     id: "escritorio",
     nome: "Escritório",
@@ -75,6 +104,9 @@ export const PLANOS_PADRAO: Plano[] = [
     minimo_usuarios: 3,
     mcp: true,
     peticao: true,
+    primeiroMesCentavos: 890,
+    primeiroMesPreco: "R$ 8,90",
+    descontoPrimeiroMes: 90,
   },
 ];
 

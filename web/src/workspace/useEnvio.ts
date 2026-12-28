@@ -98,7 +98,7 @@ export function useEnvio({
       lista.lembrarEnvio(id, texto);
       const andamento = crypto.randomUUID();
       setEmEnvio({ conversa: id, envio: andamento });
-      const saved = await api<ConversaAberta>(`/conversations/${id}/messages`, {
+      const saved = await api<ConversaAberta & { consumiuBusca?: boolean }>(`/conversations/${id}/messages`, {
         method: "POST",
         signal: controle.signal,
         body: JSON.stringify({
@@ -111,7 +111,11 @@ export function useEnvio({
       });
       gravarCache(chaveConversa(saved.id), saved);
       mexerNaLista((current) => [resumoDe(saved), ...current.filter((item) => item.id !== saved.id)]);
-      setAssinatura((atual) => (atual ? { ...atual, usadas: atual.usadas + 1 } : atual));
+      if (saved.consumiuBusca !== false) {
+        setAssinatura((atual) => (atual ? { ...atual, usadas: atual.usadas + 1 } : atual));
+      } else {
+        avisos.mostrar({ texto: "Esta interação não consumiu sua busca.", duracao: 4500 });
+      }
       if (envioRef.current !== envio) {
         return;
       }

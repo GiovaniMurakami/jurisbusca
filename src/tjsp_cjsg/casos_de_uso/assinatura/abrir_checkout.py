@@ -1,6 +1,7 @@
 """Abre o checkout do plano publicado."""
 
 from tjsp_cjsg.casos_de_uso.assinatura.apoio import pagamento, profile, repositorio, retorno
+from tjsp_cjsg.casos_de_uso.assinatura.desconto import cupom_primeiro_mes, elegivel_primeiro_mes
 from tjsp_cjsg.dominio.entidade.plano import MAXIMO_USUARIOS, PLANOS
 from tjsp_cjsg.dominio.erros import AuthError
 from tjsp_cjsg.dominio.gateway.repositorio import Store
@@ -27,8 +28,14 @@ class AbrirCheckout:
         if item is None:
             raise AuthError("Entre para continuar.", 401)
         customer = str(item.get("stripeCustomerId") or "")
+        cupom = cupom_primeiro_mes() if elegivel_primeiro_mes(item) else None
         return pagamento().checkout(
-            email=email, plano=plano, retorno=origem, customer_id=customer, quantidade=usuarios
+            email=email,
+            plano=plano,
+            retorno=origem,
+            customer_id=customer,
+            quantidade=usuarios,
+            cupom=cupom,
         )
 
 
